@@ -52,7 +52,7 @@ from pc_gui.files import FilesMixin
 from pc_gui.frame_link import frame_link
 from pc_gui.frame_view import FrameViewMixin
 from pc_gui.companion import CompanionMixin
-from pc_gui.updates import UpdatesMixin
+from pc_gui.updates import UPDATE_RECHECK_MS, UpdatesMixin
 from pc_gui.theme import ThemeMixin
 from pc_gui.service import ServiceMixin
 from pc_gui.setup_guide import SetupGuide
@@ -159,6 +159,9 @@ class Window(DashboardMixin, FilesMixin, FrameViewMixin, CompanionMixin, Updates
         self.theme_timer = QTimer(self)
         self.theme_timer.timeout.connect(self.refresh_theme)
         self.theme_timer.start(5000)
+        self.update_timer = QTimer(self)
+        self.update_timer.timeout.connect(lambda: self.check_for_updates(background=True))
+        self.update_timer.start(UPDATE_RECHECK_MS)
         if start_polling:
             self.refresh_status()
         self.refresh_theme()
@@ -497,12 +500,26 @@ class Window(DashboardMixin, FilesMixin, FrameViewMixin, CompanionMixin, Updates
             self.open_frame_controls()
         self.raise_()
         self.activateWindow()
+        self._run_startup_checks()
+
+    def _run_startup_checks(self):
+        # Each time the window is brought forward; the Setup Guide and install check once per window.
         if not self._startup_install_checked:
             self._startup_install_checked = True
             self.setup_guide.resume()
             QTimer.singleShot(1000, self._check_frame_installation)
         QTimer.singleShot(2000, self.check_for_updates)
         QTimer.singleShot(1800, self.check_conflicts)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        # A window started minimized (no tray) runs its startup checks when it is first restored. Wayland
+        # does not report minimizing, so being restored is: in front (active) and not known to be minimized.
+        if (getattr(self, '_start_minimized', False)
+                and event.type() in (QEvent.Type.WindowStateChange, QEvent.Type.ActivationChange)
+                and self.isVisible() and self.isActiveWindow() and not self.isMinimized()):
+            self._start_minimized = False
+            self._run_startup_checks()
 
     def _remember_geometry(self):
         geometry = bytes(self.saveGeometry().toBase64()).decode('ascii')
@@ -518,6 +535,7 @@ class Window(DashboardMixin, FilesMixin, FrameViewMixin, CompanionMixin, Updates
         self._remember_geometry()
         self.status_timer.stop()
         self.theme_timer.stop()
+        self.update_timer.stop()
         self.dashboard_timer.stop()
         frame_link(self).stop()
         if self.update_process:

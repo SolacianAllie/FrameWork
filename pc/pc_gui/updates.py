@@ -15,6 +15,9 @@ from .common import COPYRIGHT, HERE, LICENSE_SUMMARY, legal_text, reflow_legal
 from .install_dialog import FrameInstallDialog, restart_framework_pc
 from .widgets import SettingsGroup, setting_row
 
+# While the window stays open it asks GitHub again this often, so a release is offered without a reopen.
+UPDATE_RECHECK_MS = 6 * 60 * 60 * 1000
+
 
 class UpdatesMixin:
     """Part of the PC app's Window (framework_gui.py)."""
@@ -207,8 +210,12 @@ class UpdatesMixin:
         # Choosing Update is the go-ahead: the update starts at once and shows each step.
         self.install_dialog.check()
 
-    def check_for_updates(self, manual=False):
+    def check_for_updates(self, manual=False, background=False):
+        """background: the periodic re-check while the window stays open. It keeps the offer already
+        shown until GitHub answers (and when it cannot), and waits out a check or an install in progress."""
         running = self.update_process
+        if background and (running is not None or (self.install_dialog and self.install_dialog.isVisible())):
+            return
         if running is not None:
             if running.arguments()[-1] == self.update_channel:
                 if manual:
@@ -220,9 +227,10 @@ class UpdatesMixin:
             self.message.setText('Checking Frame and PC App updates…')
             self.dismissed_update = {'frame': '', 'pc': ''}
             self._save_settings()
-        self.latest_release = None
-        self.latest_release_versions = None
-        self._refresh_update_offer()
+        if not background:
+            self.latest_release = None
+            self.latest_release_versions = None
+            self._refresh_update_offer()
         host = self.frame_host
         self._frame_rpc('get_state', {}, lambda state: self._frame_version_checked(state, host, manual),
                         on_error=lambda _exc: self._frame_version_unavailable(host, manual))
@@ -230,8 +238,8 @@ class UpdatesMixin:
         self.update_process = process
         process.setProgram(sys.executable)
         process.setArguments([str(HERE / 'frame_install.py'), '--latest', self.update_channel])
-        process.finished.connect(lambda code, _status: self._release_checked(process, code, manual))
-        process.errorOccurred.connect(lambda _error: self._release_checked(process, -1, manual)
+        process.finished.connect(lambda code, _status: self._release_checked(process, code, manual, background))
+        process.errorOccurred.connect(lambda _error: self._release_checked(process, -1, manual, background)
                                       if process.state() == QProcess.ProcessState.NotRunning else None)
         process.start()
         watchdog = QTimer(process)
@@ -257,7 +265,7 @@ class UpdatesMixin:
         self.frame_version = offline_frame(self).known_version(host)
         self._refresh_update_offer(manual=manual and self.update_process is None)
 
-    def _release_checked(self, process, code, manual):
+    def _release_checked(self, process, code, manual, background=False):
         if process is not self.update_process:
             process.deleteLater()
             return
@@ -276,6 +284,8 @@ class UpdatesMixin:
             self.latest_release = tag
             self._refresh_update_offer(manual=manual)
         except (ValueError, OSError, TypeError) as exc:
+            if background:
+                return  # GitHub is unreachable for now: the offer already shown stays
             self.latest_release = None
             self.latest_release_versions = None
             self.latest_release_notes = ''

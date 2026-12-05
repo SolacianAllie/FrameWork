@@ -797,6 +797,51 @@ class PcGuiTests(unittest.TestCase):
         previous_check.deleteLater.assert_called_once_with()
         self.assertIs(fake.update_process, stable_check)
 
+    def test_a_background_recheck_keeps_the_offer_shown_until_github_answers(self):
+        from unittest.mock import Mock
+
+        def fake_window(**extra):
+            fake = SimpleNamespace(update_process=None, update_channel='stable', message=Mock(), install_dialog=None,
+                                   frame_host='steamos@frame', _save_settings=Mock(), _frame_rpc=Mock(),
+                                   _refresh_update_offer=Mock(), latest_release='v1.2.1',
+                                   latest_release_versions={'frame': '1.2.1', 'pc': '1.2.1'},
+                                   latest_release_notes='notes', **extra)
+            fake.check_for_updates = Window.check_for_updates.__get__(fake)
+            fake._release_checked = Window._release_checked.__get__(fake)
+            return fake
+
+        fake = fake_window()
+        check = Mock()
+        with patch('pc_gui.updates.QProcess', return_value=check), patch('pc_gui.updates.QTimer'):
+            fake.check_for_updates(background=True)
+        check.start.assert_called_once_with()
+        self.assertEqual(fake.latest_release, 'v1.2.1', 'the banner stays while GitHub is asked')
+        fake._refresh_update_offer.assert_not_called()
+        fake._release_checked(check, 1, False, True)  # GitHub unreachable
+        self.assertEqual((fake.latest_release, fake.latest_release_versions['pc']), ('v1.2.1', '1.2.1'))
+        fake._refresh_update_offer.assert_not_called()
+        fake.message.setText.assert_not_called()
+        self.assertIsNone(fake.update_process)
+
+        # A check already running, or an install dialog open, is left alone.
+        for busy in ({'update_process': Mock()}, {'install_dialog': Mock(isVisible=Mock(return_value=True))}):
+            fake = fake_window()
+            for name, value in busy.items():
+                setattr(fake, name, value)
+            with patch('pc_gui.updates.QProcess') as process:
+                fake.check_for_updates(background=True)
+            process.assert_not_called()
+            fake._frame_rpc.assert_not_called()
+
+        # The check on opening still clears the offer first and reports a failure as before.
+        fake = fake_window()
+        check = Mock()
+        with patch('pc_gui.updates.QProcess', return_value=check), patch('pc_gui.updates.QTimer'):
+            fake.check_for_updates()
+        self.assertIsNone(fake.latest_release)
+        fake._release_checked(check, 1, False)
+        self.assertIsNone(fake.latest_release)
+
     def test_pc_update_installs_then_waits_for_restart_framework(self):
         os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
         from PySide6.QtWidgets import QApplication, QWidget
@@ -1464,6 +1509,56 @@ with patch.object(Window, 'open_window', Mock()), patch.object(Window, 'refresh_
     assert pc_backup['gui.json']['dashboard_widgets'] == before['dashboard_widgets']
     guide.finish()
     assert win.dashboard_widget_cards['files'].files_slot.indexOf(win.files_panel) >= 0
+os._exit(0)
+'''
+        with tempfile.TemporaryDirectory() as base:
+            env = {**os.environ, 'HOME': base, 'XDG_CONFIG_HOME': str(Path(base) / 'config'),
+                   'XDG_DATA_HOME': str(Path(base) / 'data'), 'QT_QPA_PLATFORM': 'offscreen'}
+            done = subprocess.run([sys.executable, '-c', code, str(root / 'pc')], env=env, cwd=base,
+                                  text=True, capture_output=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_a_window_started_minimized_runs_its_startup_checks_when_first_restored(self):
+        """Without a tray the window starts minimized: the Setup Guide, install check and update check
+        wait until it is restored, then run once (later state changes leave them alone)."""
+        import subprocess
+        root = Path(__file__).resolve().parents[1]
+        code = r'''
+import os, sys
+from unittest.mock import Mock, patch
+sys.path.insert(0, sys.argv[1])
+from PySide6.QtWidgets import QApplication
+from framework_gui import Window
+
+app = QApplication([])
+with patch.object(Window, 'open_window', Mock()), patch.object(Window, 'refresh_theme', Mock()), \
+        patch.object(Window, '_create_frame_view', lambda win: setattr(win, 'frame_view', Mock())), \
+        patch.object(Window, '_create_preview_view', Mock()):
+    win = Window(start_polling=False)
+    assert win.update_timer.isActive() and win.update_timer.interval() == 6 * 60 * 60 * 1000
+    win.check_for_updates = Mock()
+    win._check_frame_installation = Mock()
+    win.check_conflicts = Mock()
+    win.setup_guide.resume = Mock()
+    win._start_minimized = True
+    win.showMinimized()
+    app.processEvents()
+    assert win.setup_guide.resume.call_count == 0, 'nothing runs while the window stays minimized'
+    win.showNormal()
+    win.activateWindow()
+    app.processEvents()
+    assert win.setup_guide.resume.call_count == 1 and not win._start_minimized
+    win.showMinimized()
+    app.processEvents()
+    win.showNormal()
+    app.processEvents()
+    assert win.setup_guide.resume.call_count == 1
+    deadline = __import__('time').monotonic() + 5
+    while not win.check_for_updates.called and __import__('time').monotonic() < deadline:
+        app.processEvents()
+    assert win.check_for_updates.call_count == 1 and win._check_frame_installation.call_count == 1
+    win.update_timer.timeout.emit()
+    assert win.check_for_updates.call_args.kwargs == {'background': True}
 os._exit(0)
 '''
         with tempfile.TemporaryDirectory() as base:
