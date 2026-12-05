@@ -239,7 +239,10 @@
       const group = target.appendChild(svgNode('g', {transform:'translate(14 14)'}));
       for (const shape of shapes) group.appendChild(svgNode('path', {d:shape.d, fill:fill || `url(#${id})`,
         ...(shape.evenodd ? {'fill-rule':'evenodd','clip-rule':'evenodd'} : {})}));
-    } else if (paths[kind]) target.appendChild(svgNode('path', {d:paths[kind],fill:'none',stroke:`url(#${id})`,
+    } else if (paths[kind]) target.appendChild(svgNode('path', {d:paths[kind],fill:'none',
+      // Stop shows only while recording: red in the artwork itself, so icons drawn outside the
+      // page's styles (the Bracer's, sent to the overlay as SVG) match the Command Bar's fw-recording.
+      stroke:kind === 'record_stop' ? '#ff5a5f' : `url(#${id})`,
       'stroke-width':'4','stroke-linecap':'round','stroke-linejoin':'round'}));
     return svg;
   }

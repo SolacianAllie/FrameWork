@@ -793,3 +793,30 @@ test('PC Bracer preview: a button drag whose release is lost still ends, so the 
   }
   window.FrameWorkUI.dispose();
 });
+
+test('headset Bracer: the Record button turns into a red stop while recording', async () => {
+  const head=new Element('head'),body=new Element('body');
+  const document={head,body,documentElement:new Element('html'),createElement:tag=>new Element(tag),
+    createElementNS:(_,tag)=>new Element(tag),addEventListener(){},removeEventListener(){}};
+  const wrist={on:true,hand:'left',rail:['home','run:record_toggle'],bracerRadius:.065,bracerLength:.36,bracerScale:1,locked:true};
+  const state={config:{modules:{dock_folders:{enabled:true,root_members:[],folders:[]},control_strip:{enabled:false},
+    capture:{enabled:true}}},themes:[],candidates:[],capture:{recording:false}};
+  const window={frameworkPanel:{wristSettings:wrist,wrist(){}},frameworkCall(raw){
+    const r=JSON.parse(raw);queueMicrotask(()=>window.FrameWorkUI.receive(r.id,{ok:true,value:state}));
+  }};
+  // The overlay gets each icon as SVG text: drawn outside the page, so no stylesheet reaches it.
+  class XMLSerializer{serializeToString(node){return node.outerHTML;}}
+  vm.runInNewContext(source,{window,document,setInterval:()=>1,clearInterval(){},setTimeout:()=>1,clearTimeout(){},
+    getComputedStyle:()=>({getPropertyValue:()=>''}),XMLSerializer,Date,Math,Promise,JSON});
+  await flush();
+  const record=()=>JSON.parse(window.FrameWorkUI.wristRail(wrist.rail)).find(item=>item.page==='run:record_toggle').svg;
+  assert.ok(!record().includes('#ff5a5f'),'idle: the theme colours');
+  state.capture={recording:true,since:Date.now()/1000};
+  window.FrameWorkUI.receive(0,{ok:true,value:state});await flush();
+  assert.ok(record().includes('M27 27h10v10H27z'),'recording: the stop square');
+  assert.ok(record().includes('"stroke","#ff5a5f"'),'recording: drawn red, like the Command Bar');
+  state.capture={recording:false};
+  window.FrameWorkUI.receive(0,{ok:true,value:state});await flush();
+  assert.ok(!record().includes('#ff5a5f'),'stopped: back to the theme colours');
+  window.FrameWorkUI.dispose();
+});
