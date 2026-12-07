@@ -2,7 +2,7 @@
 
 If you appreciate my efforts, please consider supporting through tips!
 
-[![Support ZoliSoft on Ko-Fi](https://ko-fi.com/zolisoft)](https://ko-fi.com/zolisoft)
+[![Support ZoliSoft on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/zolisoft)
 
 ## Current State
 
