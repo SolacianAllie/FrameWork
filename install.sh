@@ -219,26 +219,14 @@ stage 'Copying FrameWork into place'
 cp -R "$SOURCE_DIR/framework" "$STAGE/"
 mkdir -p "$STAGE/modules/dock_folders"
 cp "$SOURCE_DIR/modules/dock_folders/"*.js "$SOURCE_DIR/modules/dock_folders/manifest.json" "$STAGE/modules/dock_folders/"
-mkdir -p "$STAGE/modules/cooling"
-cp "$SOURCE_DIR/modules/cooling/manifest.json" "$STAGE/modules/cooling/"
-mkdir -p "$STAGE/modules/diagnostics"
-cp "$SOURCE_DIR/modules/diagnostics/manifest.json" "$STAGE/modules/diagnostics/"
-mkdir -p "$STAGE/modules/tweaks"
-cp "$SOURCE_DIR/modules/tweaks/manifest.json" "$STAGE/modules/tweaks/"
-mkdir -p "$STAGE/modules/capture"
-cp "$SOURCE_DIR/modules/capture/manifest.json" "$STAGE/modules/capture/"
-mkdir -p "$STAGE/modules/devices"
-cp "$SOURCE_DIR/modules/devices/manifest.json" "$STAGE/modules/devices/"
-mkdir -p "$STAGE/modules/control_strip"
-cp "$SOURCE_DIR/modules/control_strip/manifest.json" "$STAGE/modules/control_strip/"
-mkdir -p "$STAGE/modules/controls"
-cp "$SOURCE_DIR/modules/controls/manifest.json" "$STAGE/modules/controls/"
-mkdir -p "$STAGE/modules/screens"
-cp "$SOURCE_DIR/modules/screens/manifest.json" "$STAGE/modules/screens/"
-mkdir -p "$STAGE/modules/customization"
-cp "$SOURCE_DIR/modules/customization/manifest.json" "$SOURCE_DIR/modules/customization/system_theme.js" \
-   "$SOURCE_DIR/modules/customization/keyboard_theme.js" "$SOURCE_DIR/modules/customization/framework_keyboard.js" \
-   "$SOURCE_DIR/modules/customization/keyboard_handle.js" "$SOURCE_DIR/modules/customization/keyboard_layouts.json" "$STAGE/modules/customization/"
+# Every other built-in module (framework/modules.py BUILT_IN) is its manifest; Customization adds its scripts.
+for module in cooling diagnostics tweaks capture playspaces devices control_strip controls screens customization; do
+  mkdir -p "$STAGE/modules/$module"
+  cp "$SOURCE_DIR/modules/$module/manifest.json" "$STAGE/modules/$module/"
+done
+cp "$SOURCE_DIR/modules/customization/system_theme.js" "$SOURCE_DIR/modules/customization/keyboard_theme.js" \
+   "$SOURCE_DIR/modules/customization/framework_keyboard.js" "$SOURCE_DIR/modules/customization/keyboard_handle.js" \
+   "$SOURCE_DIR/modules/customization/keyboard_layouts.json" "$STAGE/modules/customization/"
 mkdir -p "$STAGE/native"
 cp "$SOURCE_DIR/native/frame_overlay.cpp" "$SOURCE_DIR/native/framework_clipboard.cpp" \
    "$SOURCE_DIR/native/framework_input.cpp" "$SOURCE_DIR/native/framework_gaze.cpp" "$SOURCE_DIR/native/gestures.hpp" "$SOURCE_DIR/native/bracer_layout.hpp" "$SOURCE_DIR/native/monitor_tracking.hpp" "$SOURCE_DIR/native/monitor_controls.hpp" "$SOURCE_DIR/native/monitor_follow.hpp" "$SOURCE_DIR/native/bar_docking.hpp" "$SOURCE_DIR/native/overlay_coordinates.hpp" \

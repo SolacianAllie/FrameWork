@@ -65,10 +65,6 @@
       return Math.hypot(...a.map((v,i)=>v-b[i]))>=(size+other)*cuffShape(wrist).scale*.51;
     });
   }
-  function saveCuffSpot(native,wrist,key,spot) {
-    if(!cuffFree(spot,key,wrist)){setError('That slot is occupied. Choose an open slot.');return;}
-    native.wrist({placements:{...(wrist.placements||{}),[key]:spot}});
-  }
   // Rails are named for where they face on the forearm, worked out from this Bracer's own fit:
   // Top is the thumb side, Outer the back of the hand, Bottom the little-finger side and Inner the
   // palm side. One entry per rail: {face, order (0 = Top, then toward Outer), name, hint}.
@@ -132,14 +128,6 @@
     const plan=cuffPlan(wrist,key,face,slot);
     if(plan.error){setError(plan.error);return false;}
     native.wrist(plan.change);return true;
-  }
-  // The first slot that fits, nearest the FrameWork button's rail and then nearest the wrist.
-  function cuffFirstFree(wrist,key){
-    const rails=cuffRails(wrist),keys=cuffKeys(wrist),start=rails[keys.includes('framework')?cuffSpot(wrist,'framework').face:0].order;
-    const reach=rail=>{const d=(rail.order-start+8)%8;return Math.min(d,8-d);};
-    for(const rail of [...rails].sort((a,b)=>reach(a)-reach(b)))
-      for(let slot=0;slot<cuffSlots(wrist);slot++)if(!cuffPlan(wrist,key,rail.face,slot).error)return {face:rail.face,slot};
-    return null;
   }
   function cuffRemove(native,wrist,key){
     if(key==='framework'){native.wrist({frameworkButton:false});return;}

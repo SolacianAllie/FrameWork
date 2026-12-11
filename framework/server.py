@@ -32,6 +32,7 @@ from .modules import ModuleRegistry
 from .overlay import OverlayWorker
 from . import controls as controls_settings
 from .input_worker import InputWorker
+from . import room_backup
 from .programs import PREFIX as PROGRAM, Programs
 from .devices import Devices
 from .radios import Radios
@@ -54,6 +55,8 @@ from .rpc.common import LAUNCH_SECONDS, LOG, PANEL, TRAY_NAMES
 from .desktop_utilities import transfer_folder
 from .screenshot_copy import ScreenshotCopier
 from .recording_copy import RecordingCopier
+from .playspaces import Playspaces
+from .pc_keys import PcKeys
 from .recorder import Recorder
 from .frame_updates import FrameUpdates
 
@@ -138,6 +141,10 @@ class FrameWork(*MIXINS):
                                             self.screenshot_copy_settings)
         # Capture's recording, and its copy to the PC (Copy to PC).
         self.recorder = Recorder(self)
+        self.playspaces = Playspaces(self)  # named SteamVR playspaces and Travel Mode
+        # Keyboard to Frame: the paired PC's keyboard typing here while streaming from it.
+        self.pc_keys = PcKeys(lambda *args: self.pc.call(*args),
+                              lambda: self.health.streaming is True and self.pc.paired())
         self.recordings = RecordingCopier(self.pc, self.store.path.parent / 'recordings_sent.json',
                                           self.recording_copy_settings)
         self.pc_stuck = False  # last PC Desktop capture verdict, for the Tweaks badge
@@ -229,6 +236,43 @@ class FrameWork(*MIXINS):
         if grip is not None:
             grip.want('visor', self.visor_on)
         self.visor_wake.set()
+
+    async def watch_room_restore(self):
+        """Puts a staged room restore (room_backup.py) in place once SteamVR has stopped: SteamVR holds
+        the room files while it runs and writes them again itself."""
+        while not self.stop.is_set():
+            waiting = await asyncio.to_thread(room_backup.pending) is not None
+            if waiting:
+                try:
+                    applied = await asyncio.to_thread(room_backup.apply_pending)
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    LOG.warning('Could not put the rooms back yet: %s', exc)
+                    await self.pause(30)
+                    continue
+                if applied is not None:
+                    LOG.info('Rooms restored from a backup: %s', ', '.join(applied.get('rooms', [])))
+                    waiting = False
+                    await self.publish()
+            await self.pause(0.5 if waiting else 10)
+
+    async def sync_seated_bounds(self, restore=False):
+        """The room's boundary hidden while a Seated playspace is in use (playspaces.sync_bounds);
+        `restore` puts the wearer's back (FrameWork stopping)."""
+        if not self.playspaces.bounds_relevant():
+            return
+        if not restore and not getattr(self.overlay, 'playspaces', False):
+            return
+        try:
+            await self.playspaces.sync_bounds(restore=restore)
+        except (ValueError, OSError, ConnectionError, RuntimeError, TimeoutError) as exc:
+            LOG.debug('Seated boundary not synced yet: %s', exc)
+
+    async def watch_seated_bounds(self):
+        """Walking into another room, the headset sleeping or waking, or the Frame recognising a room
+        changes which playspace is in use, without any action here."""
+        while not self.stop.is_set():
+            await self.sync_seated_bounds()
+            await self.pause(1.5, 30)  # resting: nothing changes until it is put on again
 
     async def watch_visor_cards(self):
         """The Visor's System, Network and Notifications cards: what the headset cannot read itself
@@ -715,6 +759,11 @@ class FrameWork(*MIXINS):
             else:
                 out['audio'] = await asyncio.to_thread(audio.status)
                 out['microphone'] = await asyncio.to_thread(audio.status, target=audio.SOURCE)
+            # Mirror Audio: the PC's speakers too, while streaming from it (the paired PC's last status).
+            pc_mirror = (self.pc_status_last or {}).get('audio_mirror') if self.pc.paired() else None
+            if isinstance(pc_mirror, dict):
+                out['pc_audio_mirror'] = {'on': pc_mirror.get('on') is True, 'active': pc_mirror.get('active') is True,
+                                          'speakers': pc_mirror.get('speakers') if isinstance(pc_mirror.get('speakers'), str) else None}
         if items['notifications']:
             # Steam's notifications, read from Steam at most every few seconds.
             if not self._notes or time.monotonic() - self._notes[0] > 4:
@@ -829,6 +878,36 @@ class FrameWork(*MIXINS):
             self.pc_stuck = stuck
             await self.publish()
         return result
+
+    async def set_pc_audio_mirror(self, on=None):
+        """Mirror Audio: the streamed sound on the PC's speakers too. `on` None switches it."""
+        if not self.pc.paired():
+            raise ValueError('Pair your PC to mirror audio to it')
+        if on is None:
+            on = not ((self.pc_status_last or {}).get('audio_mirror') or {}).get('on', False)
+        if type(on) is not bool:
+            raise ValueError('Mirror Audio must be on or off')
+        try:
+            result = await asyncio.to_thread(self.pc.call, 'POST', '/audio-mirror', {'enabled': on})
+        except (ConnectionError, LookupError) as exc:
+            raise ValueError('The PC is not reachable') from exc
+        if isinstance(self.pc_status_last, dict):
+            self.pc_status_last = {**self.pc_status_last, 'audio_mirror': result}
+        return result
+
+    async def set_pc_keyboard_passthrough(self, on=None):
+        """Keyboard to Frame: the streaming PC's keyboard types here. `on` None switches it."""
+        if not self.pc_keys.streaming():
+            raise ValueError('Stream from your PC to use its keyboard here')
+        if on is None:
+            on = not self.pc_keys.on
+        if type(on) is not bool:
+            raise ValueError('Keyboard to Frame must be on or off')
+        try:
+            await asyncio.to_thread(self.pc.call, 'POST', '/keyboard/switch', {'on': on})
+        except (ConnectionError, LookupError) as exc:
+            raise ValueError('The PC is not reachable') from exc
+        return on
 
     async def watch_pc(self):
         while not self.stop.is_set():
@@ -1326,6 +1405,9 @@ class FrameWork(*MIXINS):
         tasks.append(asyncio.create_task(self.keyboard_handle.watch(self.stop)))
         tasks.append(asyncio.create_task(self.watch_visor()))
         tasks.append(asyncio.create_task(self.watch_visor_cards()))
+        tasks.append(asyncio.create_task(self.watch_room_restore()))
+        tasks.append(asyncio.create_task(self.pc_keys.run(self.stop)))
+        tasks.append(asyncio.create_task(self.watch_seated_bounds()))
         tasks.append(asyncio.create_task(self.screenshots.run(self.stop)))
         tasks.append(asyncio.create_task(self.recordings.run(self.stop)))
         tasks.append(asyncio.create_task(desktop_rpc.serve(self, self.stop)))
@@ -1334,6 +1416,7 @@ class FrameWork(*MIXINS):
         finally:
             await self.controls.stop_helper()
             await self.recorder.stop()  # finishes the file while the panel is still there
+            self.pc_keys.end()  # no key left down
             await self.overlay.stop()
             for which in TARGETS:
                 await self.send_js(which, CLEAN[which])
@@ -1341,6 +1424,7 @@ class FrameWork(*MIXINS):
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            await self.sync_seated_bounds(restore=True)  # and SteamVR with its boundary showing
             await self.system_theme.restore()  # leave Steam with its own colors
             await self.keyboard_theme.restore()  # and its own keyboard
             await self.framework_keyboard.restore()

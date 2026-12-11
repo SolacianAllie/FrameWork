@@ -1,22 +1,5 @@
-  async function refreshDevices() {
-    if (devicesLoading || !visible || page !== 'devices' || !devicesEnabled()) return;
-    devicesLoading = true;
-    const reply = await call('devices_status');
-    devicesLoading = false;
-    if (!visible || page !== 'devices') return;
-    devicesStatus = reply.ok ? reply.value : {error:reply.error || 'Bluetooth unavailable'};
-    if (replyChanged('devices', devicesStatus)) renderSoon();
-  }
-  async function deviceRequest(act, arg, working = null) {
-    deviceWorking = working; render();
-    const reply = await call(act, arg);
-    deviceWorking = null;
-    if (!reply.ok) { setError(reply.error || 'Bluetooth action failed'); return; }
-    error = ''; devicesStatus = reply.value; render();
-  }
-  function stopDeviceScan() {
-    if (devicesStatus?.scanning) { devicesStatus = {...devicesStatus, scanning:false}; call('devices_scan', {enabled:false}); }
-  }
+  // Moving between pages, and taking in the service's state (receiveState): a switched-off module's
+  // page left, live readings updated in place, and the panel shown or hidden (toggleMenu/hide).
   function leavePage() { if (page === 'devices') stopDeviceScan(); themeDraft = null;
     bracerEntry = true;
     themeModalOpen = false; themeColorKey = ''; themeDeleteConfirm = ''; movieDropdownOpen = false; splashPreview = false; splashOpen = ''; splashRemoveConfirm = false;
@@ -78,16 +61,10 @@
     }
     if (changed) try { bracerChild()?.FrameWorkUI.receiveState(state); } catch (_) {}
     // The PC app's Modules tab keeps a switched-off module's page: its switch is there (pcModuleSwitch).
-    if (!appsEnabled() && ['add','edit','folder_edit'].includes(page)) page = desktopControls ? 'home' : firstPage();
-    if (!desktopControls) {
-      if (!appsEnabled() && page === 'home') page = firstPage();
-      if (page === 'cooling' && !coolingEnabled()) page = firstPage();
-      if (page === 'diagnostics' && !diagnosticsEnabled()) page = firstPage();
-      if (page === 'devices' && !devicesEnabled()) page = firstPage();
-      if (page === 'controls' && !controlsEnabled()) page = firstPage();
-      if (page === 'screens' && !screensEnabled()) page = firstPage();
-      if (page === 'capture' && !captureEnabled()) page = firstPage();
-    }
+    if (!appsEnabled() && APP_PAGES.includes(page) && page !== 'home') page = desktopControls ? 'home' : firstPage();
+    // In the headset a module switched off leaves for the first one on (Customization's page stays
+    // as the Keyboard's while FrameWork's keyboard is on).
+    if (!desktopControls && page !== 'customization' && PANEL_MODULE_INFO[page]?.enabled() === false) page = firstPage();
     if (addDestination !== PANEL && !folders().some(f => f.id === addDestination)) addDestination = PANEL;
     if (folderEditId && !folders().some(f => f.id === folderEditId)) {
       folderEditId = ''; folderEditName = '';
@@ -100,6 +77,7 @@
       if (page === 'capture' && !controlsStatus) refreshControls();
       if (page === 'devices' && !devicesStatus) refreshDevices();
       if (page === 'controls' && !controlsStatus) refreshControls();
+      if (page === 'playspaces' && !playspacesStatus) refreshPlayspaces(true);
       if (keyboardShown() && !controlsStatus) refreshControls();
       if (page === 'screens' && !screensStatus) refreshScreens();
       if (page === 'customization' && ((startupShown() && !customizationStatus) ||
@@ -130,13 +108,7 @@
     // In the headset, the rail alone: the panel slides out once a module is chosen.
     if (railFirst) { if (panelSlide) stopSlide(); moduleClosed = true; }
     visible = true; page = snapshot ? firstPage() : 'home'; error = ''; render();
-    if (!moduleClosed) {
-      if (page === 'cooling') refreshCooling();
-      if (page === 'diagnostics') refreshDiagnostics();
-      if (page === 'devices') refreshDevices();
-      if (page === 'controls') refreshControls();
-      if (page === 'customization') refreshCustomization();
-    }
+    if (!moduleClosed) PANEL_MODULE_INFO[page]?.refresh?.();
     refreshStrip(true);
     call('get_state').then(r => { if (r.ok) receiveState(r.value);
       else setError(r.error || 'Could not refresh panel'); });
@@ -146,7 +118,7 @@
   function hide() {
     onPointerCancel();
     bracerEntry = true;
-    visible = false; layoutUnlocked = false; selected = null; edit = null; folderEditId = ''; folderEditName = '';
+    visible = false; layoutUnlocked = false; playspacesUnlocked = false; selected = null; edit = null; folderEditId = ''; folderEditName = '';
     removeFolderId = ''; exitConfirm = false; wristResetConfirm = false; repairConfirm = false; backupConfirm = false; backupNote = '';
     themeDraft = null; themeDeleteConfirm = '';
     themeModalOpen = false; themeColorKey = ''; movieDropdownOpen = false; moviePreviewId = ''; splashPreview = false; splashOpen = ''; splashRemoveConfirm = false;

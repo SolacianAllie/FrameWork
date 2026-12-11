@@ -78,6 +78,49 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(method,self.app.steam_audio.evaluate.call_args.args[0])
             legacy.assert_not_called()
 
+    async def test_mirror_audio_switches_the_paired_pcs_loopback(self):
+        from unittest.mock import AsyncMock
+        self.app.steam_audio.evaluate = AsyncMock(return_value={
+            'main': {'available': True, 'muted': False, 'volume': .5}, 'mirror': {'available': False, 'muted': False, 'volume': 0},
+            'microphone': {'available': True, 'muted': False, 'volume': 1}})
+        calls = []
+        class PC:
+            def paired(self):
+                return True
+            def call(self, method, path, body=None):
+                calls.append((method, path, body))
+                return {'on': body['enabled'], 'active': body['enabled'], 'speakers': 'FiiO K5 Pro', 'reason': ''}
+        self.app.pc = PC()
+        self.app.pc_status_last = {'audio_mirror': {'on': False, 'active': False, 'speakers': 'FiiO K5 Pro'}}
+        state = await self.app.rpc('main', {'action': 'strip_status', 'arg': {'fresh': True}})
+        self.assertEqual(state['pc_audio_mirror'], {'on': False, 'active': False, 'speakers': 'FiiO K5 Pro'})
+        state = await self.app.rpc('main', {'action': 'strip_action', 'arg': {'name': 'pc_audio_mirror', 'enabled': True}})
+        self.assertEqual(calls, [('POST', '/audio-mirror', {'enabled': True})])
+        self.assertTrue(state['pc_audio_mirror']['on'])
+        # The Controls/Bracer action switches it the other way.
+        self.assertEqual((await self.app.set_pc_audio_mirror())['on'], False)
+        self.assertEqual(calls[-1], ('POST', '/audio-mirror', {'enabled': False}))
+        with self.assertRaises(ValueError):
+            await self.app.set_pc_audio_mirror('on')
+
+    async def test_the_pc_keyboard_action_switches_keyboard_to_frame(self):
+        calls = []
+        class PC:
+            def paired(self):
+                return True
+            def call(self, method, path, body=None):
+                calls.append((method, path, body))
+                return {'on': body['on']}
+        self.app.pc = PC()
+        self.app.health.streaming = False
+        with self.assertRaises(ValueError):
+            await self.app.set_pc_keyboard_passthrough()
+        self.app.health.streaming = True
+        self.assertTrue(await self.app.set_pc_keyboard_passthrough())
+        self.app.pc_keys.on = True   # the PC handed it over (the collector saw it)
+        self.assertFalse(await self.app.set_pc_keyboard_passthrough())
+        self.assertEqual(calls, [('POST', '/keyboard/switch', {'on': True}), ('POST', '/keyboard/switch', {'on': False})])
+
     async def test_status_follows_enabled_modules_and_is_cached(self):
         status = await self.app.rpc('main', {'action': 'strip_status'})
         self.assertEqual(status['bluetooth'], {'available': True, 'enabled': True, 'connected': 1})

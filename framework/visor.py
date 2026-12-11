@@ -17,9 +17,9 @@ area grown by `zone` degrees on each side, within the edges. The gaze ring (`loo
 is the look: a module shows when any of the ring is in its zone; it shows always, only while the
 Visor is unlocked, or never (`look.ring_show`). `look.calibration` is the wearer's gaze correction,
 found by the headset's calibration (visor_calibrate): the readings at its 25 targets (`points`:
-yaw and pitch as read, and where the target was) and the fit made from them (`fit`: 'straight', an
-affine correction, or 'spline', a thin-plate spline with `smooth`), worked out again by the headset
-when it loads them. Older calibrations are {'yaw': [...], 'pitch': [...]}: yaw and pitch, as read,
+yaw and pitch as read, and where the target was) and the fit made from them (`fit`: 'shift', a move
+alone; 'straight', an affine correction; or 'spline', a thin-plate spline with `smooth`), worked out
+again by the headset when it loads them, from the targets within 30 degrees (wider ones read short). Older calibrations are {'yaw': [...], 'pitch': [...]}: yaw and pitch, as read,
 go to `yaw[0] * yaw + yaw[1] * pitch + yaw[2]` and the same with `pitch`, plus, for a curved fit
 (six terms), `yaw[3] * yaw² + yaw[4] * yaw * pitch + yaw[5] * pitch²`. Either may carry the quick check's
 `drift` ({x, y, roll}, degrees): how the headset sits now, a turn about straight ahead and a shift
@@ -237,7 +237,7 @@ def in_view(at):
 
 def validate_calibration(fix):
     """None (the gaze as read); the readings and their fit, as the headset saves them
-    ({'points': [[read yaw, read pitch, true yaw, true pitch], ...], 'fit': 'straight' or 'spline',
+    ({'points': [[read yaw, read pitch, true yaw, true pitch], ...], 'fit': 'shift', 'straight' or 'spline',
     'smooth': one of CALIBRATION_SMOOTH for a spline}: each reading within 30 degrees of its target,
     in view); or the older {'yaw': [...], 'pitch': [...]}, each three terms (a straight fit) or six
     (curved): each axis scaled 0.5 to 2, a little of the other in it, offset at most 15 degrees, and
@@ -255,7 +255,7 @@ def validate_calibration(fix):
             return
     if isinstance(fix, dict) and 'points' in fix:
         points, kind = fix.get('points'), fix.get('fit')
-        if (set(fix) - {'points', 'fit', 'smooth'} or kind not in ('straight', 'spline') or
+        if (set(fix) - {'points', 'fit', 'smooth'} or kind not in ('shift', 'straight', 'spline') or
                 not isinstance(points, list) or not CALIBRATION_MIN_POINTS <= len(points) <= CALIBRATION_TARGETS or
                 any(not isinstance(p, list) or len(p) != 4 or
                     any(type(v) not in (int, float) or not math.isfinite(v) or abs(v) > 80 for v in p) for p in points)):

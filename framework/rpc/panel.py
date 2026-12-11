@@ -5,7 +5,9 @@ import time
 from pathlib import Path
 from .. import app_icon
 from .. import controls as controls_settings
+from .. import playspaces as playspaces_settings
 from ..config import validate_bracer_rail_order, validate_module_order
+from ..modules import BUILT_IN as BUILT_IN_MODULES
 from ..recorder import PARTS
 from .common import LOG, PANEL_PAGES, rpc_action
 
@@ -159,8 +161,7 @@ class PanelActions:
     @rpc_action('set_module_enabled', which=('main',), locked=True)
     async def _rpc_set_module_enabled(self, action, arg, which):
         module_id, enabled = arg.get('module_id'), arg.get('enabled')
-        if module_id not in ('dock_folders', 'cooling', 'diagnostics', 'tweaks', 'devices',
-                             'control_strip', 'customization', 'controls', 'screens', 'capture') or not isinstance(enabled, bool):
+        if module_id not in BUILT_IN_MODULES or not isinstance(enabled, bool):
             raise ValueError('Invalid module toggle')
         def toggle_module(conf):
             conf['modules'].setdefault('diagnostics', {'enabled': True})
@@ -168,6 +169,7 @@ class PanelActions:
             conf['modules'].setdefault('devices', {'enabled': True})
             conf['modules'].setdefault('screens', {'enabled':True})
             conf['modules'].setdefault('capture', {'enabled': True})
+            conf['modules']['playspaces'] = playspaces_settings.merged(conf['modules'].get('playspaces'))
             conf['modules'].setdefault('control_strip', {'enabled': True, 'collapsed': False})
             conf['modules'].setdefault('customization', {'enabled': True, 'theme': 'classic'})
             conf['modules']['controls'] = controls_settings.merged(conf['modules'].get('controls'))

@@ -13,7 +13,7 @@
 
 // Modules the arm can hold, by the page's names (main_ui.js openPage), in the order offered.
 const QStringList kQuickActions={"bracer_lock","bracer_home","panel_toggle"};
-const QStringList kRailPages = QStringList{"home", "cooling", "diagnostics", "devices", "controls", "screens", "customization", "capture", "tweaks", "manage", "accessibility"}+kQuickActions;
+const QStringList kRailPages = QStringList{"home", "cooling", "diagnostics", "devices", "controls", "screens", "customization", "capture", "playspaces", "tweaks", "manage", "accessibility"}+kQuickActions;
 // A button that runs one of Controls' actions (the user's commands too): `run:<action>`. Its press
 // goes to the service (WristMenu::runAction); its artwork comes from the page like the others'.
 bool runPage(const QString &key) {

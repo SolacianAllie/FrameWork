@@ -1841,6 +1841,37 @@ class BackupRestoreTests(unittest.TestCase):
                 self.assertIn('put back', fake.message.text)
                 self.assertEqual(json.loads((state / 'gui.json').read_text()), {'theme': 'current'})
 
+    def test_rooms_ride_in_the_zip_and_go_last_only_after_the_settings(self):
+        from framework_gui import read_backup, write_backup
+        from pc_gui.common import backup_has_rooms, backup_rooms
+        with tempfile.TemporaryDirectory() as root:
+            state = Path(root) / 'state'
+            state.mkdir()
+            with patch('pc_gui.common.STATE_DIR', state):
+                tar = Path(root) / 'rooms.tar'
+                tar.write_bytes(os.urandom(9 * 1024 * 1024))  # larger than the settings limit
+                chosen = write_backup(Path(root) / 'Backups', {'layout': {'old': 1}}, rooms=tar)
+                self.assertTrue(backup_has_rooms(chosen))
+                self.assertEqual(read_backup(chosen)[0], {'layout': {'old': 1}})
+                out = Path(root) / 'out.tar'
+                self.assertTrue(backup_rooms(chosen, out))
+                self.assertEqual(out.read_bytes(), tar.read_bytes())
+                self.assertFalse(backup_has_rooms(self._backup(root, state, {'layout': {}}, {})))
+
+                sent = []
+                fake, rpc = self._window(root, {'layout': {'current': 1}})
+                fake._restore_rooms = lambda path, done: (sent.append(path), done(' Rooms staged.'))
+                fake._restore_from(chosen)
+                self.assertEqual(sent, [chosen])
+                self.assertTrue(fake.message.text.startswith('Frame settings restored.'))
+                self.assertTrue(fake.message.text.endswith('Rooms staged.'))
+
+                sent.clear()
+                fake, _rpc = self._window(root, {'layout': {'current': 1}}, frame_restore_fails=True, answers=(True,))
+                fake._restore_rooms = lambda path, done: sent.append(path)
+                fake._restore_from(chosen)
+                self.assertEqual(sent, [], 'no rooms when the settings were not restored')
+
     def test_frame_failure_leaves_pc_unchanged_unless_asked(self):
         with tempfile.TemporaryDirectory() as root:
             state = Path(root) / 'state'

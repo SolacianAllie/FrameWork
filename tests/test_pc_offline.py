@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pc'))
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from pc_gui.bridge import FrameBridge  # noqa: E402
 from pc_gui.frame_link import FrameLink  # noqa: E402
-from pc_gui.offline import OfflineFrame, OfflineSync, queueable  # noqa: E402
+from pc_gui.offline import OfflineFrame, OfflineSync, apply, queueable  # noqa: E402
 from pc_gui.theme import ThemeMixin  # noqa: E402
 from customization import CLASSIC_COLORS, save_theme  # noqa: E402
 
@@ -519,6 +519,33 @@ class OfflineSyncTests(unittest.TestCase):
         self.assertIn('Choose a place on the arm', window.message.setText.call_args.args[0])
         for bridge in bridges:
             bridge.refresh.assert_called_once()
+
+
+
+class OfflinePlayspacesTest(unittest.TestCase):
+    """Playspaces' settings change with the Frame away (the Frame's own rules, shipped with the PC App);
+    saving, using or tying one to a room needs SteamVR, so the Frame."""
+    def state(self):
+        item = {'id': 'abcdef012345', 'name': 'Living Room', 'kind': 'room', 'travel': False, 'universe': '42'}
+        return {'config': {'modules': {'playspaces': {'enabled': True, 'items': [item], 'active': {'42': item['id']}}}}}
+
+    def test_rename_options_and_remove_apply_offline(self):
+        state = self.state()
+        self.assertTrue(queueable('playspace_edit', {'id': 'abcdef012345', 'changes': {'name': 'Den'}}))
+        apply(state, 'playspace_edit', {'id': 'abcdef012345', 'changes': {'name': ' Den ', 'travel': True}})
+        item = state['config']['modules']['playspaces']['items'][0]
+        self.assertEqual((item['name'], item['travel']), ('Den', True))
+        with self.assertRaisesRegex(ValueError, 'name'):
+            apply(state, 'playspace_edit', {'id': 'abcdef012345', 'changes': {'name': ''}})
+        apply(state, 'playspace_remove', {'id': 'abcdef012345'})
+        self.assertTrue(queueable('playspace_options', {'changes': {'hide_seated_bounds': False}}))
+        apply(state, 'playspace_options', {'changes': {'hide_seated_bounds': False}})
+        self.assertEqual(state['config']['modules']['playspaces'],
+                         {'enabled': True, 'hide_seated_bounds': False, 'items': [], 'active': {}})
+
+    def test_saving_and_using_wait_for_the_frame(self):
+        for action in ('playspace_save', 'playspace_use', 'playspace_room', 'playspace_recenter', 'playspace_travel'):
+            self.assertFalse(queueable(action, {}), action)
 
 
 if __name__ == '__main__':

@@ -5,7 +5,7 @@ import os
 import re
 import tempfile
 from pathlib import Path
-from . import controls
+from . import controls, playspaces
 from .screen_docking import validate_dock
 from .panel_edits import MAX_FOLDERS, MAX_MEMBERS  # noqa: F401 (also imported from here)
 from .cooling import DEFAULT_CUSTOM, upgrade_legacy_curve, validate_cooling
@@ -39,10 +39,13 @@ def validate_strip_order(order, known):
             not set(order) <= set(known):
         raise ValueError('Choose each Command Bar item once')
     return order
-MODULE_PAGES = ('home','cooling','diagnostics','devices','controls','screens','customization','capture','tweaks')
+# The Panel's module pages, in their default rail order: the one list the service checks pages against
+# (rpc/common.PANEL_PAGES, overlay.WRIST_PAGES). The shared UI's is PANEL_MODULE_INFO (ui/04-requests.js).
+MODULE_PAGES = ('home', 'cooling', 'diagnostics', 'devices', 'controls', 'screens', 'customization', 'capture',
+                'playspaces', 'tweaks')
 # Pages added since a saved module order was made: a saved order may leave them out, and gets them
 # placed (before the page named) when the settings load.
-LATER_PAGES = {'capture': 'tweaks'}
+LATER_PAGES = {'capture': 'tweaks', 'playspaces': 'tweaks'}
 # Pages a saved order may still hold but that no longer show (Tweaks moved into Settings and Controls).
 RETIRED_PAGES = {'tweaks'}
 
@@ -76,7 +79,7 @@ def validate_bracer_rail_order(order):
 
 def default():
     return {'schema': 1, 'modules': {'diagnostics': {'enabled': True}, 'tweaks': {'enabled': True},
-        'devices': {'enabled': True}, 'screens':{'enabled':True}, 'capture': {'enabled': True}, 'customization': {'enabled': True, 'theme': 'classic', 'profiles': [],
+        'devices': {'enabled': True}, 'screens':{'enabled':True}, 'capture': {'enabled': True}, 'playspaces': playspaces.default(), 'customization': {'enabled': True, 'theme': 'classic', 'profiles': [],
         'movie_folder': DEFAULT_MOVIE_FOLDER, 'splash_folder': DEFAULT_SPLASH_FOLDER,
         'transfer_folder': DEFAULT_TRANSFER_FOLDER, 'logs_folder': DEFAULT_CONTENT_ROOT + '/Logs',
         'pc_transfer_folder': DEFAULT_PC_TRANSFER_FOLDER},
@@ -137,6 +140,7 @@ def validate(data):
         raise ValueError('Invalid Screens module toggle')
     if 'dock' in screens:validate_dock(screens['dock'])
     validate_capture(mods.get('capture', {'enabled': True}))  # Older layouts predate Capture.
+    playspaces.validate(playspaces.merged(mods.get('playspaces')))  # Older layouts predate Playspaces.
     customization = mods.get('customization', {'enabled': True, 'theme': 'classic'})
     if (not isinstance(customization, dict) or set(customization) - {'enabled', 'theme', 'profiles', 'overrides', 'passthrough_theme', 'system_wide', 'keyboard', 'movie_folder', 'splash_folder', 'transfer_folder', 'logs_folder', 'pc_transfer_folder'} or
             not isinstance(customization.get('enabled'), bool) or
@@ -266,6 +270,7 @@ class Store:
                 value['modules'].setdefault('devices', {'enabled': True})
                 value['modules'].setdefault('screens', {'enabled':True})
                 value['modules'].setdefault('capture', {'enabled': True})
+                value['modules']['playspaces'] = playspaces.merged(value['modules'].get('playspaces'))
                 recording = value['modules']['capture'].get('recording')
                 if isinstance(recording, dict):
                     for key in RETIRED_RECORDING:

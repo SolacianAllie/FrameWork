@@ -145,7 +145,10 @@ test('global add, themed controls, long press edit, drag placement, and consolid
       pc.games = pc.games.filter(game => game.scope !== arg.scope);
     }
     const btView = () => ({...bt, nearby: bt.scanning ? bt.nearby : []});
-    const value = ['strip_status','strip_action'].includes(action) ? JSON.parse(JSON.stringify(strip)) :
+    if (action.startsWith('playspace_')) stripCalls.push([action, arg]);
+    const value = action.startsWith('playspace_') ? {settings:state.config.modules.playspaces || {enabled:true, items:[], active:{}},
+        live:{universe:'7', awake:true, worn:true, tracking:true, walls:4}, travel:false, room:'', active:'', error:''} :
+      ['strip_status','strip_action'].includes(action) ? JSON.parse(JSON.stringify(strip)) :
       ['devices_status','device_action','devices_scan','set_bluetooth'].includes(action) ? btView() :
       ['set_vr_setting','stop_pc_game'].includes(action) ? {paired:true,status:pc,frame_vr:frameVr,streaming:{...stream}} :
       action === 'cooling_status' ? {stock_control:true,framework_controller:false,
@@ -294,11 +297,22 @@ test('global add, themed controls, long press edit, drag placement, and consolid
   stripBtn('Room View off').fire('click'); await flush(); await flush();
   assert.deepEqual(lastStripAction(), ['strip_action', {name:'room_view'}]);
   assert.ok(stripBtn('Room View on').className.includes('fw-on'));
-  stripBtn('Playspace menu').fire('click'); await flush(); await flush();
-  assert.deepEqual(lastStripAction(), ['strip_action', {name:'playspace'}]);
+  // The Playspace button opens FrameWork's own card in the bar (Recenter, Travel Mode, SteamVR's
+  // setup steps), not Steam's pop-up.
+  stripBtn('Playspace').fire('click'); await flush(); await flush();
+  assert.deepEqual(lastStripAction(), ['strip_action', {name:'room_view'}], 'no Steam pop-up is opened');
+  assert.ok(stripCalls.some(([a]) => a === 'playspace_status'), 'the card reads the playspace');
+  const playspaceCard = () => find(panel, el => el.className === 'fw-stream-panel fw-playspace-card');
+  assert.ok(playspaceCard());
+  find(playspaceCard(), el => el.attributes.get('aria-label') === 'Recenter (Home here)').fire('click'); await flush(); await flush();
+  assert.deepEqual(stripCalls.at(-1), ['playspace_recenter', {}]);
+  find(playspaceCard(), el => el.attributes.get('aria-label') === 'Travel Mode: off').fire('click'); await flush(); await flush();
+  assert.deepEqual(stripCalls.at(-1), ['playspace_travel', {enabled:true}]);
+  stripBtn('Playspace').fire('click'); await flush();
+  assert.ok(!playspaceCard(), 'the same button closes it');
   // The streaming button opens FrameWork's own card in the bar, not Steam's pop-up.
   stripBtn('Streaming from Veratus-PC').fire('click'); await flush(); await flush();
-  assert.deepEqual(lastStripAction(), ['strip_action', {name:'playspace'}], 'no Steam pop-up is opened');
+  assert.deepEqual(lastStripAction(), ['strip_action', {name:'room_view'}], 'no Steam pop-up is opened');
   assert.ok(find(panel, el => el.className === 'fw-stream-panel'));
   assert.ok(find(panel, el => el.tag === 'button' && el.textContent === 'Stop Streaming'));
   stripBtn('Streaming from Veratus-PC').fire('click'); await flush();
@@ -342,14 +356,15 @@ test('global add, themed controls, long press edit, drag placement, and consolid
   assert.ok(descendants(rail.children[5]).filter(el => el.tag === 'circle').length >= 5,
     'Customization uses a painter palette with paint wells');
   assert.equal(rail.children[6].attributes.get('aria-label'), 'Capture');
+  assert.equal(rail.children[7].attributes.get('aria-label'), 'Playspaces');
   assert.ok(!rail.children.some(tab => tab.attributes?.get('aria-label') === 'Tweaks'), 'Tweaks is in Settings and Controls now');
-  for (const tab of rail.children.slice(0, 7))
+  for (const tab of rail.children.slice(0, 8))
     assert.equal(tab.children[0].children[1].attributes.get('d'), 'M20 3H44L61 20V44L44 61H20L3 44V20Z',
       tab.attributes.get('aria-label') + ' has the octagon frame');
   // A break, then Settings (Dock just above Settings when available).
-  assert.equal(rail.children[7].className, 'fw-rail-break fw-rail-bottom');
-  assert.equal(rail.children[8].attributes.get('aria-label'), 'FrameWork settings');
-  assert.equal(rail.children[8].children[0].children[1].attributes.get('d'), 'M20 3H44L61 20V44L44 61H20L3 44V20Z',
+  assert.equal(rail.children[8].className, 'fw-rail-break fw-rail-bottom');
+  assert.equal(rail.children[9].attributes.get('aria-label'), 'FrameWork settings');
+  assert.equal(rail.children[9].children[0].children[1].attributes.get('d'), 'M20 3H44L61 20V44L44 61H20L3 44V20Z',
     'Settings has the same octagon frame');
 
   rail.children[5].fire('click'); await flush(); await flush();
@@ -1004,7 +1019,7 @@ test('global add, themed controls, long press edit, drag placement, and consolid
   const reenable = find(panel, el => el.attributes.get('aria-label') === 'Enable Apps module');
   reenable.checked = true; reenable.fire('change'); await flush();
   assert.ok(find(panel, el => el.attributes.get('aria-label') === 'Apps'));
-  for (const label of ['Apps','Cooling','Diagnostics','Devices','Monitors','Customization','Capture']) {
+  for (const label of ['Apps','Cooling','Diagnostics','Devices','Monitors','Customization','Capture','Playspaces']) {
     openTab(panel,'manage-system:modules');
     const toggle = find(panel, el => el.attributes.get('aria-label') === `Enable ${label} module`);
     toggle.checked = false; toggle.fire('change'); await flush();

@@ -1,3 +1,5 @@
+  // Controls (aux button, knocks, taps, the actions they run), and Settings' SteamVR and PC Desktop
+  // parts that were once the Tweaks module.
   async function refreshControls() {
     if (controlsLoading || !visible || (!['controls','capture'].includes(page) && !keyboardShown())) return;
     controlsLoading = true;

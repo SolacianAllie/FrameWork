@@ -16,11 +16,14 @@
     "module:screens": ["svg",{"viewBox":"0 0 64 64"},[["defs",{},[["linearGradient",{"id":"mark","x1":"0%","y1":"0%","x2":"100%","y2":"100%"},[["stop",{"offset":"0%","stop-color":"var(--fw-accent-blue)"},[]],["stop",{"offset":"100%","stop-color":"var(--fw-accent)"},[]]]]]],["g",{"id":"artwork"},[["path",{"id":"screen-and-stand","d":"M14 17h36v25H14z M26 48h12 M32 42v6","fill":"none","stroke":"url(#mark)","stroke-width":"4","stroke-linecap":"round","stroke-linejoin":"round"},[]]]]]],
     "module:customization": ["svg",{"viewBox":"0 0 64 64"},[["defs",{},[["linearGradient",{"id":"mark","x1":"0%","y1":"0%","x2":"100%","y2":"100%"},[["stop",{"offset":"0%","stop-color":"var(--fw-accent-blue)"},[]],["stop",{"offset":"100%","stop-color":"var(--fw-accent)"},[]]]]]],["g",{"id":"artwork"},[["g",{"transform":"translate(7.7 7.7) scale(0.76)"},[["path",{"id":"palette-outline","d":"M32 9C19 9 9 19 9 32s10 23 23 23h5c5 0 7-4 4-8-2-3 0-6 4-6h5c8 0 12-5 12-12C62 18 48 9 32 9Z","fill":"none","stroke":"url(#mark)","stroke-width":"3.5","stroke-linejoin":"round"},[]],["circle",{"id":"paint-well-left","cx":"20","cy":"32","r":"3","fill":"url(#mark)"},[]],["circle",{"id":"paint-well-upper-left","cx":"26","cy":"20","r":"3","fill":"url(#mark)"},[]],["circle",{"id":"paint-well-upper-right","cx":"40","cy":"18","r":"3","fill":"url(#mark)"},[]],["circle",{"id":"paint-well-right","cx":"50","cy":"29","r":"3","fill":"url(#mark)"},[]],["circle",{"id":"paint-well-lower","cx":"30","cy":"44","r":"3","fill":"url(#mark)"},[]]]]]]]],
     "module:capture": ["svg",{"viewBox":"0 0 64 64"},[["defs",{},[["linearGradient",{"id":"mark","x1":"0%","y1":"0%","x2":"100%","y2":"100%"},[["stop",{"offset":"0%","stop-color":"var(--fw-accent-blue)"},[]],["stop",{"offset":"100%","stop-color":"var(--fw-accent)"},[]]]]]],["g",{"id":"artwork"},[["path",{"id":"camera-body","d":"M13 22h26v20H13z M39 29l12-7v20l-12-7","fill":"none","stroke":"url(#mark)","stroke-width":"4","stroke-linecap":"round","stroke-linejoin":"round"},[]],["path",{"id":"record-dot","d":"M26 28a4 4 0 1 1 0 8a4 4 0 1 1 0-8z","fill":"url(#mark)","stroke":"none"},[]]]]]],
+    "module:playspaces": ["svg",{"viewBox":"0 0 64 64"},[["defs",{},[["linearGradient",{"id":"mark","x1":"0%","y1":"0%","x2":"100%","y2":"100%"},[["stop",{"offset":"0%","stop-color":"var(--fw-accent-blue)"},[]],["stop",{"offset":"100%","stop-color":"var(--fw-accent)"},[]]]]]],["g",{"id":"artwork"},[["path",{"id":"floor","d":"M8 48l10-14h28l10 14z","fill":"none","stroke":"url(#mark)","stroke-width":"4","stroke-linecap":"round","stroke-linejoin":"round"},[]],["path",{"id":"person","d":"M32 30v12 M26 35h12","fill":"none","stroke":"url(#mark)","stroke-width":"4","stroke-linecap":"round","stroke-linejoin":"round"},[]],["path",{"id":"head","d":"M32 16a5 5 0 1 1 0 10a5 5 0 1 1 0-10z","fill":"url(#mark)","stroke":"none"},[]]]]]],
     "module:tweaks": ["svg",{"viewBox":"0 0 64 64"},[["defs",{},[["linearGradient",{"id":"mark","x1":"0%","y1":"0%","x2":"100%","y2":"100%"},[["stop",{"offset":"0%","stop-color":"var(--fw-accent-blue)"},[]],["stop",{"offset":"100%","stop-color":"var(--fw-accent)"},[]]]]]],["g",{"id":"artwork"},[["path",{"id":"wrench","d":"M44 15a10 10 0 0 0-12 13L16 44l4 4 16-16a10 10 0 0 0 13-12l-6 6-6-1-1-6z","fill":"none","stroke":"url(#mark)","stroke-width":"4","stroke-linecap":"round","stroke-linejoin":"round"},[]]]]]],
     "module:manage": ["svg",{"viewBox":"0 0 64 64"},[["defs",{},[["linearGradient",{"id":"mark","x1":"0%","y1":"0%","x2":"100%","y2":"100%"},[["stop",{"offset":"0%","stop-color":"var(--fw-accent-blue)"},[]],["stop",{"offset":"100%","stop-color":"var(--fw-accent)"},[]]]]]],["g",{"id":"artwork"},[["path",{"id":"gear-outline","d":"M29 14h6l1.4 5.2 4.1 1.7 4.7-2.7 4.2 4.2-2.7 4.7 1.7 4.1L54 32v6l-5.2 1.4-1.7 4.1 2.7 4.7-4.2 4.2-4.7-2.7-4.1 1.7L35 57h-6l-1.4-5.2-4.1-1.7-4.7 2.7-4.2-4.2 2.7-4.7-1.7-4.1L10 38v-6l5.2-1.4 1.7-4.1-2.7-4.7 4.2-4.2 4.7 2.7 4.1-1.7z","fill":"none","stroke":"url(#mark)","stroke-width":"2.5","stroke-linejoin":"round","transform":"translate(0 -3) scale(.84) translate(6 6)"},[]],["circle",{"id":"gear-center","cx":"32","cy":"32","r":"5.5","fill":"none","stroke":"url(#mark)","stroke-width":"2.5"},[]]]]]],
     "module:accessibility": ["svg",{"viewBox":"0 0 64 64"},[["defs",{},[["linearGradient",{"id":"mark","gradientUnits":"userSpaceOnUse","x1":"0","y1":"0","x2":"1","y2":"1","gradientTransform":"matrix(36 0 0 20 14 22)"},[["stop",{"offset":"0%","stop-color":"var(--fw-accent-blue)"},[]],["stop",{"offset":"100%","stop-color":"var(--fw-accent)"},[]]]]]],["g",{"id":"artwork"},[["g",{"id":"keyboard","fill":"none","stroke":"url(#mark)","stroke-width":"4","stroke-linecap":"round","stroke-linejoin":"round"},[["path",{"id":"case","d":"M14 22h36v20H14z"},[]],["path",{"id":"key-1","d":"M20 28h2"},[]],["path",{"id":"key-2","d":"M27 28h2"},[]],["path",{"id":"key-3","d":"M34 28h2"},[]],["path",{"id":"key-4","d":"M41 28h2"},[]],["path",{"id":"spacebar","d":"M22 36h20"},[]]]]]]]],
   };
   // ── ui/01-styles.js ──
+  // The panel's stylesheet (all under #framework-main), themed through the --fw-* colours that
+  // applyTheme (04-requests.js) sets. 02-state.js puts it in the page.
   const css = `
   #framework-main{--fw-accent:var(--fw-theme-accent,#a675ff);--fw-accent-soft:var(--fw-theme-accent-soft,#7050b8);
     --fw-tile-min:87px;--fw-tile-height:86px;--fw-grid-gap:4px;--fw-icon-shell:48px;
@@ -81,6 +84,12 @@
   #framework-main .fw-set-grid .fw-set.fw-arrange-dragging{opacity:.55;cursor:grabbing}
   #framework-main .fw-set-grid .fw-set.fw-arrange-before{box-shadow:inset 3px 0 0 var(--fw-accent)}
   #framework-main .fw-set-grid .fw-set.fw-arrange-after{box-shadow:inset -3px 0 0 var(--fw-accent)}
+  #framework-main .fw-arranging>.fw-playspace{cursor:grab;touch-action:none;border-radius:10px;
+    outline:1px dashed color-mix(in srgb,var(--fw-accent) 55%,transparent);outline-offset:-3px}
+  #framework-main .fw-arranging>.fw-playspace button.fw-playspace-pick{pointer-events:none}
+  #framework-main .fw-playspace.fw-arrange-dragging{opacity:.55;cursor:grabbing}
+  #framework-main .fw-playspace.fw-arrange-before{box-shadow:0 -3px 0 var(--fw-accent)}
+  #framework-main .fw-playspace.fw-arrange-after{box-shadow:0 3px 0 var(--fw-accent)}
   #framework-main .fw-group-lock{margin-left:auto;align-self:center}
   #framework-main .fw-group-lock .fw-symbol-button{width:32px;height:32px;min-width:32px;min-height:32px;padding:0}
   /* The octagon is the button: drawn to its edges, never past them into the group below. */
@@ -615,6 +624,9 @@
   #framework-main .fw-strip-row{flex:1 0 100%;display:flex;align-items:center;gap:8px;padding:2px 4px 0}
   #framework-main .fw-strip-row input[type=range]{flex:1;min-width:0;min-height:34px;padding:0;accent-color:var(--fw-accent)}
   #framework-main .fw-strip-row .fw-volume-value{min-width:44px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+  #framework-main .fw-mirror-row{min-height:40px}
+  #framework-main .fw-mirror-label{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+  #framework-main .fw-mirror-label small{opacity:.72;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   /* Streaming card inside the Command Bar: a card per link, then the general state. */
   #framework-main .fw-stream-panel{flex:1 0 100%;display:grid;gap:5px;padding:2px 2px 0}
   #framework-main .fw-stream-link{border:1px solid var(--fw-border);border-radius:9px;background:var(--fw-surface-raised);overflow:hidden}
@@ -631,6 +643,29 @@
   #framework-main .fw-stream-general{display:flex;align-items:center;gap:9px;padding:2px 4px;font-size:15px}
   #framework-main .fw-stream-general .fw-stream-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #framework-main .fw-stream-general button{min-height:36px;padding:5px 11px;font-size:14px}
+  /* Playspaces: the status line, the tools (octagon buttons), and a row per playspace (tap to use it). */
+  #framework-main .fw-playspace-status{display:flex;align-items:center;gap:9px;padding:4px 2px 8px;font-size:16px;font-weight:650}
+  #framework-main .fw-playspace-status.fw-error{color:#ffb1af}
+  #framework-main .fw-playspace-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 0 10px}
+  #framework-main .fw-playspace{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+  #framework-main button.fw-playspace-pick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:52px;
+    padding:6px 12px;text-align:left;border:1px solid var(--fw-border);border-radius:9px;background:var(--fw-surface-raised)}
+  #framework-main button.fw-playspace-pick:hover:not(:disabled){background:var(--fw-control-hover)}
+  #framework-main .fw-playspace.fw-on button.fw-playspace-pick{border-color:var(--fw-accent);background:var(--fw-selected);
+    box-shadow:0 0 0 1px var(--fw-accent) inset}
+  #framework-main .fw-playspace.fw-elsewhere button.fw-playspace-pick{opacity:.55}
+  #framework-main .fw-playspace-pick .fw-symbol{width:28px;height:28px;flex:0 0 28px}
+  #framework-main .fw-playspace-text{display:grid;min-width:0;gap:1px}
+  #framework-main .fw-playspace-name{font-size:16px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #framework-main .fw-playspace-detail{font-size:13px;color:var(--fw-inactive);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #framework-main .fw-playspace-editor{padding:2px 0 4px 12px;border-left:2px solid var(--fw-accent);margin:0 0 4px}
+  /* Saved Playspaces' card: each row (and an open editor) inset from its edges. */
+  #framework-main .fw-group-body>.fw-playspace{margin:0;padding:6px 8px}
+  #framework-main .fw-group-body>.fw-playspace-editor{margin:0;padding:6px 8px 6px 18px;border-left:0;
+    box-shadow:inset 10px 0 0 var(--fw-surface-raised),inset 12px 0 0 var(--fw-accent)}
+  #framework-main .fw-playspace-card .fw-playspace-tools{padding:2px 4px 4px}
+  #framework-main .fw-playspace-card .fw-playspace{margin:0}
+  #framework-main .fw-playspace-card button.fw-playspace-pick{min-height:44px}
   /* Notifications: a bell left of the battery with an unread badge, and its card in the bar. */
   #framework-main .fw-note-badge{position:absolute;top:0;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:9px;
     background:var(--fw-accent);color:var(--fw-surface);font-size:11px;font-weight:800;line-height:17px;text-align:center;
@@ -832,6 +867,8 @@
   #framework-main .fw-about .fw-set-text{gap:0}
   `;
   // ── ui/02-state.js ──
+  // The page's state: the panel element, which page and tab are open, each module's last answer and
+  // the polls that keep the open page current. Every part below reads and sets these.
   const style = document.createElement('style');
   style.dataset.framework = '1'; style.textContent = css;
   (document.head || document.documentElement).appendChild(style);
@@ -1000,6 +1037,10 @@
     'control-hover':'Button hover',border:'Borders',focus:'Focus outline',
     selected:'Selected', 'scroll-thumb':'Scrollbar',text:'Text',inactive:'Muted text',passthrough:'Passthrough'};
   let stripStatus = null, stripLoading = false, stripBusy = '', stripElement = null;
+  // Playspaces (10-playspaces.js): the Frame's answer, a request in flight, the playspace whose editor is
+  // open (and its name being typed), and a remove waiting for its second tap.
+  let playspacesStatus = null, playspacesLoading = false, playspacesBusy = '';
+  let playspaceEdit = '', playspaceName = '', playspaceRemoveArmed = '', playspacesUnlocked = false;
   let stripArmed = '', stripArmTimer = 0;
   let coolingDraft = null, coolingDirty = false, coolingPickerOpen = false;
   // The curve being edited: `coolingDraftKey` names whose it is (a saved profile's id, 'new', or 'custom').
@@ -1037,6 +1078,8 @@
   const diagnosticsPoll = setInterval(() => { if (visible && page === 'diagnostics') refreshDiagnostics(); }, 5000);
   const tweaksPoll = setInterval(() => { if (visible && page === 'manage') refreshTweaks(); }, 5000);
   const devicesPoll = setInterval(() => { if (visible && page === 'devices') refreshDevices(); }, 2000);
+  // The playspace in use and Travel Mode, on the Playspaces page and while the bar's Playspace card is open.
+  const playspacesPoll = setInterval(() => { if (playspacesShown()) refreshPlayspaces(); }, 3500);
   // The recording's running time on the Capture page (the state only changes when it starts or stops).
   const recordingClock = setInterval(() => {
     if (captureTimerElement?.isConnected && captureState().recording) captureTimerElement.textContent = 'Recording ' + recordingTime();
@@ -1054,6 +1097,8 @@
   }, 400);
   const stripPoll = setInterval(() => { if (visible) { tickClock(); refreshStrip(); } }, 5000);
   // ── ui/03-widgets.js ──
+  // Building blocks every page draws with: elements, icons and glyphs, buttons, switches, settings
+  // rows, groups, menus, and the redraw that keeps unchanged elements in place (morphChildren).
   function node(tag, text, cls) {
     const el = document.createElement(tag);
     if (text !== undefined && text !== null) el.textContent = String(text);
@@ -1223,6 +1268,7 @@
       airplane:'M32 13c2 0 3 2 3 5v9l14 8v4l-14-4v8l5 4v3l-8-2-8 2v-3l5-4v-8l-14 4v-4l14-8v-9c0-3 1-5 3-5z',
       room_view:'M15 22v-6h8 M41 16h8v6 M49 42v6h-8 M23 48h-8v-6 M19 32s5-8 13-8 13 8 13 8-5 8-13 8-13-8-13-8z M32 29.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z',
       playspace:'M11 47l9-13h24l9 13z M32 17a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M32 25v13 M26 31h12',
+      pin:'M32 51s-13-13-13-23a13 13 0 0 1 26 0c0 10-13 23-13 23z M32 24a4 4 0 1 1 0 8a4 4 0 1 1 0-8z',
       stream_pc:'M16 19h32v21H16z M26 46h12 M32 40v6 M25 31a10 10 0 0 1 14 0 M29 35a4 4 0 0 1 6 0',
       plug:'M26 12v11 M38 12v11 M21 23h22v8a11 11 0 0 1-22 0z M32 42v10',
       plug_bolt:'M12 14v10 M24 14v10 M8 24h20v7a10 10 0 0 1-20 0z M18 41v11 M50 12L38 33h10l-5 19 14-24H46z',
@@ -1267,6 +1313,9 @@
       record:'M32 16a16 16 0 1 1 0 32a16 16 0 1 1 0-32z M32 26a6 6 0 1 1 0 12a6 6 0 1 1 0-12z',
       record_stop:'M32 16a16 16 0 1 1 0 32a16 16 0 1 1 0-32z M27 27h10v10H27z',
       recenter:'M32 18a14 14 0 1 1 0 28a14 14 0 1 1 0-28z M32 29a3 3 0 1 1 0 6a3 3 0 1 1 0-6z M32 11v7 M32 46v7 M11 32h7 M46 32h7',
+      // Playspaces: Travel Mode (a car) and SteamVR's floor-height step.
+      travel:'M13 42v-9l6-12h26l6 12v9z M13 33h38 M14 42v5h7v-5 M43 42v5h7v-5 M21 37h.01 M43 37h.01',
+      floor:'M12 49h40 M32 14v26 M25 21l7-7 7 7 M25 33l7 7 7-7',
       graph:'M15 47h34 M17 41l9-11 7 6 13-16 M40 20h6v6',
       brightness:'M32 24a8 8 0 1 1 0 16a8 8 0 1 1 0-16z M32 13v5 M32 46v5 M13 32h5 M46 32h5 M18.6 18.6l3.5 3.5 M41.9 41.9l3.5 3.5 M45.4 18.6l-3.5 3.5 M22.1 41.9l-3.5 3.5',
       visor:'M12 26c6-5 13-7 20-7s14 2 20 7v9c-4 6-9 8-14 8l-6-6-6 6c-5 0-10-2-14-8z',
@@ -1667,6 +1716,8 @@
     return content.appendChild(banner);
   }
   // ── ui/04-requests.js ──
+  // Talking to the service (call/request/receive), which modules are on, the Panel's module table
+  // (PANEL_MODULE_INFO), and the theme applied to the page.
   function field(placeholder, value = '', keyboardId = '') {
     const input = node('input'); input.type = 'text'; input.maxLength = 100;
     input.placeholder = placeholder; input.value = value;
@@ -1715,11 +1766,26 @@
   // Whether this Frame is paired with a PC's FrameWork PC App (an older service doesn't say: paired).
   function pcPaired() { return snapshot?.pc_desktop?.paired !== false; }
   const PC_APP_NEEDED = 'Requires the FrameWork PC App on your streaming PC. Install it there and pair it with this Frame.';
-  function firstPage() {
-    return appsEnabled() ? 'home' : coolingEnabled() ? 'cooling' :
-      diagnosticsEnabled() ? 'diagnostics' : devicesEnabled() ? 'devices' : controlsEnabled() ? 'controls' : screensEnabled() ? 'screens' :
-      customizationEnabled() ? 'customization' : captureEnabled() ? 'capture' : 'manage';
-  }
+  // The Panel's modules, by page, in their default rail order: the module's id in the saved layout
+  // (config.modules), its name, whether it is on, and what its page reads when it opens. The rail, the
+  // Bracer's buttons, Settings → Panel → Buttons and the PC App's Modules tab all list modules from
+  // here, so a new module is added once (plus its page's render, and framework/config.py's ids).
+  const PANEL_MODULE_INFO = {
+    home:{module:'dock_folders', label:'Apps', enabled:appsEnabled},
+    cooling:{module:'cooling', label:'Cooling', enabled:coolingEnabled, refresh:() => refreshCooling()},
+    diagnostics:{module:'diagnostics', label:'Diagnostics', enabled:diagnosticsEnabled, refresh:() => refreshDiagnostics()},
+    devices:{module:'devices', label:'Devices', enabled:devicesEnabled, refresh:() => refreshDevices()},
+    controls:{module:'controls', label:'Controls', enabled:controlsEnabled, refresh:() => refreshControls()},
+    screens:{module:'screens', label:'Monitors', enabled:screensEnabled, refresh:() => refreshScreens()},
+    customization:{module:'customization', label:'Customization', enabled:customizationEnabled,
+      refresh:() => refreshCustomization()},
+    capture:{module:'capture', label:'Capture', enabled:captureEnabled, refresh:() => refreshControls()},  // screenshots
+    playspaces:{module:'playspaces', label:'Playspaces', enabled:playspacesEnabled, refresh:() => refreshPlayspaces(true)}};
+  const PANEL_MODULES = Object.keys(PANEL_MODULE_INFO);
+  // The pages that are the Apps module's.
+  const APP_PAGES = ['home', 'add', 'edit', 'folder_edit'];
+  // The page the Panel opens on: the first module that is on, else Settings.
+  function firstPage() { return PANEL_MODULES.find(id => PANEL_MODULE_INFO[id].enabled()) || 'manage'; }
   function currentTheme() { return snapshot?.config?.modules?.customization?.theme || 'classic'; }
   function applyTheme() {
     const id = customizationEnabled() ? applyingTheme || currentTheme() : 'classic';
@@ -1924,6 +1990,7 @@
     });
   }
   // ── ui/06-refresh.js ──
+  // Reading each module's live status from the service while its page shows, and openPage.
   function startupShown() { return visible && page === 'customization' && customizationEnabled() && pageTabs.customization === 'startup'; }
   function keyboardShown() {
     return visible && page === 'customization' && (!customizationEnabled() || pageTabs.customization === 'keyboard');
@@ -2049,21 +2116,17 @@
   }
   function openPage(target, setup = false) {
     if (target === 'tweaks') target = 'manage';  // Tweaks' settings are in Settings → General now
-    if (!['home','cooling','diagnostics','devices','controls','screens','customization','capture','manage','accessibility'].includes(target)) return;
+    if (!PANEL_MODULE_INFO[target] && target !== 'manage' && target !== 'accessibility') return;
     desktopPanelSetup = setup;
     leavePage(); page = target; setModuleClosed(false); error = ''; exitConfirm = false; wristResetConfirm = false; render();
     if (target === 'manage') refreshTweaks();
     // The PC app answers its own capture service (pc_monitors_*); the headset asks through the Frame.
     if (target === 'screens' && !desktopControls) refreshMonitorService();
-    if (target === 'cooling') refreshCooling();
-    if (target === 'diagnostics') refreshDiagnostics();
-    if (target === 'devices') refreshDevices();
-    if (target === 'controls') refreshControls();
-    if (target === 'screens') refreshScreens();
-    if (target === 'customization') refreshCustomization();
-    if (target === 'capture') refreshControls();  // screenshots
+    PANEL_MODULE_INFO[target]?.refresh?.();
   }
   // ── ui/07-command-bar.js ──
+  // The Command Bar: its cards (clock, battery), buttons (Wi-Fi, Bluetooth, audio, Room View,
+  // Playspace, PC Streaming, Record…) and the card each button opens.
   function chip(kind, label, click, pressed, busyName, title) {
     const btn = action(null, click, 'fw-chip', stripBusy === busyName || pressed === null);
     if (kind) btn.appendChild(glyph(kind));
@@ -2295,6 +2358,17 @@
       mutedLabel:'Unmute audio mirror',unmutedLabel:'Mute audio mirror',icon:level=>speakerGlyph({...audio,volume:level}),
       apply:level=>{if(stripStatus?.audio_mirror)stripStatus.audio_mirror.volume=level;}});
   }
+  // Mirror Audio: the sound streamed from the paired PC plays in the headset and on the PC's speakers together.
+  function pcMirrorRow(mirror) {
+    const row = node('div', null, 'fw-strip-row fw-mirror-row');
+    const toggle = switchInput(mirror.on, 'Mirror Audio to the headset and PC speakers');
+    toggle.disabled = stripBusy === 'pc_audio_mirror';
+    toggle.addEventListener('change', () =>
+      stripAction('pc_audio_mirror', 'strip_action', {name:'pc_audio_mirror', enabled:toggle.checked}));
+    const detail = mirror.on && !mirror.active ? 'Plays while streaming' : 'Headset + ' + (mirror.speakers || 'PC speakers');
+    return append(row, glyph('speaker'), append(node('span', null, 'fw-mirror-label'), node('span', 'Mirror Audio'),
+      node('small', detail)), toggle);
+  }
   // Steam's notifications: a bell left of the battery (a badge counts unread ones) that opens
   // FrameWork's notifications card in the bar.
   let notesAll = false, dismissArmed = '', dismissTimer = 0;
@@ -2516,7 +2590,7 @@
       return power;
     })() : null;
     const audio = stripItem('audio') && status.audio?.available ? status.audio : null;
-    const hasAudio=stripItem('audio')&&(preview||audio||status.microphone?.available||status.audio_mirror?.available);
+    const hasAudio=stripItem('audio')&&(preview||audio||status.microphone?.available||status.audio_mirror?.available||status.pc_audio_mirror);
     // The buttons, left to right in the user's order (Settings → Bar → Buttons).
     const radios = status.radios || {}, tray = status.tray || {}, bt = status.bluetooth;
     const airplane = radios.airplane === true;
@@ -2551,8 +2625,17 @@
       room_view:() => (preview || tray.room_view?.present) ? stripButton('room_view',
         preview ? 'Room View' : tray.room_view.active ? 'Room View on' : 'Room View off', tray.room_view?.active,
         () => stripAction('room_view', 'strip_action', {name:'room_view'}), '', false, tray.room_view?.icon) : null,
-      playspace:() => (preview || tray.playspace?.present) ? stripButton('playspace', 'Playspace menu', undefined,
-        () => stripAction('playspace', 'strip_action', {name:'playspace'}), '', false, tray.playspace?.icon) : null,
+      // FrameWork's own Playspace card (Steam's pop-up cannot be moved), as PC Streaming's.
+      playspace:() => {
+        if (!(preview || tray.playspace?.present || playspacesEnabled())) return null;
+        const open = stripCard === 'playspace';
+        const btn = stripButton('playspace', 'Playspace', open, () => {
+          toggleCard('playspace'); updateStrip();
+          if (stripCard === 'playspace') refreshPlayspaces(true);
+        }, '', false, tray.playspace?.icon);
+        btn.setAttribute('aria-expanded', String(open));
+        return btn;
+      },
       streaming:() => streamButton(status),
       // Capture's record button: lit (a stop square) while recording.
       record:() => {
@@ -2593,33 +2676,18 @@
     if (batteryChip || clockElement) strip.className += ' fw-has-tab';
     if (preview) return strip;
     if (audio && stripCard === 'volume') strip.appendChild(volumeRow(audio));
+    if (hasAudio && stripCard === 'volume' && status.pc_audio_mirror) strip.appendChild(pcMirrorRow(status.pc_audio_mirror));
     if (hasAudio && stripCard === 'volume' && status.audio_mirror?.available) strip.appendChild(mirrorRow(status.audio_mirror));
     if (hasAudio && stripCard === 'volume' && status.microphone?.available) strip.appendChild(micRow(status.microphone));
     if (stripCard === 'notes' && stripItem('notifications') && status.notifications) strip.appendChild(notesPanel(status));
     if (stripCard === 'stream' && stripItem('streaming') && (status.tray?.streaming?.present || status.stream?.hosts?.length))
       strip.appendChild(streamPanel(status));
+    if (stripCard === 'playspace' && stripItem('playspace')) strip.appendChild(playspacePanel(playspacesStatus));
     return strip;
   }
   // ── ui/08-navigation.js ──
-  async function refreshDevices() {
-    if (devicesLoading || !visible || page !== 'devices' || !devicesEnabled()) return;
-    devicesLoading = true;
-    const reply = await call('devices_status');
-    devicesLoading = false;
-    if (!visible || page !== 'devices') return;
-    devicesStatus = reply.ok ? reply.value : {error:reply.error || 'Bluetooth unavailable'};
-    if (replyChanged('devices', devicesStatus)) renderSoon();
-  }
-  async function deviceRequest(act, arg, working = null) {
-    deviceWorking = working; render();
-    const reply = await call(act, arg);
-    deviceWorking = null;
-    if (!reply.ok) { setError(reply.error || 'Bluetooth action failed'); return; }
-    error = ''; devicesStatus = reply.value; render();
-  }
-  function stopDeviceScan() {
-    if (devicesStatus?.scanning) { devicesStatus = {...devicesStatus, scanning:false}; call('devices_scan', {enabled:false}); }
-  }
+  // Moving between pages, and taking in the service's state (receiveState): a switched-off module's
+  // page left, live readings updated in place, and the panel shown or hidden (toggleMenu/hide).
   function leavePage() { if (page === 'devices') stopDeviceScan(); themeDraft = null;
     bracerEntry = true;
     themeModalOpen = false; themeColorKey = ''; themeDeleteConfirm = ''; movieDropdownOpen = false; splashPreview = false; splashOpen = ''; splashRemoveConfirm = false;
@@ -2681,16 +2749,10 @@
     }
     if (changed) try { bracerChild()?.FrameWorkUI.receiveState(state); } catch (_) {}
     // The PC app's Modules tab keeps a switched-off module's page: its switch is there (pcModuleSwitch).
-    if (!appsEnabled() && ['add','edit','folder_edit'].includes(page)) page = desktopControls ? 'home' : firstPage();
-    if (!desktopControls) {
-      if (!appsEnabled() && page === 'home') page = firstPage();
-      if (page === 'cooling' && !coolingEnabled()) page = firstPage();
-      if (page === 'diagnostics' && !diagnosticsEnabled()) page = firstPage();
-      if (page === 'devices' && !devicesEnabled()) page = firstPage();
-      if (page === 'controls' && !controlsEnabled()) page = firstPage();
-      if (page === 'screens' && !screensEnabled()) page = firstPage();
-      if (page === 'capture' && !captureEnabled()) page = firstPage();
-    }
+    if (!appsEnabled() && APP_PAGES.includes(page) && page !== 'home') page = desktopControls ? 'home' : firstPage();
+    // In the headset a module switched off leaves for the first one on (Customization's page stays
+    // as the Keyboard's while FrameWork's keyboard is on).
+    if (!desktopControls && page !== 'customization' && PANEL_MODULE_INFO[page]?.enabled() === false) page = firstPage();
     if (addDestination !== PANEL && !folders().some(f => f.id === addDestination)) addDestination = PANEL;
     if (folderEditId && !folders().some(f => f.id === folderEditId)) {
       folderEditId = ''; folderEditName = '';
@@ -2703,6 +2765,7 @@
       if (page === 'capture' && !controlsStatus) refreshControls();
       if (page === 'devices' && !devicesStatus) refreshDevices();
       if (page === 'controls' && !controlsStatus) refreshControls();
+      if (page === 'playspaces' && !playspacesStatus) refreshPlayspaces(true);
       if (keyboardShown() && !controlsStatus) refreshControls();
       if (page === 'screens' && !screensStatus) refreshScreens();
       if (page === 'customization' && ((startupShown() && !customizationStatus) ||
@@ -2733,13 +2796,7 @@
     // In the headset, the rail alone: the panel slides out once a module is chosen.
     if (railFirst) { if (panelSlide) stopSlide(); moduleClosed = true; }
     visible = true; page = snapshot ? firstPage() : 'home'; error = ''; render();
-    if (!moduleClosed) {
-      if (page === 'cooling') refreshCooling();
-      if (page === 'diagnostics') refreshDiagnostics();
-      if (page === 'devices') refreshDevices();
-      if (page === 'controls') refreshControls();
-      if (page === 'customization') refreshCustomization();
-    }
+    if (!moduleClosed) PANEL_MODULE_INFO[page]?.refresh?.();
     refreshStrip(true);
     call('get_state').then(r => { if (r.ok) receiveState(r.value);
       else setError(r.error || 'Could not refresh panel'); });
@@ -2749,7 +2806,7 @@
   function hide() {
     onPointerCancel();
     bracerEntry = true;
-    visible = false; layoutUnlocked = false; selected = null; edit = null; folderEditId = ''; folderEditName = '';
+    visible = false; layoutUnlocked = false; playspacesUnlocked = false; selected = null; edit = null; folderEditId = ''; folderEditName = '';
     removeFolderId = ''; exitConfirm = false; wristResetConfirm = false; repairConfirm = false; backupConfirm = false; backupNote = '';
     themeDraft = null; themeDeleteConfirm = '';
     themeModalOpen = false; themeColorKey = ''; movieDropdownOpen = false; moviePreviewId = ''; splashPreview = false; splashOpen = ''; splashRemoveConfirm = false;
@@ -3446,6 +3503,197 @@
         value, up));
     });
     content.appendChild(node('p', 'Available output: 31–100%. At 80 °C the minimum is 80%; at 90 °C it is 100%. Charging keeps at least 41%.', 'fw-muted'));
+  }
+  // ── ui/10-playspaces.js ──
+  // Playspaces: named rooms and seated setups (framework/playspaces.py). The Frame keeps each room's
+  // home and boundary and recognises the room itself; a Room-scale playspace names a room, a Seated one
+  // works anywhere. The page lists them with the tools; the Command Bar's Playspace card carries the
+  // same tools and the playspaces usable in this room. The saved list comes with the state (so the PC
+  // App shows it with the Frame away); the room the Frame is in comes from playspace_status.
+  function playspacesEnabled() { return snapshot?.config?.modules?.playspaces?.enabled !== false; }
+  function playspaceItems() { return snapshot?.config?.modules?.playspaces?.items || []; }
+  function playspacesShown() {
+    return visible && !frameOffline && ((page === 'playspaces' && !moduleClosed) || stripCard === 'playspace');
+  }
+  async function refreshPlayspaces(force = false) {
+    if (playspacesLoading || frameOffline || (!force && !playspacesShown())) return;
+    playspacesLoading = true;
+    const reply = await call('playspace_status');
+    playspacesLoading = false;
+    // A Frame running an older FrameWork has no Playspaces yet.
+    const value = reply.ok ? reply.value : {error:/unknown.*action|invalid action/i.test(reply.error || '') ?
+      'Update FrameWork on the Frame to use Playspaces' : reply.error || 'Playspaces unavailable'};
+    if (!reply.ok && playspacesStatus && !playspacesStatus.error) return;  // keep the last good answer
+    playspacesStatus = value;
+    if (replyChanged('playspaces', value)) playspacesRedraw();
+  }
+  function playspacesRedraw() { if (page === 'playspaces' && !moduleClosed) renderSoon(); else updateStrip(); }
+  // Every change answers with the new status, shown at once.
+  async function playspaceAction(act, arg = {}, busy = act) {
+    playspacesBusy = busy; playspacesRedraw();
+    const reply = await call(act, arg, 15000);
+    playspacesBusy = '';
+    if (!reply.ok) { setError(reply.error || 'Action failed'); return null; }
+    error = '';
+    playspacesStatus = reply.value; lastReplies.set('playspaces', JSON.stringify(reply.value));
+    playspacesRedraw();
+    return reply.value;
+  }
+  function playspaceUsable(item, status) {
+    return item.kind === 'seated' || (!!status?.live?.universe && item.universe === status.live.universe);
+  }
+  function playspaceSummary(status) {
+    if (frameOffline) return 'Frame away';
+    if (!status) return 'Reading SteamVR’s playspace…';
+    if (status.error) return status.error;
+    if (!status.live?.awake) return 'Headset asleep';
+    if (!status.live?.universe) return 'Looking for the room…';
+    const active = playspaceItems().find(item => item.id === status.active);
+    const room = playspaceItems().find(item => item.id === status.room);
+    if (!active) return room ? room.name : playspacesEnabled() ? 'New room' : 'Room recognised';
+    return `${active.name} · ${active.kind === 'seated' ? 'Seated' : 'Room-scale'}` +
+      (room && room !== active ? ' · in ' + room.name : '');
+  }
+  // Recenter, Travel Mode, then SteamVR's own floor-height and boundary steps.
+  function playspaceTools(status, withSave) {
+    const live = status?.live || {}, travel = status?.travel, offline = frameOffline || !status || !!status.error;
+    const tools = node('div', null, 'fw-playspace-tools');
+    tools.setAttribute('role', 'group'); tools.setAttribute('aria-label', 'Playspace tools');
+    const tool = (kind, label, act, arg, disabled, on) => {
+      const btn = iconAction(kind, label, () => playspaceAction(act, arg, kind), 'fw-state' + (on ? ' fw-on' : ''));
+      btn.disabled = offline || !!disabled || !!playspacesBusy;
+      if (on !== undefined) btn.setAttribute('aria-pressed', String(!!on));
+      return btn;
+    };
+    append(tools,
+      tool('recenter', 'Recenter (Home here)', 'playspace_recenter', {}, !live.worn),
+      // Each switch restarts the Frame's tracking; the service spaces them out (travel_wait).
+      tool('travel', travel ? 'Travel Mode: on' : 'Travel Mode: off', 'playspace_travel', {enabled:!travel},
+        typeof travel !== 'boolean' || status?.travel_wait > 0, travel === true),
+      tool('floor', 'Floor height (SteamVR)', 'playspace_setup', {step:'floor'}, !live.awake),
+      tool('playspace', 'New boundary (SteamVR)', 'playspace_setup', {step:'full'}, !live.awake));
+    if (withSave) {
+      // A room not saved yet is saved as Room-scale, then a Seated one; its editor opens to name it.
+      // Travel Mode tracks in a room of its own, never saved as a room.
+      const kind = status?.room || status?.travel ? 'seated' : 'room';
+      const save = saveButton(kind === 'room' ? 'Save this room' : 'Save a Seated playspace', async () => {
+        const result = await playspaceAction('playspace_save', {kind}, 'save');
+        const saved = result && playspaceItems().find(item => item.id === result.active) ||
+          result?.settings?.items?.find(item => item.id === result.active);
+        if (saved) { playspaceEdit = saved.id; playspaceName = saved.name; playspaceRemoveArmed = ''; render(); }
+      }, offline || !live.universe || !!playspacesBusy || playspaceItems().length >= 24);
+      tools.appendChild(save);
+    }
+    return tools;
+  }
+  // One playspace: tap to use it (again: its Travel Mode back, a Seated one recentered). `compact` (the
+  // Command Bar, or the list being put in order) leaves out the editing pencil; `arranging` rows only
+  // drag, so a tap never puts one in use.
+  function playspaceRow(item, status, compact, arranging = false) {
+    const usable = playspaceUsable(item, status), active = status?.active === item.id;
+    const row = node('div', null, 'fw-playspace' + (active ? ' fw-on' : '') + (usable ? '' : ' fw-elsewhere'));
+    row.dataset.fwPlayspace = item.id;
+    const pick = action(null, () => { if (!arranging) playspaceAction('playspace_use', {id:item.id}, item.id); },
+      'fw-playspace-pick');
+    // Arranging, the row takes the pointer (the button lets it through: fw-arranging in 01-styles.js).
+    const unusable = !usable || frameOffline || !status || !!status.error || !status.live?.awake || !!playspacesBusy;
+    if (arranging) pick.setAttribute('aria-disabled', 'true'); else pick.disabled = unusable;
+    pick.setAttribute('aria-pressed', String(active));
+    pick.setAttribute('aria-label', (active ? 'In use: ' : 'Use ') + item.name);
+    const detail = [item.kind === 'seated' ? 'Seated' : 'Room-scale', ...(item.travel ? ['Travel Mode'] : []),
+      ...(usable ? [] : ['another room']), ...(playspacesBusy === item.id ? ['switching…'] : [])].join(' · ');
+    append(pick, glyph(item.kind === 'seated' ? 'travel' : 'playspace'),
+      append(node('span', null, 'fw-playspace-text'), node('span', item.name, 'fw-playspace-name'),
+        node('span', detail, 'fw-playspace-detail')));
+    row.appendChild(pick);
+    if (!compact) {
+      const open = playspaceEdit === item.id;
+      const pencil = iconAction('pencil', open ? 'Stop editing' : 'Edit ' + item.name, () => {
+        playspaceEdit = open ? '' : item.id; playspaceName = item.name; playspaceRemoveArmed = ''; render();
+      }, 'fw-state' + (open ? ' fw-on' : ''));
+      pencil.setAttribute('aria-pressed', String(open));
+      row.appendChild(pencil);
+    }
+    return row;
+  }
+  // The open playspace's name, This Room, remove, then its type and Travel Mode.
+  function renderPlayspaceEditor(item, status) {
+    const name = field('Playspace name', playspaceName, 'playspace-name'); name.maxLength = 30;
+    name.setAttribute('aria-label', 'Playspace name');
+    const canSave = () => !!playspaceName.trim() && playspaceName.trim() !== item.name;
+    const save = saveButton('Save name', () => playspaceAction('playspace_edit', {id:item.id, changes:{name:playspaceName.trim()}}, 'edit'),
+      !canSave() || !!playspacesBusy);
+    name.addEventListener('input', () => { playspaceName = name.value; save.disabled = !canSave() || !!playspacesBusy; });
+    const live = status?.live;
+    // This is the room: it names the room the Frame is in now (after a new scan gave it a new id, say).
+    const here = iconAction('pin', 'This is the room I’m in', () => playspaceAction('playspace_room', {id:item.id}, 'room'));
+    here.disabled = frameOffline || !live?.universe || item.universe === live.universe || !!playspacesBusy ||
+      (item.kind === 'room' && !!status?.room && status.room !== item.id);
+    const armed = playspaceRemoveArmed === item.id;
+    const remove = trashButton('Remove ' + item.name, async () => {
+      if (!armed) { playspaceRemoveArmed = item.id; render(); return; }
+      playspaceRemoveArmed = '';
+      if (await playspaceAction('playspace_remove', {id:item.id}, 'remove')) { playspaceEdit = ''; render(); }
+    }, !!playspacesBusy, armed);
+    const box = node('div', null, 'fw-playspace-editor');
+    box.appendChild(fieldRow(name, save, here, remove));
+    content.appendChild(box);
+    setting('Type', segmented('Playspace type', [['room', 'Room-scale'], ['seated', 'Seated']], item.kind,
+      kind => playspaceAction('playspace_edit', {id:item.id, changes:{kind}}, 'edit'), !!playspacesBusy ||
+        (item.kind === 'seated' && playspaceItems().some(other => other.kind === 'room' && other.universe === item.universe))),
+      item.kind === 'seated' ? 'Recenters where you sit when you choose it' : 'Names the room; the Frame keeps its home and boundary');
+    switchSetting('Travel Mode', item.travel,
+      on => playspaceAction('playspace_edit', {id:item.id, changes:{travel:on}}, 'edit'),
+      {hint:'For a moving car, train or plane only. Switching restarts tracking'});
+  }
+  function renderPlayspaces() {
+    const status = playspacesStatus;
+    if (!status && !frameOffline) refreshPlayspaces(true);
+    const head = node('div', null, 'fw-playspace-status' + (status?.error ? ' fw-error' : ''));
+    head.setAttribute('role', 'status');
+    append(head, node('span', playspaceSummary(status), 'fw-playspace-summary'));
+    content.appendChild(head);
+    // A room backup restored from the PC App goes in place while SteamVR is stopped.
+    if (status?.restore_pending) content.appendChild(node('p', 'Rooms from a backup come back when SteamVR restarts.', 'fw-muted'));
+    // A Travel Mode switch waits its turn after the last one (the service switches it on its own).
+    if (status?.travel_pending) content.appendChild(node('p', `Travel Mode switches in ${Math.max(1, status.travel_wait || 0)} s…`, 'fw-muted'));
+    else if (status?.travel_wait > 0) content.appendChild(node('p', 'Tracking is restarting after a Travel Mode switch…', 'fw-muted'));
+    content.appendChild(playspaceTools(status, true));
+    // The room's boundary is off while a Seated playspace is in use (framework/playspaces.py sync_bounds).
+    switchSetting('Hide the boundary while seated', snapshot?.config?.modules?.playspaces?.hide_seated_bounds !== false,
+      on => playspaceAction('playspace_options', {changes:{hide_seated_bounds:on}}, 'options'),
+      {hint:'Turns SteamVR’s Chaperone System off: no walls and no passthrough at the boundary. A Room-scale playspace turns it back on'});
+    const items = playspaceItems();
+    if (!items.length) { content.appendChild(node('p', 'No playspaces saved yet.', 'fw-muted')); return; }
+    // Their order is the Command Bar card's and Next Playspace's. The lock at the title's right puts
+    // them in a new one (saved offline too, from the PC App: pc_gui/offline.py).
+    const arranging = playspacesUnlocked && items.length > 1;
+    const lock = items.length > 1 ? arrangeLock(arranging, 'playspace order', () => {
+      playspacesUnlocked = !arranging; playspaceEdit = ''; playspaceRemoveArmed = ''; render();
+    }) : '';
+    group('Saved Playspaces', list => {
+      const rows = items.map(item => {
+        const row = content.appendChild(playspaceRow(item, status, arranging, arranging));
+        if (!arranging && playspaceEdit === item.id) renderPlayspaceEditor(item, status);
+        return row;
+      });
+      if (arranging) arrangeRows(list, rows, items.map(item => item.id),
+        ids => playspaceAction('playspace_reorder', {ids}, 'reorder'), true);
+    }, lock);
+  }
+  // The Command Bar's Playspace card: the tools, then the playspaces usable here.
+  function playspacePanel(status) {
+    const wrap = node('div', null, 'fw-stream-panel fw-playspace-card');
+    wrap.setAttribute('role', 'group'); wrap.setAttribute('aria-label', 'Playspace');
+    const head = node('div', null, 'fw-stream-general');
+    append(head, node('span', playspaceSummary(status), 'fw-stream-name'));
+    wrap.appendChild(head);
+    wrap.appendChild(playspaceTools(status, false));
+    if (playspacesEnabled()) {
+      const usable = playspaceItems().filter(item => playspaceUsable(item, status));
+      for (const item of usable) wrap.appendChild(playspaceRow(item, status, true));
+    }
+    return wrap;
   }
   // ── ui/11-diagnostics.js ──
   // Polls update only the cards whose readings changed. Keep the header under the pointer
@@ -4288,6 +4536,8 @@
     });
   }
   // ── ui/13-controls-tweaks.js ──
+  // Controls (aux button, knocks, taps, the actions they run), and Settings' SteamVR and PC Desktop
+  // parts that were once the Tweaks module.
   async function refreshControls() {
     if (controlsLoading || !visible || (!['controls','capture'].includes(page) && !keyboardShown())) return;
     controlsLoading = true;
@@ -4700,6 +4950,26 @@
   }
 
   // ── ui/14-devices.js ──
+  // Devices: the headset, controllers and trackers, and Bluetooth pairing.
+  async function refreshDevices() {
+    if (devicesLoading || !visible || page !== 'devices' || !devicesEnabled()) return;
+    devicesLoading = true;
+    const reply = await call('devices_status');
+    devicesLoading = false;
+    if (!visible || page !== 'devices') return;
+    devicesStatus = reply.ok ? reply.value : {error:reply.error || 'Bluetooth unavailable'};
+    if (replyChanged('devices', devicesStatus)) renderSoon();
+  }
+  async function deviceRequest(act, arg, working = null) {
+    deviceWorking = working; render();
+    const reply = await call(act, arg);
+    deviceWorking = null;
+    if (!reply.ok) { setError(reply.error || 'Bluetooth action failed'); return; }
+    error = ''; devicesStatus = reply.value; render();
+  }
+  function stopDeviceScan() {
+    if (devicesStatus?.scanning) { devicesStatus = {...devicesStatus, scanning:false}; call('devices_scan', {enabled:false}); }
+  }
   const KIND_LABELS = {phone:'Phone', computer:'Computer', headset:'Headset', headphones:'Headphones',
     speaker:'Speaker', audio:'Audio', mouse:'Mouse', joystick:'Joystick', gamepad:'Controller',
     keyboard:'Keyboard', other:'Device', vr_headset:'VR headset', vr_controller:'VR controller',
@@ -5586,13 +5856,18 @@
     finally { content = outer; }
     return content.appendChild(grid);
   }
-  // A switchGrid whose rows can be put in order: unlocked, a row drags to a new place (or Alt+arrow
-  // keys move it on), and `save` is given the ids in their new order. items: [id, label, checked, apply, options].
+  // A switchGrid whose rows can be put in order while its lock is open (arrangeRows).
+  // items: [id, label, checked, apply, options].
   function arrangeGrid(items, unlocked, save) {
     const grid = switchGrid(items.map(([, label, checked, apply, options]) => [label, checked, apply, options]));
-    if (!unlocked) return grid;
-    const rows = [...grid.children], ids = items.map(item => item[0]);
-    grid.classList.add('fw-arranging');
+    if (unlocked) arrangeRows(grid, [...grid.children], items.map(item => item[0]), save);
+    return grid;
+  }
+  // Every reorderable list (Modules, Command Bar Items, Playspaces) with its lock open: a row drags to a
+  // new place (or Alt+arrow keys move it on), and `save` is given the ids in their new order. A grid
+  // drops before or after a row by its middle width; a `vertical` list by its middle height.
+  function arrangeRows(list, rows, ids, save, vertical = false) {
+    list.classList.add('fw-arranging');
     const clear = () => rows.forEach(row => row.classList.remove('fw-arrange-before', 'fw-arrange-after', 'fw-arrange-dragging'));
     const move = (id, to) => {
       const next = ids.filter(other => other !== id);
@@ -5627,7 +5902,8 @@
         });
         drag.to = null;
         if (!target || target === row) return;
-        const r = target.getBoundingClientRect(), after = event.clientX >= r.left + r.width / 2;
+        const r = target.getBoundingClientRect();
+        const after = vertical ? event.clientY >= r.top + r.height / 2 : event.clientX >= r.left + r.width / 2;
         target.classList.add(after ? 'fw-arrange-after' : 'fw-arrange-before');
         const at = rows.indexOf(target) + (after ? 1 : 0);
         drag.to = at > index ? at - 1 : at;
@@ -5647,7 +5923,6 @@
         if (Date.now() < arrangeClickBlock) { event.preventDefault(); event.stopPropagation?.(); }
       }, true);
     });
-    return grid;
   }
   // An order saved from a list that shows only some of `full` (Record without Capture): the hidden
   // ones keep their places.
@@ -6649,12 +6924,8 @@
         // only there while it is on).
         // Each with its rail icon, so the switch and the button it adds look alike.
         // In the rail's order; the lock at the title's right puts them in a new one (as the rail's own does).
-        const modules = {home:['dock_folders', 'Apps', appsEnabled()], cooling:['cooling', 'Cooling', coolingEnabled()],
-          diagnostics:['diagnostics', 'Diagnostics', diagnosticsEnabled()], devices:['devices', 'Devices', devicesEnabled()],
-          controls:['controls', 'Controls', controlsEnabled()], screens:['screens', 'Monitors', screensEnabled()],
-          customization:['customization', 'Customization', customizationEnabled()], capture:['capture', 'Capture', captureEnabled()]};
-        group('Modules', () => arrangeGrid(panelModuleOrder().filter(rail => modules[rail]).map(rail => {
-          const [id, label, enabled] = modules[rail];
+        group('Modules', () => arrangeGrid(panelModuleOrder().map(rail => {
+          const {module:id, label} = PANEL_MODULE_INFO[rail], enabled = PANEL_MODULE_INFO[rail].enabled();
           const needsPc = id === 'screens' && !enabled && !pcPaired();
           return [rail, label, enabled, on => request('set_module_enabled', {module_id:id, enabled:on}),
             {aria:id === 'screens' ? 'Enable Monitors module' : `Enable ${label} module`, icon:'module:' + rail,
@@ -6841,10 +7112,6 @@
       return Math.hypot(...a.map((v,i)=>v-b[i]))>=(size+other)*cuffShape(wrist).scale*.51;
     });
   }
-  function saveCuffSpot(native,wrist,key,spot) {
-    if(!cuffFree(spot,key,wrist)){setError('That slot is occupied. Choose an open slot.');return;}
-    native.wrist({placements:{...(wrist.placements||{}),[key]:spot}});
-  }
   // Rails are named for where they face on the forearm, worked out from this Bracer's own fit:
   // Top is the thumb side, Outer the back of the hand, Bottom the little-finger side and Inner the
   // palm side. One entry per rail: {face, order (0 = Top, then toward Outer), name, hint}.
@@ -6908,14 +7175,6 @@
     const plan=cuffPlan(wrist,key,face,slot);
     if(plan.error){setError(plan.error);return false;}
     native.wrist(plan.change);return true;
-  }
-  // The first slot that fits, nearest the FrameWork button's rail and then nearest the wrist.
-  function cuffFirstFree(wrist,key){
-    const rails=cuffRails(wrist),keys=cuffKeys(wrist),start=rails[keys.includes('framework')?cuffSpot(wrist,'framework').face:0].order;
-    const reach=rail=>{const d=(rail.order-start+8)%8;return Math.min(d,8-d);};
-    for(const rail of [...rails].sort((a,b)=>reach(a)-reach(b)))
-      for(let slot=0;slot<cuffSlots(wrist);slot++)if(!cuffPlan(wrist,key,rail.face,slot).error)return {face:rail.face,slot};
-    return null;
   }
   function cuffRemove(native,wrist,key){
     if(key==='framework'){native.wrist({frameworkButton:false});return;}
@@ -7631,22 +7890,28 @@
   }
   const BRACER_QUICK={bracer_lock:'Toggle editing and position locking. Unlock to move the Bracer using its handle.',
     bracer_home:'Restore the saved Default Location, keeping button sizes and body fit.',panel_toggle:'Show or hide the main FrameWork panel.'};
-  const BRACER_NAMES = {accessibility:'Keyboard',home:'Apps', cooling:'Cooling', diagnostics:'Diagnostics', devices:'Devices', controls:'Controls', screens:'Monitors',
-    customization:'Customization', capture:'Capture', manage:'Settings',bracer_lock:'Edit / Lock Bracer',bracer_home:'Reset Bracer',panel_toggle:'Toggle Panel'};
+  const BRACER_NAMES = {accessibility:'Keyboard',
+    ...Object.fromEntries(PANEL_MODULES.map(id => [id, PANEL_MODULE_INFO[id].label])), manage:'Settings',
+    bracer_lock:'Edit / Lock Bracer', bracer_home:'Reset Bracer', panel_toggle:'Toggle Panel'};
   // Controls' actions a Bracer button can run (rail key `run:<id>`): a short name for the button,
   // its artwork and what it does. The user's own commands are `run:command:<id>`, named by Controls.
   const BRACER_RUN={
     passthrough_toggle:['Passthrough','room_view','Turns passthrough on or off.'],
     passthrough_style:['Passthrough Style','eye','Switches passthrough between see-through and room only.'],
     mic_mute_toggle:['Mute Mic','microphone_off','Mutes or unmutes the headset’s microphone.'],
+    audio_mirror_toggle:['Mirror Audio','speaker','Plays the sound streamed from your PC in the headset and on the PC’s speakers together.'],
     vrchat_mute:['VRChat Mute','microphone_off','Sends VRChat’s mute over OSC to the PC.'],
     media_play_pause:['Play / Pause','play_pause','Plays or pauses the media playing on the Frame.'],
     media_next:['Next Track','next_track','Skips to the next track.'],
     media_previous:['Previous Track','previous_track','Goes back to the previous track.'],
     screenshot:['Screenshot','camera','Takes a screenshot (saved as set in Capture → Screenshots).'],
     record_toggle:['Record','record','Starts or stops recording what you see (Capture).'],
-    recenter:['Recenter','recenter','Recenters the view on where you are facing.'],
+    recenter:['Recenter','recenter','Sets Home where you are, facing where you face (SteamVR’s Recenter).'],
+    playspace_next:['Next Playspace','playspace','Switches to the next playspace usable where you are (Playspaces).'],
+    travel_toggle:['Travel Mode','travel','Turns Valve’s Travel Mode on or off, for a moving car, train or plane.'],
     dashboard_open:['SteamVR Dashboard','vr_headset','Opens the SteamVR dashboard.'],
+    pc_keyboard:['Type on PC','keyboard','Opens the keyboard to type on your PC’s desktop (Monitors), or closes it.'],
+    frame_keyboard:['PC Keyboard','keyboard','While streaming, your PC’s keyboard types on the Frame; again gives it back.'],
     perf_graph_toggle:['Performance Graph','graph','Shows or hides SteamVR’s performance graph.'],
     brightness_cycle:['Brightness','brightness','Steps through the brightness levels set in Controls.'],
     visor_access:['Visor Access','visor','Turns interaction with the Visor on or off.'],
@@ -7673,7 +7938,7 @@
     const id=bracerRunId(key);if(!id)return BRACER_QUICK[key]||'';
     return BRACER_RUN[id]?.[2]||'Runs '+bracerName(key)+' on the Frame.';
   }
-  const PANEL_MODULES=['home','cooling','diagnostics','devices','controls','screens','customization','capture'];
+  // The rail's order: the saved one, then any module added since (PANEL_MODULES, 04-requests.js).
   function panelModuleOrder(){
     const saved=Array.isArray(dock().module_order)?dock().module_order:[];
     return [...new Set([...saved,...PANEL_MODULES])].filter(id=>PANEL_MODULES.includes(id));
@@ -7741,7 +8006,7 @@
     } else if (OWN_VIEWS.includes(page)) {
       // Back to the panel: shown as the headset opens it, the rail alone.
       page = 'home';
-      if (['home','cooling','diagnostics','devices','controls','screens','customization','capture','manage'].includes(panelPage)) page = panelPage;
+      if (PANEL_MODULE_INFO[panelPage] || panelPage === 'manage') page = panelPage;
       leavePage(); error = '';
       if (railFirst) { if (panelSlide) stopSlide(); moduleClosed = true; }
       render();
@@ -7995,6 +8260,8 @@
     if (!desktopPreview) wristSettings(host);
   }
   // ── ui/20-render.js ──
+  // render(): the rail, the open page's header and the page itself, redrawn after every change. The
+  // PC App's Modules tab adds each module's switch (pcModuleSwitch).
   function layoutLockButton() {
     const lock = iconAction(layoutUnlocked ? 'unlock' : 'lock', layoutUnlocked ? 'Lock layout' : 'Unlock layout', () => {
       layoutUnlocked = !layoutUnlocked; selected = null; render();
@@ -8004,15 +8271,12 @@
   }
 
   // The PC app's Modules tab: each module's page starts with its own switch (in the headset they are in
-  // Settings → Systems → Panel → Buttons). Capture has its two parts' switches instead. Returns
-  // whether the page goes on.
-  const PC_MODULE_SWITCHES = {home:['dock_folders', 'Apps', appsEnabled], cooling:['cooling', 'Cooling', coolingEnabled],
-    diagnostics:['diagnostics', 'Diagnostics', diagnosticsEnabled], devices:['devices', 'Devices', devicesEnabled],
-    controls:['controls', 'Controls', controlsEnabled], customization:['customization', 'Customization', customizationEnabled]};
+  // Settings → Systems → Panel → Buttons). Capture has its two parts' switches instead, and Monitors is
+  // a system (Systems → Monitors). Returns whether the page goes on.
   function pcModuleSwitch() {
-    const entry = desktopControls && PC_MODULE_SWITCHES[page];
+    const entry = desktopControls && page !== 'capture' && page !== 'screens' && PANEL_MODULE_INFO[page];
     if (!entry) return true;
-    const [id, label, enabled] = entry, on = enabled();
+    const {module:id, label} = entry, on = entry.enabled();
     if (page === 'cooling' && on) {
       const summary = coolingStatus && !coolingStatus.error ? coolingSummary(coolingStatus).message : '';
       coolingDetailElement = node('span', summary, 'fw-set-hint');
@@ -8024,6 +8288,9 @@
     return on;
   }
 
+  // The header's title on pages that are not a module's own (PANEL_MODULE_INFO names those).
+  const PAGE_TITLES = {manage:'Settings', accessibility:'Accessibility', bracer:'Bracers', visor:'Visor', add:'Add',
+    edit:'Customize app', folder_edit:'Folder settings'};
   function render() {
     if (renderHeld && visible) { renderPending = true; return; }
     reportEditLock();
@@ -8083,48 +8350,23 @@
     renderedPage = page;
     const rail = node('nav', null, 'fw-rail');
     rail.setAttribute('aria-label', 'FrameWork sections');
-    const appsTab = appsEnabled() ? iconAction('module:home', 'Apps', () => {
-      if (collapseIfOpen(['home','add','edit','folder_edit'].includes(page))) return;
-      leavePage(); page = 'home'; setModuleClosed(false); error = ''; appPickerOpen = false; locationOpen = false; render();
-    }, 'fw-rail-tab' + (['home','add','edit','folder_edit'].includes(page) ? ' fw-active' : ''), 'tab') : null;
-    appsTab?.setAttribute('aria-current', ['home','add','edit','folder_edit'].includes(page) ? 'page' : 'false');
-    const coolingTab = coolingEnabled() ? iconAction('module:cooling', 'Cooling', () => {
-      if (collapseIfOpen(page === 'cooling')) return;
-      leavePage(); page = 'cooling'; setModuleClosed(false); error = ''; render(); refreshCooling();
-    }, 'fw-rail-tab' + (page === 'cooling' ? ' fw-active' : ''), 'tab') : null;
-    coolingTab?.setAttribute('aria-current', page === 'cooling' ? 'page' : 'false');
-    const diagnosticsTab = diagnosticsEnabled() ? iconAction('module:diagnostics', 'Diagnostics', () => {
-      if (collapseIfOpen(page === 'diagnostics')) return;
-      leavePage(); page = 'diagnostics'; setModuleClosed(false); error = ''; render(); refreshDiagnostics();
-    }, 'fw-rail-tab' + (page === 'diagnostics' ? ' fw-active' : ''), 'tab') : null;
-    diagnosticsTab?.setAttribute('aria-current', page === 'diagnostics' ? 'page' : 'false');
-    const devicesTab = devicesEnabled() ? iconAction('module:devices', 'Devices', () => {
-      if (collapseIfOpen(page === 'devices')) return;
-      leavePage(); page = 'devices'; setModuleClosed(false); error = ''; render(); refreshDevices();
-    }, 'fw-rail-tab' + (page === 'devices' ? ' fw-active' : ''), 'tab') : null;
-    devicesTab?.setAttribute('aria-current', page === 'devices' ? 'page' : 'false');
-    const controlsTab = controlsEnabled() ? iconAction('module:controls', 'Controls', () => {
-      if (collapseIfOpen(page === 'controls')) return;
-      leavePage(); page = 'controls'; setModuleClosed(false); error = ''; render(); refreshControls();
-    }, 'fw-rail-tab' + (page === 'controls' ? ' fw-active' : ''), 'tab') : null;
-    controlsTab?.setAttribute('aria-current', page === 'controls' ? 'page' : 'false');
-    const screensTab=screensEnabled()?iconAction('module:screens','Monitors',()=>{
-      if(collapseIfOpen(page==='screens'))return;
-      openPage('screens');
-    },'fw-rail-tab'+(page==='screens'?' fw-active':''),'tab'):null;
-    screensTab?.setAttribute('aria-current',page==='screens'?'page':'false');
-    const customizationOn = customizationEnabled();
-    const customizationTab = customizationOn || keyboardSettings().takeover ?
-      iconAction(customizationOn ? 'module:customization' : 'keyboard', customizationOn ? 'Customization' : 'Keyboard', () => {
-      if (collapseIfOpen(page === 'customization')) return;
-      leavePage(); page = 'customization'; setModuleClosed(false); error = ''; render(); refreshCustomization();
-    }, 'fw-rail-tab' + (page === 'customization' ? ' fw-active' : ''), 'tab') : null;
-    customizationTab?.setAttribute('aria-current', page === 'customization' ? 'page' : 'false');
-    const captureTab = captureEnabled() ? iconAction('module:capture', captureState().recording ? 'Capture: recording' : 'Capture', () => {
-      if (collapseIfOpen(page === 'capture')) return;
-      openPage('capture');
-    }, 'fw-rail-tab' + (page === 'capture' ? ' fw-active' : '') + (captureState().recording ? ' fw-recording' : ''), 'tab') : null;
-    captureTab?.setAttribute('aria-current', page === 'capture' ? 'page' : 'false');
+    // A tab per module that is on. Customization's stays as the Keyboard's while FrameWork's keyboard is
+    // on without it; Capture's shows a recording.
+    const customizationOn = customizationEnabled(), recording = captureState().recording;
+    const moduleTabs = {};
+    for (const id of PANEL_MODULES) {
+      const keyboard = id === 'customization' && !customizationOn;
+      if (!(PANEL_MODULE_INFO[id].enabled() || (keyboard && keyboardSettings().takeover))) continue;
+      const active = id === 'home' ? APP_PAGES.includes(page) : page === id, live = id === 'capture' && recording;
+      const tab = iconAction(keyboard ? 'keyboard' : 'module:' + id,
+        keyboard ? 'Keyboard' : live ? 'Capture: recording' : PANEL_MODULE_INFO[id].label, () => {
+          if (collapseIfOpen(active)) return;
+          if (id === 'home') { appPickerOpen = false; locationOpen = false; }
+          openPage(id);
+        }, 'fw-rail-tab' + (active ? ' fw-active' : '') + (live ? ' fw-recording' : ''), 'tab');
+      tab.setAttribute('aria-current', active ? 'page' : 'false');
+      moduleTabs[id] = tab;
+    }
     // Dock beside the active window: a toggle above Settings (it was on the Command Bar).
     const native = window.frameworkPanel;
     const canDock = !!native || !!snapshot?.panel_attachment;
@@ -8143,9 +8385,7 @@
       leavePage(); page = 'manage'; setModuleClosed(false); error = ''; exitConfirm = false; wristResetConfirm = false; render();refreshTweaks();
     }, 'fw-rail-tab' + (page === 'manage' ? ' fw-active' : '') + (pcStuck() ? ' fw-attention' : ''), 'tab');
     settingsTab.setAttribute('aria-current', page === 'manage' ? 'page' : 'false');
-    const moduleTabs={home:appsTab,cooling:coolingTab,diagnostics:diagnosticsTab,devices:devicesTab,
-      controls:controlsTab,screens:screensTab,customization:customizationTab,capture:captureTab};
-    for(const [id,button] of Object.entries(moduleTabs))bindPanelModule(button,id);
+    for (const [id, button] of Object.entries(moduleTabs)) bindPanelModule(button, id);
     const enabledTabs = panelModuleOrder().map(id => moduleTabs[id]).filter(Boolean);
     append(rail, ...enabledTabs, node('div', null, enabledTabs.length ? 'fw-rail-break fw-rail-bottom' : 'fw-rail-bottom'),
       ...(dockTab ? [dockTab] : []), settingsTab);
@@ -8167,14 +8407,11 @@
       return;
     }
     const header = node('div', null, 'fw-head');
-    const title = node('span', page === 'home' ? 'Apps' : page === 'manage' ? 'Settings' : page === 'cooling' ? 'Cooling' :
-      page === 'diagnostics' ? 'Diagnostics' : page === 'devices' ? 'Devices' :
-      page === 'accessibility' ? 'Accessibility' : page === 'controls' ? 'Controls' : page === 'screens' ? 'Monitors' : page === 'customization' ? (customizationEnabled() ? 'Customization' : 'Keyboard') : page === 'capture' ? 'Capture' : page === 'bracer' ? 'Bracers' : page === 'visor' ? 'Visor' :
-      page === 'add' ? 'Add' : page === 'edit' ? 'Customize app' :
-        page === 'folder_edit' ? 'Folder settings' : '', 'fw-head-title');
+    const title = node('span', page === 'customization' && !customizationOn ? 'Keyboard' :
+      PANEL_MODULE_INFO[page]?.label || PAGE_TITLES[page] || '', 'fw-head-title');
     diagnosticsTimeElement = page === 'diagnostics' ? node('span', '', 'fw-head-time') : null;
     if (diagnosticsTimeElement) header.classList.add('fw-diagnostics-head');
-    const appPage = ['home','add','edit','folder_edit'].includes(page);
+    const appPage = APP_PAGES.includes(page);
     const back = appPage && page !== 'home' ? iconAction('back', 'Back to Apps', () => { page = 'home'; render(); }, '', 'tab') : null;
     const add = iconAction('plus', 'Add app or folder', () => { page = 'add'; addMode = 'app'; addChoice = ''; addName = ''; addIcon = null; resetIconPicker(); error = ''; appPickerOpen = false; locationOpen = false; render(); }, 'fw-tab' + (page === 'add' ? ' fw-active' : ''), 'tab');
     const close = iconAction('close', 'Close ' + title.textContent + ' module', () => {
@@ -8218,6 +8455,7 @@
     else if (page === 'screens') renderScreens();
     else if (page === 'customization') renderCustomization();
     else if (page === 'capture') renderCapture();
+    else if (page === 'playspaces') renderPlayspaces();
     else if (page === 'bracer') renderBracer();
     else if (page === 'visor') renderVisorMap();
     else if (page === 'add') renderAdd();
@@ -8253,7 +8491,7 @@
   function dispose() {
     if (stopped) return;
     clearTimeout(screensRemoveTimer);
-    stopped = true; clearTimeout(frameUpdatesPoll); clearInterval(watchdog); clearInterval(coolingPoll); clearInterval(diagnosticsPoll); clearInterval(tweaksPoll); clearInterval(devicesPoll); clearInterval(recordingClock); clearInterval(controlsPoll); clearInterval(screensPoll); clearInterval(desktopPoll); clearInterval(stripPoll);
+    stopped = true; clearTimeout(frameUpdatesPoll); clearInterval(watchdog); clearInterval(coolingPoll); clearInterval(diagnosticsPoll); clearInterval(tweaksPoll); clearInterval(devicesPoll); clearInterval(playspacesPoll); clearInterval(recordingClock); clearInterval(controlsPoll); clearInterval(screensPoll); clearInterval(desktopPoll); clearInterval(stripPoll);
     onPointerCancel(); markDrop(null);
     callbacks.forEach(cb => cb({ok:false,error:'unloaded'})); callbacks.clear();
     for (const change of switchChanges.values()) clearTimeout(change.timer);
@@ -8401,9 +8639,8 @@
     ...Object.fromEntries(Object.keys(MODULE_ARTWORK).map(kind => [kind.slice('module:'.length), kind])),
     bracer_lock:'lock', bracer_home:'reset', panel_toggle:'apps',
   };
-  const WRIST_ENABLED = {accessibility:()=>true,home:appsEnabled, cooling:coolingEnabled, diagnostics:diagnosticsEnabled,
-    devices:devicesEnabled, controls:controlsEnabled,screens:screensEnabled, customization:customizationEnabled, capture:captureEnabled,
-    manage:() => true};
+  const WRIST_ENABLED = {accessibility:() => true,
+    ...Object.fromEntries(PANEL_MODULES.map(id => [id, PANEL_MODULE_INFO[id].enabled])), manage:() => true};
   // The helper asks every few seconds; the icons are only drawn again when something they show
   // (the pages, their colours, which modules are on) has changed.
   let wristRailKey = '', wristRailJson = '';

@@ -87,7 +87,7 @@ test('offline preview renders the configured Command Bar without any live readin
   await flush(); window.FrameWorkUI.toggleMenu(); window.FrameWorkUI.connection(false); await flush();
   const bar = () => find(document.body,e=>e.dataset?.fwComponent==='framework.control_strip');
   const has = label => find(bar(),e=>e.attributes.get('aria-label')===label);
-  assert.ok(has('Audio controls') && has('Frame battery') && has('Playspace menu'));
+  assert.ok(has('Audio controls') && has('Frame battery') && has('Playspace'));
   assert.ok(!has('Room View'));
   assert.ok(has('Wi-Fi').disabled);
   state.config.modules.control_strip.items = {wifi:false, room_view:true};

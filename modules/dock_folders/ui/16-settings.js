@@ -6,13 +6,18 @@
     finally { content = outer; }
     return content.appendChild(grid);
   }
-  // A switchGrid whose rows can be put in order: unlocked, a row drags to a new place (or Alt+arrow
-  // keys move it on), and `save` is given the ids in their new order. items: [id, label, checked, apply, options].
+  // A switchGrid whose rows can be put in order while its lock is open (arrangeRows).
+  // items: [id, label, checked, apply, options].
   function arrangeGrid(items, unlocked, save) {
     const grid = switchGrid(items.map(([, label, checked, apply, options]) => [label, checked, apply, options]));
-    if (!unlocked) return grid;
-    const rows = [...grid.children], ids = items.map(item => item[0]);
-    grid.classList.add('fw-arranging');
+    if (unlocked) arrangeRows(grid, [...grid.children], items.map(item => item[0]), save);
+    return grid;
+  }
+  // Every reorderable list (Modules, Command Bar Items, Playspaces) with its lock open: a row drags to a
+  // new place (or Alt+arrow keys move it on), and `save` is given the ids in their new order. A grid
+  // drops before or after a row by its middle width; a `vertical` list by its middle height.
+  function arrangeRows(list, rows, ids, save, vertical = false) {
+    list.classList.add('fw-arranging');
     const clear = () => rows.forEach(row => row.classList.remove('fw-arrange-before', 'fw-arrange-after', 'fw-arrange-dragging'));
     const move = (id, to) => {
       const next = ids.filter(other => other !== id);
@@ -47,7 +52,8 @@
         });
         drag.to = null;
         if (!target || target === row) return;
-        const r = target.getBoundingClientRect(), after = event.clientX >= r.left + r.width / 2;
+        const r = target.getBoundingClientRect();
+        const after = vertical ? event.clientY >= r.top + r.height / 2 : event.clientX >= r.left + r.width / 2;
         target.classList.add(after ? 'fw-arrange-after' : 'fw-arrange-before');
         const at = rows.indexOf(target) + (after ? 1 : 0);
         drag.to = at > index ? at - 1 : at;
@@ -67,7 +73,6 @@
         if (Date.now() < arrangeClickBlock) { event.preventDefault(); event.stopPropagation?.(); }
       }, true);
     });
-    return grid;
   }
   // An order saved from a list that shows only some of `full` (Record without Capture): the hidden
   // ones keep their places.
@@ -1069,12 +1074,8 @@
         // only there while it is on).
         // Each with its rail icon, so the switch and the button it adds look alike.
         // In the rail's order; the lock at the title's right puts them in a new one (as the rail's own does).
-        const modules = {home:['dock_folders', 'Apps', appsEnabled()], cooling:['cooling', 'Cooling', coolingEnabled()],
-          diagnostics:['diagnostics', 'Diagnostics', diagnosticsEnabled()], devices:['devices', 'Devices', devicesEnabled()],
-          controls:['controls', 'Controls', controlsEnabled()], screens:['screens', 'Monitors', screensEnabled()],
-          customization:['customization', 'Customization', customizationEnabled()], capture:['capture', 'Capture', captureEnabled()]};
-        group('Modules', () => arrangeGrid(panelModuleOrder().filter(rail => modules[rail]).map(rail => {
-          const [id, label, enabled] = modules[rail];
+        group('Modules', () => arrangeGrid(panelModuleOrder().map(rail => {
+          const {module:id, label} = PANEL_MODULE_INFO[rail], enabled = PANEL_MODULE_INFO[rail].enabled();
           const needsPc = id === 'screens' && !enabled && !pcPaired();
           return [rail, label, enabled, on => request('set_module_enabled', {module_id:id, enabled:on}),
             {aria:id === 'screens' ? 'Enable Monitors module' : `Enable ${label} module`, icon:'module:' + rail,

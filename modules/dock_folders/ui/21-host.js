@@ -126,9 +126,8 @@
     ...Object.fromEntries(Object.keys(MODULE_ARTWORK).map(kind => [kind.slice('module:'.length), kind])),
     bracer_lock:'lock', bracer_home:'reset', panel_toggle:'apps',
   };
-  const WRIST_ENABLED = {accessibility:()=>true,home:appsEnabled, cooling:coolingEnabled, diagnostics:diagnosticsEnabled,
-    devices:devicesEnabled, controls:controlsEnabled,screens:screensEnabled, customization:customizationEnabled, capture:captureEnabled,
-    manage:() => true};
+  const WRIST_ENABLED = {accessibility:() => true,
+    ...Object.fromEntries(PANEL_MODULES.map(id => [id, PANEL_MODULE_INFO[id].enabled])), manage:() => true};
   // The helper asks every few seconds; the icons are only drawn again when something they show
   // (the pages, their colours, which modules are on) has changed.
   let wristRailKey = '', wristRailJson = '';

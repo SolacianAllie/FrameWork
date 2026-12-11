@@ -657,6 +657,8 @@ for _place in (HERE, HERE.parent / 'framework'):
         sys.path.insert(0, str(_place))
         break
 import vrsettings  # noqa: E402
+import audio_mirror  # noqa: E402
+key_passthrough = None if hostos.WINDOWS else __import__('key_passthrough')  # evdev: Linux only
 import screen_docking  # noqa: E402
 import screensctl  # noqa: E402
 import stream_budget  # noqa: E402
@@ -674,6 +676,12 @@ PC_SETTINGS = {
     # overflow" and aborts vrcompositor on Linux (SteamVR-for-Linux #1006). Shown as "Disable".
     'floor_reflections': ('dashboard', 'enableLTCReflections', 'bool', True, None, None),
 }
+if hostos.WINDOWS:
+    # Mirror Audio: SteamVR plays the headset's sound on the device chosen in its Audio settings as well
+    # (the headset keeps playing it).
+    # (On Linux the companion mirrors it itself: audio_mirror.py.)
+    PC_SETTINGS['audio_mirror'] = ('audio', 'enablePlaybackMirror', 'bool', False, None, None)
+AUDIO_MIRROR_EVERY = 3.0  # seconds between checks that the Linux loopback matches the choice
 VR_CACHE = 15.0
 VR_PENDING = 30.0  # a value just written wins over the settings file until vrserver has saved it
 TRACKED_CACHE = 5.0
@@ -854,6 +862,32 @@ class Service:
         self.monitor_links = []
         self.monitor_links_at = 0.
         self.tracked_cache = (-TRACKED_CACHE, [])
+        self.audio_mirror = None if hostos.WINDOWS else audio_mirror.AudioMirror(Path(state) / 'audio_mirror.json')
+        self.audio_mirror_at = 0.
+        self.keys = key_passthrough.KeyPassthrough(Path(state) / 'keyboard.json') if key_passthrough else None
+
+    def keyboard_status(self):
+        """Keyboard to Frame: this PC's keyboard typing on the Frame while streaming, switched from the headset."""
+        if self.keys is None:
+            return {'available': False, 'enabled': False, 'on': False, 'hotkey': '', 'listening': False,
+                    'keyboards': 0, 'reason': 'Keyboard to Frame is for Linux PCs for now'}
+        return self.keys.public()
+
+    def audio_mirror_status(self):
+        """Mirror Audio: {'on', 'active', 'speakers', 'reason'}."""
+        if self.audio_mirror is not None:
+            return self.audio_mirror.public()
+        on = (self.vr_settings().get('values') or {}).get('audio_mirror') is True
+        return {'on': on, 'active': on and steamvr_up(), 'speakers': None,
+                'reason': "Plays in the headset and on the mirror device chosen in SteamVR's Audio settings"}
+
+    def set_audio_mirror(self, body):
+        if not isinstance(body, dict) or set(body) != {'enabled'} or type(body['enabled']) is not bool:
+            raise ValueError('Invalid Mirror Audio switch')
+        if self.audio_mirror is not None:
+            return self.audio_mirror.set(body['enabled'])
+        self.set_vr_setting('audio_mirror', body['enabled'])
+        return self.audio_mirror_status()
 
     def screens_report(self, budget=False):
         """Monitors' settings and live state; with the helper not running, also what its list shows
@@ -902,7 +936,9 @@ class Service:
                 'vr': self.vr_settings(),
                 'steam': {'running': bool(steam_pids())},
                 'steamvr': {'running': steamvr_up()},
-                'games': running_games()}
+                'games': running_games(),
+                'audio_mirror': self.audio_mirror_status(),
+                'keyboard': self.keyboard_status()}
 
     def saved_vr_settings(self, ops):
         """VR Link settings as SteamVR has saved them, running or not; no OpenVR client connects for this."""
@@ -1019,6 +1055,20 @@ class Service:
                     'input_clock_ms':report.get('controller_input',{}).get('clock_ms'),
                     'tracking':report.get('tracking'),'features':report.get('features',{}),'streaming':report.get('streaming',True),
                     'reason': 'PC-space geometry only; a session-bound PC-to-Frame mapping is required before Frame attachment'}
+        if method == 'POST' and path in ('/keyboard/events', '/keyboard/settings', '/keyboard/switch'):
+            if self.keys is None:
+                raise ValueError(self.keyboard_status()['reason'])
+            if path == '/keyboard/settings':
+                return self.keys.configure(body)
+            if path == '/keyboard/switch':  # from the headset: a controller or a Bracer button
+                if not isinstance(body, dict) or set(body) != {'on'}:
+                    raise ValueError('Invalid keyboard switch')
+                return self.keys.switch(body['on'])
+            if not isinstance(body, dict) or set(body) != {'after', 'on', 'wait'}:
+                raise ValueError('Invalid keyboard request')
+            return self.keys.events(body['after'], body['on'], body['wait'])
+        if method == 'POST' and path == '/audio-mirror':
+            return self.set_audio_mirror(body)
         if method == 'POST' and path == '/stop-game':
             if body.get('confirm') is not True:
                 raise ValueError('Stopping a PC game needs confirmation')
@@ -1068,6 +1118,14 @@ class Service:
                 self.vr_pending[name] = (value, time.monotonic())
             self.vr_cache = (-VR_CACHE, None)
 
+    def keys_loop(self, stop):
+        # Its own thread: it waits on the keyboards. Stopping gives back any keyboard it holds.
+        try:
+            while not stop.is_set():
+                self.keys.step()
+        finally:
+            self.keys.close()
+
     def held_loop(self, stop):
         # Its own thread: the first write of a SteamVR session waits for the helper to connect.
         while not stop.wait(5):
@@ -1078,6 +1136,9 @@ class Service:
             if not hostos.WINDOWS:  # Steam's PipeWire capture and the screen-share portal
                 self.check_share_grants()
                 self.follower.poll()
+            if self.audio_mirror is not None and time.monotonic() - self.audio_mirror_at >= AUDIO_MIRROR_EVERY:
+                self.audio_mirror_at = time.monotonic()
+                self.audio_mirror.sync()
             if time.monotonic() - self.monitor_startup_at >= 5:
                 self.monitor_startup_at = time.monotonic()
                 screensctl.follow_service(Path(__file__).resolve().parent)
@@ -1230,6 +1291,8 @@ def main():
     stop = threading.Event()
     threading.Thread(target=service.loop, args=(stop,), daemon=True).start()
     threading.Thread(target=service.held_loop, args=(stop,), daemon=True).start()
+    if service.keys is not None:
+        threading.Thread(target=service.keys_loop, args=(stop,), daemon=True).start()
     server = Server(('0.0.0.0', PORT), make_handler(service, tls))
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
     try:

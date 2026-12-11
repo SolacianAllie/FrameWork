@@ -31,8 +31,10 @@
 // head is ~100 ms later, to 2 mm). Turned into the headset's axes with the head of now, the ray
 // was off by however far the head turned in that time, 2 to 7 degrees whenever the head moved. So
 // the ray is turned with the head as predicted that far ahead, and how far is found from the
-// origin itself: the predicted pose whose position it is, while the head moves enough to tell
-// (kept as the middle of the last few such readings).
+// origin itself: the predicted pose whose position it is. While the head moves enough to tell,
+// each sample is turned with its own (a sample read a poll late was placed with an older
+// prediction: up to a few degrees apart in a quick turn); otherwise with the middle of the last
+// few such readings.
 //
 // When the tracker finds no vergence it gives the fixation point at a fixed 25 m, and those
 // samples read a couple of degrees to the side of the others for the same target (measured
@@ -96,7 +98,7 @@ void say(const char *line) { std::fputs(line, stdout); std::fputc('\n', stdout);
 
 // How far ahead (seconds) the pose that placed the gaze was predicted: measured on the Frame, used
 // until it is read from the origin.
-constexpr float kDefaultLag = 0.1f, kMaxLag = 0.2f, kLagStep = 0.01f;
+constexpr float kDefaultLag = 0.1f, kMaxLag = 0.2f, kLagStep = 0.005f;
 // A fixation point this far out (m) is the tracker's no-vergence sample; ordinary ones within this
 // long (s) keep it out.
 constexpr float kFarTarget = 20.0f, kFarHold = 0.5f;
@@ -189,13 +191,14 @@ int main(int argc, char **argv) {
     EyeTrackingData data{};
     const bool read = input->UpdateActionState(&active, sizeof active, 1) == vr::VRInputError_None &&
         input->GetEyeTrackingDataRelativeToNow(gaze, vr::TrackingUniverseStanding, 0, &data, sizeof data) == vr::VRInputError_None;
-    // How far ahead its pose was, from its origin, a few times a second while the head moves.
+    // How far ahead its pose was, from its origin, for each sample while the head moves.
     const vr::TrackedDevicePose_t current = headAt(0);
     const auto &v = current.vVelocity.v;
-    if (read && data.bValid && data.bTracked && current.bPoseIsValid && ++tick % 3 == 0 &&
+    float own = -1;  // this sample's own, when it can be told
+    if (read && data.bValid && data.bTracked && current.bPoseIsValid &&
         std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) >= kLagSpeed) {
-      const float age = aheadFromOrigin(data.vGazeOrigin);
-      if (age >= 0) {
+      const float age = own = aheadFromOrigin(data.vGazeOrigin);
+      if (age >= 0 && ++tick % 3 == 0) {
         ages.push_back(age);
         if (ages.size() > 15) ages.erase(ages.begin());
         if (ages.size() >= 5) {
@@ -211,7 +214,8 @@ int main(int argc, char **argv) {
       }
     }
     // The head as SteamVR predicted it when it placed the gaze.
-    const vr::TrackedDevicePose_t head = lag > 0.001f ? headAt(lag) : current;
+    const float ahead = own >= 0 ? own : lag;
+    const vr::TrackedDevicePose_t head = ahead > 0.001f ? headAt(ahead) : current;
     // The gaze ray in the room, turned into the headset's own axes (x right, y up, -z ahead).
     const float d[3] = {data.vGazeTarget.v[0] - data.vGazeOrigin.v[0], data.vGazeTarget.v[1] - data.vGazeOrigin.v[1],
                         data.vGazeTarget.v[2] - data.vGazeOrigin.v[2]};

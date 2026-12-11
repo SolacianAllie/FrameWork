@@ -1,7 +1,7 @@
 // FrameWork's independent OpenVR panel. Built on the Frame from its installed SDK.
-// JSON lines on stdin: state, reply, toggle, hide, placement, attach, panel, stop
+// JSON lines on stdin: state, reply, toggle, hide, placement, attach, panel, playspace, stop
 //   (test_* only with FRAMEWORK_OVERLAY_TEST_INPUT).
-// JSON lines on stdout: ready, rpc, menu, shown, placement, log. No network listener or root privileges.
+// JSON lines on stdout: ready, rpc, menu, shown, placement, playspace, log. No network listener or root privileges.
 #include <openvr.h>
 #include <vulkan/vulkan.h>
 #include "monitor_tracking.hpp"
@@ -80,19 +80,13 @@ constexpr float kMinRatio = 0.25f, kMaxRatio = 2.5f, kMinZoom = 0.6f, kMaxZoom =
 // Free-standing panels keep a constant pixel density, so dragging an edge adds room rather
 // than stretching: 1250 px per metre (600 px across the default 0.48 m).
 constexpr float kDensity = 1250.0f;
-// Attached panels render at Steam's own text scale (its window is 720 CSS px tall at any
-// physical size), so the panel magnifies together with the Steam window.
-constexpr float kAttachedPx = 1080.0f, kAttachedZoom = 1.5f;
+// Docked panels use the same density, so the page looks the same wherever the panel is (it
+// used to follow the Steam window's scale, which squeezed the page beside a small window).
 constexpr float kPi = 3.14159265f;
 
 struct Pixels { int w = 600, h = 720; double zoom = 1.0; };
-// `steamHeight` > 0 when attached: sizes are then relative to the Steam window's height.
-Pixels pixelsFor(float widthM, float heightM, float zoom, float steamHeight) {
-  double pw, ph, z;
-  if (steamHeight > 0) {
-    pw = kAttachedPx * widthM / steamHeight; ph = kAttachedPx * heightM / steamHeight; z = kAttachedZoom * zoom;
-  }
-  else { pw = widthM * kDensity; ph = heightM * kDensity; z = zoom; }
+Pixels pixelsFor(float widthM, float heightM, float zoom) {
+  const double pw = widthM * kDensity, ph = heightM * kDensity, z = zoom;
   const double fit = std::min({1.0, kTexW / pw, kTexH / ph});
   return {std::max(16, int(std::lround(pw * fit))), std::max(16, int(std::lround(ph * fit))), z * fit};
 }
@@ -275,21 +269,39 @@ vr::HmdMatrix34_t facing(V3 center, V3 viewer) {
 // Offsets are relative to the wearer's gaze (yaw only) at the moment the panel opens, so a
 // panel moved "low and to the left" opens low and to the left next time too.
 struct Placement {
+  // `width`/`height`: the free panel's size.
   float width = 0.48f, height = 0.576f, zoom = 0.81f, right = 0.0f, up = -0.10f, ahead = 0.85f;
-  // Attached: placed beside Steam's window, top-aligned and as tall as it; the width is
-  // `ratio` times that height, so the panel scales together with the Steam window.
+  // Attached: docked beside a window (top-aligned) or above it.
   bool attached = false;
+  // The width over the window's height the panel took beside a window before it kept sizes of
+  // its own: only the first size beside a window comes from it now.
   float ratio = 0.55f;
   int top = -1;  // -1 side docking; 0/1/2 above left/center/right
   int side = 1;  // docked on the window's right (1) or left (-1)
+  // Each place keeps the size last set there (0: none yet), whatever the window's size: beside
+  // Steam's window, beside a monitor, and above a window. Docking never changes the free size.
+  struct Size {
+    float width = 0, height = 0;
+    bool set() const { return width > 0 && height > 0; }
+  };
+  Size steamSide, monitorSide, above;
   QJsonObject json() const {
     QJsonObject out{{"width", width}, {"height", height}, {"zoom", zoom}, {"right", right}, {"up", up},
             {"ahead", ahead}, {"attached", attached}, {"ratio", ratio}, {"side", side}};
     if(top>=0)out.insert("top",top);
+    QJsonObject places;
+    for (const auto &[name, size] : {std::pair<const char *, const Size &>{"steam", steamSide}, {"monitor", monitorSide}, {"above", above}})
+      if (size.set()) places.insert(name, QJsonObject{{"width", size.width}, {"height", size.height}});
+    if (!places.isEmpty()) out.insert("places", places);
     return out;
   }
   static bool finiteIn(const QJsonValue &v, double lo, double hi) {
     return v.isDouble() && std::isfinite(v.toDouble()) && v.toDouble() >= lo && v.toDouble() <= hi;
+  }
+  static Size sizeFrom(const QJsonValue &v) {
+    const QJsonObject o = v.toObject();
+    if (!finiteIn(o.value("width"), kMinWidth, kMaxWidth) || !finiteIn(o.value("height"), kMinHeight, kMaxHeight)) return {};
+    return {float(o.value("width").toDouble()), float(o.value("height").toDouble())};
   }
   bool load(const QJsonObject &o) {
     if (!finiteIn(o.value("width"), kMinWidth, kMaxWidth) || !finiteIn(o.value("right"), -2, 2) ||
@@ -307,6 +319,9 @@ struct Placement {
     ratio = finiteIn(o.value("ratio"), kMinRatio, kMaxRatio) ? float(o.value("ratio").toDouble()) : 0.55f;
     side = o.value("side").toInt(1) < 0 ? -1 : 1;
     top=std::clamp(o.value("top").toInt(-1),-1,2);
+    const QJsonObject places = o.value("places").toObject();
+    steamSide = sizeFrom(places.value("steam")); monitorSide = sizeFrom(places.value("monitor"));
+    above = sizeFrom(places.value("above"));
     return true;
   }
 };
@@ -345,6 +360,7 @@ static QString themedIcon(const QString &icon, const QColor &face, const QColor 
 #include "overlay/wrist_menu.hpp"
 #include "overlay/keyboard_dock.hpp"
 #include "overlay/visor.hpp"
+#include "overlay/playspace.hpp"
 
 // The Command Bar on the Visor: a copy of the panel page showing the bar alone (`?view=visorbar`),
 // as wide as kVisorBarW and as tall as the bar is (it grows as its cards open).
@@ -981,15 +997,36 @@ int main(int argc, char **argv) {
   uint64_t keyboardGeneration = 0;
   int keyboardTraceCount = 0;
   QString lastKeyboardText;
+  // Text SteamVR's keyboard still reports after Backspace emptied it (see keyboardText), and this
+  // showing's key events: how many, how many Backspaces, whether the empty fix was needed.
+  QString keyboardStale;
+  int keyboardKeys = 0, keyboardBackspaces = 0;
+  bool keyboardEmptied = false;
   QElapsedTimer keyboardOpened;
   auto jsString = [](const QString &text) {
     const QByteArray json = QJsonDocument(QJsonArray{text}).toJson(QJsonDocument::Compact);
     return QString::fromUtf8(json.mid(1, json.size() - 2));
   };
-  auto keyboardText = [&](bool finished) {
+  // One line per showing of the keyboard for a field: what its key events carried.
+  auto keyboardSummary = [&]() {
+    if (keyboardKeys) sendLine(QJsonObject{{"type", "log"}, {"text", QString(
+        "Field keyboard: %1 key events, %2 Backspace%3").arg(keyboardKeys).arg(keyboardBackspaces)
+        .arg(keyboardEmptied ? "; SteamVR kept the last letter after Backspace, field emptied" : "")}});
+    keyboardKeys = keyboardBackspaces = 0; keyboardEmptied = false;
+  };
+  auto keyboardText = [&](bool finished, const QString &typed = QString()) {
     char buffer[512] = {};
     overlay->GetKeyboardText(buffer, sizeof(buffer));
-    const QString value = QString::fromUtf8(buffer);
+    QString value = QString::fromUtf8(buffer);
+    // Backspace on the last letter can leave SteamVR's text at that letter (it never reports an
+    // empty text), so the field kept it. Backspaces that changed nothing, with no more letters
+    // left than Backspaces, empty the field; that text then reads as empty until a key types.
+    const bool backspaces = !typed.isEmpty() && typed.count(QChar('\b')) == typed.size();
+    if (!typed.isEmpty()) { ++keyboardKeys; if (backspaces) ++keyboardBackspaces; else keyboardStale.clear(); }
+    if (backspaces && !value.isEmpty() && value == lastKeyboardText && value.size() <= typed.size()) {
+      keyboardStale = value; keyboardEmptied = true;
+    }
+    if (!keyboardStale.isEmpty()) { if (value == keyboardStale) value.clear(); else keyboardStale.clear(); }
     // Buffered keyboards can change without a per-key overlay event. Also avoid applying a
     // transient empty buffer immediately after opening an existing, nonempty field.
     const bool initialEmpty = value.isEmpty() && !lastKeyboardText.isEmpty() &&
@@ -1002,6 +1039,7 @@ int main(int argc, char **argv) {
       });
     }
     if (finished) {
+      keyboardSummary();
       keyboardShown = false;
       keyboardField.clear();
       keyboardPage->runJavaScript("window.fwKeyboard&&fwKeyboard.done()");
@@ -1042,11 +1080,13 @@ int main(int argc, char **argv) {
           // Consume only the owner's overlay queue to avoid typing twice.
           if(!global){const QString text=QString::fromUtf8(event.data.keyboard.cNewInput,int(strnlen(event.data.keyboard.cNewInput,sizeof(event.data.keyboard.cNewInput))));
             if(!text.isEmpty())sendLine(QJsonObject{{"type","desktop_key"},{"text",text}});}
-        }else keyboardText(false);
+        }else keyboardText(false,QString::fromUtf8(event.data.keyboard.cNewInput,
+            int(strnlen(event.data.keyboard.cNewInput,sizeof(event.data.keyboard.cNewInput)))));
         break;
       case vr::VREvent_KeyboardDone: if(desktopKeyboard){keyboardShown=false;desktopKeyboard=false;}else keyboardText(true); break;
       case vr::VREvent_KeyboardClosed:
       case vr::VREvent_KeyboardClosed_Global:
+        keyboardSummary();
         keyboardShown = false;
         keyboardField.clear();
         keyboardPage->runJavaScript("window.fwKeyboard&&fwKeyboard.done()");
@@ -1091,6 +1131,7 @@ int main(int argc, char **argv) {
       keyboardOwner = owner; keyboardPage = target;
       keyboardField = field;
       lastKeyboardText = QString::fromUtf8(text);
+      keyboardStale.clear(); keyboardKeys = keyboardBackspaces = 0; keyboardEmptied = false;
       keyboardOpened.restart();
       target->runJavaScript("window.fwKeyboard&&fwKeyboard.sync(" + jsString(lastKeyboardText) + ")");
     }
@@ -1452,7 +1493,7 @@ int main(int argc, char **argv) {
   QObject::connect(&view, &QWebEngineView::loadFinished, [&](bool ok) {
     if (!ok) { std::fprintf(stderr, "Panel HTML failed to load\n"); app.quit(); return; }
     loaded = true; sendLine(QJsonObject{{"type", "ready"},{"bracerCuff",true},{"bracerSlots",true},
-                                  {"captureFormats",QJsonArray{"rgba","nv12"}}});
+                                  {"captureFormats",QJsonArray{"rgba","nv12"}},{"playspaces",true}});
     applyPixelsNow(); pushPanelState();
   });
   view.load(QUrl::fromLocalFile(QFileInfo(QString::fromLocal8Bit(argv[1])).absoluteFilePath()));
@@ -1506,7 +1547,8 @@ int main(int argc, char **argv) {
       if (!message.isObject()) continue;
       const QJsonObject object = message.object();
       const QString type = object.value("type").toString();
-      if(type=="visor_chord")visor.chord();
+      if(type=="playspace")playspace::handle(object);
+      else if(type=="visor_chord")visor.chord();
       else if(type=="visor_unlock")visor.setUnlocked(object.value("on").toBool());
       else if(type=="visor_calibrate")visor.calibrate(object.value("on").toBool(),object.value("quick").toBool(false));
       else if(type=="visor_progress")visor.setProgress(float(object.value("value").toDouble()));
@@ -2441,7 +2483,7 @@ int main(int argc, char **argv) {
       return;
     }
     vp.wanted.restart();
-    const Pixels px=pixelsFor(panelPose.targetWidthMeters(),panelPose.targetHeightMeters(),panelPose.placement.zoom,0.0f);
+    const Pixels px=pixelsFor(panelPose.targetWidthMeters(),panelPose.targetHeightMeters(),panelPose.placement.zoom);
     if(!vp.view){
       vp.view=std::make_unique<QWebEngineView>();
       vp.view->setAttribute(Qt::WA_TranslucentBackground);

@@ -13,8 +13,10 @@ from .widgets import card, ModuleIcon, OverviewBoard, ThemedSwitch, controls_wid
 from .theme import polish_popup
 
 # Widgets whose readings come from the Frame (dashboard_status), and those that are a Frame module's.
-LIVE_WIDGETS = ('cooling', 'diagnostics', 'devices', 'controls', 'capture')
-FRAME_WIDGETS = ('cooling', 'diagnostics', 'devices', 'customization', 'controls', 'capture')
+LIVE_WIDGETS = ('cooling', 'diagnostics', 'devices', 'controls', 'capture', 'playspaces')
+FRAME_WIDGETS = ('cooling', 'diagnostics', 'devices', 'customization', 'controls', 'capture', 'playspaces')
+# Widgets an older Frame cannot answer for (its dashboard_status refuses them): asked again without.
+NEWER_WIDGETS = ('capture', 'playspaces')
 PERFORMANCE = (('Stock', 'stock'), ('Responsive', 'responsive'), ('Balanced Battery', 'balanced_battery'),
                ('Battery Saver', 'battery_saver'))
 
@@ -301,6 +303,11 @@ class DashboardMixin:
             switch('system_wide', 'Apply System-Wide', 'set_system_theme', lambda on: {'enabled': on})
             switch('passthrough_theme', 'Match Tint to Theme', 'set_theme_tint', lambda on: {'enabled': on})
             switch('takeover', 'Use FrameWork Keyboard', 'set_keyboard_theme', lambda on: {'changes': {'takeover': on}})
+        elif name == 'playspaces':
+            # The playspace in use (those usable where the Frame is), then Travel Mode.
+            pickers = picker_grid()
+            box.playspace_picker = picker(pickers, 0, 'Playspace', lambda target, index: self._choose_playspace(target, index))
+            switch('travel', 'Travel Mode', 'playspace_travel', lambda on: {'enabled': on}, 'For a moving car, train or plane only. Switching restarts tracking')
         elif name == 'cooling':
             # Temperature | fan speed meter and percent, then the two profiles.
             line = QHBoxLayout()
@@ -385,6 +392,8 @@ class DashboardMixin:
             button('From Frame', self.receive_clipboard_from_frame, "Copy the Frame's clipboard text to this PC")
         elif name == 'compatibility':
             button('Check Conflicts', self.check_conflicts)
+        elif name == 'playspaces':
+            button('Recenter', lambda: self._widget_rpc('playspace_recenter', {}), 'Home where the headset is now')
         elif name == 'capture':
             box.record_button = button('Record', lambda: self._widget_rpc('capture_toggle', {}), 'Start or stop a recording')
             # While recording, its time counts up between readings.
@@ -419,6 +428,11 @@ class DashboardMixin:
         selected = picker.itemData(index)
         if isinstance(selected, str):
             self._widget_rpc('set_performance_profile', {'profile': selected})
+
+    def _choose_playspace(self, picker, index):
+        selected = picker.itemData(index)
+        if isinstance(selected, str) and selected:
+            self._widget_rpc('playspace_use', {'id': selected})
 
     def _choose_theme(self, picker, index):
         selected = picker.itemData(index)
@@ -624,6 +638,34 @@ class DashboardMixin:
                     item.clock.stop()
                     headline = ('Stopping…' if data.get('stopping') else 'Ready to record' if parts['record']
                                 else 'Screenshots only' if parts['screenshots'] else 'Capture is off')
+            elif name == 'playspaces':
+                data = live.get('playspaces') or {}
+                settings = data.get('settings') if isinstance(data.get('settings'), dict) else config
+                here = ((data.get('live') or {}).get('universe') or '') if isinstance(data.get('live'), dict) else ''
+                usable = [entry for entry in (settings.get('items') or []) if isinstance(entry, dict) and
+                          isinstance(entry.get('id'), str) and (entry.get('kind') == 'seated' or
+                                                                (here and entry.get('universe') == here))]
+                active = data.get('active') or ''
+                choices = ([] if active else [('No playspace chosen', '')]) + \
+                    [(str(entry.get('name', ''))[:40], entry['id']) for entry in usable]
+                choose(item.playspace_picker, choices, active)
+                awake = isinstance(data.get('live'), dict) and data['live'].get('awake') is True
+                item.playspace_picker.setEnabled(online and awake and len(choices) > 1)
+                travel = data.get('travel')
+                turn('travel', travel is True, online and isinstance(travel, bool) and not data.get('travel_wait'))
+                if data.get('error'):
+                    headline, note = 'Unavailable', str(data['error'])[:160]
+                elif not awake:
+                    headline = 'Headset asleep'
+                else:
+                    chosen = next((entry for entry in usable if entry['id'] == active), None)
+                    room = next((entry for entry in usable if entry['id'] == data.get('room')), None)
+                    headline = (str(chosen.get('name', ''))[:40] if chosen else
+                                'New room' if here and not room else 'No playspace chosen')
+                    if chosen:
+                        note = 'Seated' if chosen.get('kind') == 'seated' else 'Room-scale'
+                        if room and room is not chosen:
+                            note += ' · in ' + str(room.get('name', ''))[:40]
             elif name == 'diagnostics':
                 data = live.get('diagnostics', {})
                 number = lambda value: isinstance(value, (int, float)) and not isinstance(value, bool)
@@ -746,9 +788,9 @@ class DashboardMixin:
         def failed(error):
             again()
         def older(error):
-            # A Frame from before Capture's widget: everything else it can answer.
-            if 'capture' in requested and 'Invalid dashboard widgets' in str(error):
-                self._frame_rpc('dashboard_status', {'widgets': [n for n in requested if n != 'capture']},
+            # A Frame from before Capture's (or Playspaces') widget: everything else it can answer.
+            if any(n in requested for n in NEWER_WIDGETS) and 'Invalid dashboard widgets' in str(error):
+                self._frame_rpc('dashboard_status', {'widgets': [n for n in requested if n not in NEWER_WIDGETS]},
                                 finished, failed)
                 return True  # nothing to tell: the status line stays as it was
             failed(error)

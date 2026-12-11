@@ -664,22 +664,28 @@
   }
   const BRACER_QUICK={bracer_lock:'Toggle editing and position locking. Unlock to move the Bracer using its handle.',
     bracer_home:'Restore the saved Default Location, keeping button sizes and body fit.',panel_toggle:'Show or hide the main FrameWork panel.'};
-  const BRACER_NAMES = {accessibility:'Keyboard',home:'Apps', cooling:'Cooling', diagnostics:'Diagnostics', devices:'Devices', controls:'Controls', screens:'Monitors',
-    customization:'Customization', capture:'Capture', manage:'Settings',bracer_lock:'Edit / Lock Bracer',bracer_home:'Reset Bracer',panel_toggle:'Toggle Panel'};
+  const BRACER_NAMES = {accessibility:'Keyboard',
+    ...Object.fromEntries(PANEL_MODULES.map(id => [id, PANEL_MODULE_INFO[id].label])), manage:'Settings',
+    bracer_lock:'Edit / Lock Bracer', bracer_home:'Reset Bracer', panel_toggle:'Toggle Panel'};
   // Controls' actions a Bracer button can run (rail key `run:<id>`): a short name for the button,
   // its artwork and what it does. The user's own commands are `run:command:<id>`, named by Controls.
   const BRACER_RUN={
     passthrough_toggle:['Passthrough','room_view','Turns passthrough on or off.'],
     passthrough_style:['Passthrough Style','eye','Switches passthrough between see-through and room only.'],
     mic_mute_toggle:['Mute Mic','microphone_off','Mutes or unmutes the headset’s microphone.'],
+    audio_mirror_toggle:['Mirror Audio','speaker','Plays the sound streamed from your PC in the headset and on the PC’s speakers together.'],
     vrchat_mute:['VRChat Mute','microphone_off','Sends VRChat’s mute over OSC to the PC.'],
     media_play_pause:['Play / Pause','play_pause','Plays or pauses the media playing on the Frame.'],
     media_next:['Next Track','next_track','Skips to the next track.'],
     media_previous:['Previous Track','previous_track','Goes back to the previous track.'],
     screenshot:['Screenshot','camera','Takes a screenshot (saved as set in Capture → Screenshots).'],
     record_toggle:['Record','record','Starts or stops recording what you see (Capture).'],
-    recenter:['Recenter','recenter','Recenters the view on where you are facing.'],
+    recenter:['Recenter','recenter','Sets Home where you are, facing where you face (SteamVR’s Recenter).'],
+    playspace_next:['Next Playspace','playspace','Switches to the next playspace usable where you are (Playspaces).'],
+    travel_toggle:['Travel Mode','travel','Turns Valve’s Travel Mode on or off, for a moving car, train or plane.'],
     dashboard_open:['SteamVR Dashboard','vr_headset','Opens the SteamVR dashboard.'],
+    pc_keyboard:['Type on PC','keyboard','Opens the keyboard to type on your PC’s desktop (Monitors), or closes it.'],
+    frame_keyboard:['PC Keyboard','keyboard','While streaming, your PC’s keyboard types on the Frame; again gives it back.'],
     perf_graph_toggle:['Performance Graph','graph','Shows or hides SteamVR’s performance graph.'],
     brightness_cycle:['Brightness','brightness','Steps through the brightness levels set in Controls.'],
     visor_access:['Visor Access','visor','Turns interaction with the Visor on or off.'],
@@ -706,7 +712,7 @@
     const id=bracerRunId(key);if(!id)return BRACER_QUICK[key]||'';
     return BRACER_RUN[id]?.[2]||'Runs '+bracerName(key)+' on the Frame.';
   }
-  const PANEL_MODULES=['home','cooling','diagnostics','devices','controls','screens','customization','capture'];
+  // The rail's order: the saved one, then any module added since (PANEL_MODULES, 04-requests.js).
   function panelModuleOrder(){
     const saved=Array.isArray(dock().module_order)?dock().module_order:[];
     return [...new Set([...saved,...PANEL_MODULES])].filter(id=>PANEL_MODULES.includes(id));

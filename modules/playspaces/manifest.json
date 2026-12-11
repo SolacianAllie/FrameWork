@@ -1,0 +1,12 @@
+{
+  "id": "playspaces",
+  "name": "Playspaces",
+  "icon": "playspace",
+  "version": "1.2.1",
+  "api_version": 1,
+  "built_in": true,
+  "contexts": {},
+  "permissions": ["framework.playspaces.configure"],
+  "privileged": false,
+  "notes": "Named playspaces: Room-scale (a name for a room the Frame has mapped) or Seated (anywhere, recentered), Valve's Travel Mode, and the room's boundary hidden while seated. Reads SteamVR's room and uses its own Recenter and room setup; never writes the playspace itself."
+}

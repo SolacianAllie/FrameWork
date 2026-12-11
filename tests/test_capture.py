@@ -102,7 +102,8 @@ class LayoutTest(unittest.TestCase):
         old_order = ['home', 'cooling', 'diagnostics', 'devices', 'controls', 'screens', 'customization', 'tweaks']
         validate_module_order(old_order)
         self.assertEqual(complete_module_order(old_order), list(MODULE_PAGES), 'placed before Tweaks')
-        self.assertEqual(complete_module_order(['tweaks', *old_order[:-1]])[:2], ['capture', 'tweaks'])
+        # Capture, then Playspaces (added since), both before Tweaks wherever it is.
+        self.assertEqual(complete_module_order(['tweaks', *old_order[:-1]])[:3], ['capture', 'playspaces', 'tweaks'])
         # Tweaks (now in Settings and Controls) may be left out; any other page may not.
         validate_module_order(old_order[:-1])
         with self.assertRaises(ValueError):

@@ -66,15 +66,18 @@ class GazeHelperSourceTest(unittest.TestCase):
         # the gaze was off by however far the head turned in that time.
         helper = SOURCE.read_text()
         loop = helper[helper.index('for (;;)'):]
-        self.assertIn('const vr::TrackedDevicePose_t head = lag > 0.001f ? headAt(lag) : current;', loop)
-        # The age comes from the origin, only while the head moves enough to tell, as a middle value.
+        self.assertIn('const float ahead = own >= 0 ? own : lag;', loop)
+        self.assertIn('const vr::TrackedDevicePose_t head = ahead > 0.001f ? headAt(ahead) : current;', loop)
+        # The age comes from the origin, only while the head moves enough to tell: each sample's own
+        # (a poll late, a sample was placed with an older prediction), else a middle value.
+        self.assertIn('const float age = own = aheadFromOrigin(data.vGazeOrigin);', loop)
         self.assertIn('>= kLagSpeed', loop)
         self.assertIn('aheadFromOrigin(data.vGazeOrigin)', loop)
         self.assertIn('std::nth_element', loop)
         self.assertIn('constexpr float kDefaultLag = 0.1f', helper)
         # The pose the ray is turned with is that one, not one read again for now.
         turn = loop[loop.index('const auto &m = head.mDeviceToAbsoluteTracking.m;'):]
-        self.assertNotIn('GetDeviceToAbsoluteTrackingPose', loop[loop.index('headAt(lag)'):])
+        self.assertNotIn('GetDeviceToAbsoluteTrackingPose', loop[loop.index('headAt(ahead)'):])
         self.assertIn('local[c] = (m[0][c] * d[0]', turn)
         # No-vergence samples (fixation 25 m out) are left out while ordinary ones come.
         self.assertIn('if (length < kFarTarget) nearTicks = 0;', loop)

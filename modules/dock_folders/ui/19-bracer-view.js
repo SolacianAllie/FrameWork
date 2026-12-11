@@ -23,7 +23,7 @@
     } else if (OWN_VIEWS.includes(page)) {
       // Back to the panel: shown as the headset opens it, the rail alone.
       page = 'home';
-      if (['home','cooling','diagnostics','devices','controls','screens','customization','capture','manage'].includes(panelPage)) page = panelPage;
+      if (PANEL_MODULE_INFO[panelPage] || panelPage === 'manage') page = panelPage;
       leavePage(); error = '';
       if (railFirst) { if (panelSlide) stopSlide(); moduleClosed = true; }
       render();

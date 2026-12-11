@@ -6,13 +6,15 @@ from .appearance import AppearanceActions
 from .common import Route
 from .desktop import DesktopActions
 from .panel import PanelActions
+from .playspaces import PlayspacesActions
 from .screens import ScreensActions
 from .strip import StripActions
 from .system import SystemActions
 from .updates import UpdatesActions
 from .visor import VisorActions
 
-MIXINS = (AppsActions, AppearanceActions, CaptureActions, DesktopActions, PanelActions, ScreensActions, StripActions, SystemActions,
+MIXINS = (AppsActions, AppearanceActions, CaptureActions, DesktopActions, PanelActions, PlayspacesActions, ScreensActions,
+          StripActions, SystemActions,
           UpdatesActions, VisorActions)
 ROUTES = {}
 for _mixin in MIXINS:

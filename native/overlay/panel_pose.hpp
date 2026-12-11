@@ -41,14 +41,8 @@ class PanelPose {
   std::function<void()> changed;  // attached state changed (for the page)
 
   // The page is laid out for the size being dragged to; the surface shows the size last drawn.
-  Pixels pixels() const {
-    // Docked at the window's height, the page's size depends only on the panel's proportions:
-    // worked out from them exactly, so a resized window never changes it by a rounding pixel.
-    if (attachedNow && !lagging && last.height > 0 && std::abs(height - last.height) < 0.0001f &&
-        std::abs(width - placement.ratio * height) < 0.0001f)
-      return pixelsFor(placement.ratio, 1.0f, placement.zoom, 1.0f);
-    return pixelsFor(targetWidthMeters(), targetHeightMeters(), placement.zoom, attachedNow ? last.height : 0.0f);
-  }
+  // (Docked or free, at the same density: a resized window never lays the page out again.)
+  Pixels pixels() const { return pixelsFor(targetWidthMeters(), targetHeightMeters(), placement.zoom); }
   float targetWidthMeters() const { return lagging ? targetW : width; }
   float targetHeightMeters() const { return lagging ? targetH : height; }
   // While a free edge is dragged (and until a frame drawn for the final size is up) the surface
@@ -154,10 +148,11 @@ class PanelPose {
     }
     return true;
   }
-  // Holds a surface at a computed pose (a Command Bar docked above the window).
+  // Holds a surface at a computed pose (a Command Bar, or the panel, docked above the window).
+  // The saved sizes are left alone: a window narrower than the panel only narrows it there.
   void hold(const vr::HmdMatrix34_t &pose, float w, float h, float curvature) {
     const bool sized = std::abs(w - width) > 0.0002f || std::abs(h - height) > 0.0002f;
-    width = w; height = h; placement.width = w; placement.height = h;
+    width = w; height = h;
     if (sized) overlay->SetOverlayWidthInMeters(handle, width);
     if (std::abs(curvature - appliedCurvature) > 0.001f) { overlay->SetOverlayCurvature(handle, curvature); appliedCurvature = curvature; }
     bool same = anchored;
@@ -245,14 +240,15 @@ class PanelPose {
         if(fromGrab)distance=std::min(distance,0.06f+score(apply(surface.current,surface.hitLocal),edge,r.height/2,0.25f,0.2f));
         if(distance<best.score) {
           DockDrop next;next.valid=true;next.steam=steam;next.side=r.side;next.score=distance;next.rect=r;next.monitor=monitor;
-          next.height=std::clamp(r.height,kMinHeight,kMaxHeight);
-          next.width=std::clamp(surface.placement.ratio*next.height,0.05f,kMaxWidth);
+          const auto size=surface.besideSize(!steam,r.height);
+          next.width=size.width;next.height=size.height;
           next.pose=beside(r,next.width,next.height,std::max(gap,r.minimumGap),next.curvature);best=next;
         }
       }
       if(r.side<0 || r.span<=0)return;
       for(int top:{1,0,2}) {
-        DockDrop next;next.width=std::min(surface.width,std::max(kMinWidth,r.span));next.height=surface.height;
+        const auto above=!bar && surface.placement.above.set()?surface.placement.above:Placement::Size{surface.width,surface.height};
+        DockDrop next;next.width=std::min(above.width,std::max(kMinWidth,r.span));next.height=above.height;
         if(!aboveRect(r,top,next.width,next.height,next.pose,next.curvature))continue;
         // The bottom edge (or held grip) meets the window's top. Broad thirds
         // choose left/centre/right; the preview shows the exact resulting pose.
@@ -296,7 +292,23 @@ class PanelPose {
     const bool ended=monitorOn && !requested;
     targetDirty=targetDirty || monitorOn!=requested || monitorTarget!=target;
     monitorOn=requested;monitorTarget=target;monitorFollow.receive(target,QDateTime::currentMSecsSinceEpoch());sinceMonitor.restart();
-    if(ended){placement.attached=false;awayNow=false;setAttached(false);remember();}
+    if(ended){placement.attached=false;awayNow=false;becomeFree();remember();}
+  }
+  // The size beside a window: the one last set there. The first time, a monitor takes Steam's,
+  // and Steam's comes from the window's height and the panel's old proportions (`ratio`), as it
+  // looked docked before sizes were kept.
+  Placement::Size besideSize(bool monitor,float windowHeight)const {
+    auto size=monitor?placement.monitorSide:placement.steamSide;
+    if(!size.set() && monitor)size=placement.steamSide;
+    if(!size.set()){
+      size.height=std::clamp(windowHeight,kMinHeight,kMaxHeight);
+      size.width=std::clamp(placement.ratio*size.height,kMinWidth,kMaxWidth);
+    }
+    return size;
+  }
+  // The saved size for where the panel is docked now.
+  Placement::Size &dockedSize() {
+    return placement.top>=0?placement.above:monitorOn?placement.monitorSide:placement.steamSide;
   }
 
   // Opens beside Steam's window when attached, else in front of the wearer's current gaze.
@@ -331,8 +343,10 @@ class PanelPose {
   bool layoutAttached(const SteamRect &r) {
     if(placement.top>=0) {
       vr::HmdMatrix34_t pose{};float curve=0;
-      const float w=std::clamp(placement.width,kMinWidth,std::min(kMaxWidth,std::max(kMinWidth,r.span)));
-      const float h=std::clamp(placement.height,kMinHeight,kMaxHeight);
+      // The first time above a window: the free size.
+      if(!placement.above.set())placement.above={placement.width,placement.height};
+      const float w=std::clamp(placement.above.width,kMinWidth,std::min(kMaxWidth,std::max(kMinWidth,r.span)));
+      const float h=std::clamp(placement.above.height,kMinHeight,kMaxHeight);
       if(!aboveRect(r,placement.top,w,h,pose,curve))return false;
       const bool sized=!attachedNow || std::abs(width-w)>0.0005f || std::abs(height-h)>0.0005f;
       if(sized && attachedNow && mode==None)sinceWindowSized.restart();
@@ -344,12 +358,13 @@ class PanelPose {
   }
   bool layoutSide(const SteamRect &r) {
     const float panelGap=std::max(gap,r.minimumGap);
-    const float h = std::clamp(r.height, kMinHeight, kMaxHeight);
-    // In proportion to the window at any size (no minimum width), so its page keeps the same
-    // pixel size as the window is resized: nothing is laid out again and no new textures are
-    // needed (handing SteamVR a new texture can stall for a fifth of a second).
-    const float w = std::clamp(placement.ratio * h, 0.05f, kMaxWidth);
-    const V3 lift = r.y * (r.height / 2 - h / 2);  // top-aligned (h == height unless clamped)
+    // The place's own size, whatever the window's: a resized window moves the panel but never
+    // resizes it, so nothing is laid out again (handing SteamVR a new texture can stall).
+    auto &size=dockedSize();
+    if(!size.set())size=besideSize(monitorOn,r.height);
+    const float h = std::clamp(size.height, kMinHeight, kMaxHeight);
+    const float w = std::clamp(size.width, kMinWidth, kMaxWidth);
+    const V3 lift = r.y * (r.height / 2 - h / 2);  // top-aligned
     const bool sizeChanged = !attachedNow || std::abs(width - w) > 0.0005f || std::abs(height - h) > 0.0005f;
     if (sizeChanged && attachedNow && mode == None) sinceWindowSized.restart();
     width = w; height = h;
@@ -384,7 +399,7 @@ class PanelPose {
     if (sizeChanged) applySize();
     return true;
   }
-  // Page "Attach"/"Detach". Detaching leaves the panel where it is, at its current size.
+  // Page "Attach"/"Detach". Detaching leaves the panel where it is, at the free size.
   bool setAttach(bool on) {
     if(!on && monitorOn){
       monitorOn=false;monitorTarget={};awayNow=false;
@@ -397,12 +412,7 @@ class PanelPose {
       return false;
     }
     placement.attached = false;
-    // (A docked panel follows a small window below the free panel's smallest size.)
-    if (attachedNow) {
-      placement.width = std::clamp(width, kMinWidth, kMaxWidth);
-      placement.height = std::clamp(height, kMinHeight, kMaxHeight);
-    }
-    setAttached(false);
+    becomeFree();
     return true;
   }
   // Starts following the controller that pressed a mark at view pixel `point`.
@@ -411,8 +421,8 @@ class PanelPose {
   bool beginGrab(const QString &kind, vr::TrackedDeviceIndex_t device, QPoint point) {
     if (!anchored) return false;
     Mode next = kind == "move" ? Move : kind == "resizeX" ? ResizeX : Resize;
-    // Attached, the height follows the Steam window: the corner changes only the width.
-    if (attachedNow && next == Resize) next = ResizeX;
+    // Above a window the panel stands on the window's top, so its corner changes only the width.
+    if (attachedNow && placement.top >= 0 && next == Resize) next = ResizeX;
     device = pointerDevice(device);
     vr::TrackedDevicePose_t controller{};
     if (device == vr::k_unTrackedDeviceIndexInvalid || !pose(device, controller)) return false;
@@ -543,7 +553,7 @@ class PanelPose {
     if (attachedNow) {
       // Recompute the attached pose on every drag frame. Moving a free panel's
       // top-left corner here makes the panel snap back to Steam's edge on release.
-      if(placement.top>=0){placement.width=w;placement.height=h;}else rememberRatio(w);
+      dockedSize()={w,h};
       layoutAttached(last);
       return;
     }
@@ -574,8 +584,8 @@ class PanelPose {
   void scale(float factor) {
     const V3 corner = apply(current, {-width / 2, height / 2, 0});
     const float w = std::clamp(width * factor, kMinWidth, kMaxWidth);
-    const float h = attachedNow ? height : std::clamp(height * factor, kMinHeight, kMaxHeight);
-    if (attachedNow) rememberRatio(w);
+    const float h = std::clamp(height * factor, kMinHeight, kMaxHeight);
+    if (attachedNow) { dockedSize() = {w, h}; layoutAttached(last); return; }
     setSize(w, h, corner + column(current, 0) * (w / 2) - column(current, 1) * (h / 2));
   }
   // Settings "Text smaller"/"Text larger": content magnification only.
@@ -588,7 +598,7 @@ class PanelPose {
   float zoomLevel() const { return placement.zoom; }
   // Converts the current panel into saved values for the next open.
   void remember() {
-    if (attachedNow) { rememberRatio(width); return; }
+    if (attachedNow) return;  // (its size is kept as it changes)
     placement.width = targetWidthMeters(); placement.height = targetHeightMeters();
     if (!anchored) return;
     const V3 d = column(current, 3) - anchorOrigin;
@@ -637,9 +647,6 @@ class PanelPose {
   // SteamVR reports a flat transform for Dashboard surfaces even when it draws them
   // curved and changes their visible width. `edge` is the rendered right edge, not
   // the transform's nominal right-hand coordinate.
-  void rememberRatio(float w) {
-    if (last.height > 0) placement.ratio = std::clamp(w / last.height, kMinRatio, kMaxRatio);
-  }
   bool captureGaze() {
     vr::TrackedDevicePose_t hmd{};
     if (!pose(vr::k_unTrackedDeviceIndex_Hmd, hmd)) return false;
@@ -782,8 +789,8 @@ class PanelPose {
     V3 up = V3{0, 1, 0} - across * across.y;  // world up, square to the taskbar
     if (length(up) < 0.5f) return false;
     up = unit(up);
-    const float h = std::clamp(placement.height, kMinHeight, kMaxHeight);
-    const float w = std::clamp(placement.ratio * h, kMinWidth, kMaxWidth);
+    const auto size = besideSize(false, placement.height);
+    const float h = size.height, w = size.width;
     r = SteamRect{};
     r.overBar = true; r.side = dockSide; r.height = h; r.radius = 0; r.span = 0;
     r.y = up; r.x = across * s; r.z = cross(across, up);
@@ -1022,6 +1029,18 @@ class PanelPose {
     if (on == attachedNow) return;
     attachedNow = on;
     if (changed) changed();
+  }
+  // Leaves a dock at the free size, the edge that was by the window (or on its top) staying put.
+  void becomeFree() {
+    const bool was = attachedNow;
+    setAttached(false);
+    if (!was || !anchored) return;
+    const float w = placement.width, h = placement.height;
+    if (std::abs(w - width) < 0.0005f && std::abs(h - height) < 0.0005f) return;
+    const V3 x = column(current, 0), y = column(current, 1), c = column(current, 3);
+    const V3 centre = placement.top >= 0 ? c + y * ((h - height) / 2)
+                                         : c + x * (float(last.side > 0 ? 1 : -1) * (w - width) / 2) + y * ((height - h) / 2);
+    setSize(w, h, centre);
   }
   void applySize() {
     overlay->SetOverlayWidthInMeters(handle, width);

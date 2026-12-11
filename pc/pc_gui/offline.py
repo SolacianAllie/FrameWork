@@ -15,6 +15,7 @@ from PySide6.QtCore import QObject
 import controls
 import cooling
 import panel_edits
+import playspaces
 from release_files import version_tuple
 from customization import delete_theme, reset_theme, save_theme, theme_catalog
 from vrsettings import FRAME_SETTINGS
@@ -51,7 +52,11 @@ FOLDER_ACTIONS = {'create_folder': ('name', 'create_id'), 'rename_folder': ('fol
 COOLING_ACTIONS = {'set_cooling_profile': ('set_profile', 'profile'), 'set_performance_profile': ('set_performance', 'profile'),
                    'set_cooling_curve': ('set_curve', 'points'), 'save_cooling_profile': ('save_profile', 'id', 'name', 'points', 'create_id'),
                    'use_cooling_profile': ('use_profile', 'id'), 'delete_cooling_profile': ('delete_profile', 'id')}
-ORDERED = {*FOLDER_ACTIONS, *COOLING_ACTIONS} - {'set_performance_profile', 'set_cooling_profile'}
+# Playspaces: renaming, Room-scale/Seated, Travel Mode, removing and reordering (saving one, or using
+# one, needs SteamVR and so the Frame).
+PLAYSPACE_ACTIONS = {'playspace_edit': ('edit', 'id', 'changes'), 'playspace_remove': ('remove', 'id'),
+                     'playspace_reorder': ('reorder', 'ids'), 'playspace_options': ('set_options', 'changes')}
+ORDERED = {*FOLDER_ACTIONS, *COOLING_ACTIONS, *PLAYSPACE_ACTIONS} - {'set_performance_profile', 'set_cooling_profile'}
 CAPTURE_PARTS = ('record', 'screenshots')
 KEYBOARD_KEYS = {'enabled', 'style', 'roundness', 'key_opacity', 'background_opacity', 'colors', 'takeover', 'layout', 'size'}
 # Status replies kept for the modules' pages while the Frame is away (Cooling's live readings are not).
@@ -75,7 +80,7 @@ def queueable(action, arg):
         return (isinstance(changes, list) and 0 < len(changes) <= 64 and
                 all(isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], list) and
                     0 < len(pair[0]) <= 6 and all(isinstance(part, (str, int)) for part in pair[0]) for pair in changes))
-    if action in FOLDER_ACTIONS or action in COOLING_ACTIONS:
+    if action in FOLDER_ACTIONS or action in COOLING_ACTIONS or action in PLAYSPACE_ACTIONS:
         return True
     if action == 'set_capture_parts':
         parts = arg.get('parts')
@@ -182,6 +187,11 @@ def apply(state, action, arg):
         rule, *names = COOLING_ACTIONS[action]
         getattr(cooling, rule)(modules.setdefault('cooling', {'enabled': True, 'profile': 'stock'}),
                                *(arg.get(name) for name in names))
+    elif action in PLAYSPACE_ACTIONS:
+        rule, *names = PLAYSPACE_ACTIONS[action]
+        conf = playspaces.merged(modules.get('playspaces'))
+        getattr(playspaces, rule)(conf, *(arg.get(name) for name in names))
+        modules['playspaces'] = conf
     elif action == 'set_capture_parts':
         capture = modules.setdefault('capture', {'enabled': True})
         on = capture.get('enabled', True) is not False
@@ -393,7 +403,8 @@ class OfflineFrame:
             if action == 'save_theme' and arg.get('id') is None:
                 arg['create_id'] = 'user_' + uuid.uuid4().hex
             apply(self.shown(host, offline=True), action, arg)
-        if action in FOLDER_ACTIONS or action in COOLING_ACTIONS or action in ('set_capture_parts', 'set_keyboard_theme'):
+        if (action in FOLDER_ACTIONS or action in COOLING_ACTIONS or action in PLAYSPACE_ACTIONS or
+                action in ('set_capture_parts', 'set_keyboard_theme')):
             arg = dict(arg)
             # Made here, a new folder or fan profile gets its ID now, so later changes can name it.
             if action == 'create_folder' and arg.get('create_id') is None:

@@ -34,11 +34,13 @@ class DesktopActions:
     @rpc_action('dashboard_status', which=('main',))
     async def _rpc_dashboard_status(self, action, arg, which):
         requested = arg.get('widgets', [])
-        allowed = {'cooling', 'diagnostics', 'devices', 'files', 'customization', 'controls', 'capture'}
+        allowed = {'cooling', 'diagnostics', 'devices', 'files', 'customization', 'controls', 'capture', 'playspaces'}
         if not isinstance(requested, list) or len(requested) > len(allowed) or any(
                 not isinstance(name, str) or name not in allowed for name in requested):
             raise ValueError('Invalid dashboard widgets')
         result = {}
+        if 'playspaces' in requested:
+            result['playspaces'] = await self.playspaces.status()
         if 'cooling' in requested:
             result['cooling'] = await self.cooling_status()
         if 'diagnostics' in requested:

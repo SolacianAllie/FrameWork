@@ -3,12 +3,16 @@ import desktop_layout
 import hostos
 import screensctl
 import threading
+from datetime import datetime
 from PySide6.QtCore import QObject, QSignalBlocker, Qt, Signal
-from PySide6.QtWidgets import (QFileDialog, QGridLayout, QLabel, QLineEdit,
+from PySide6.QtGui import QKeySequence
+from PySide6.QtWidgets import (QFileDialog, QKeySequenceEdit, QGridLayout, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 from pathlib import Path
 from . import common
-from .common import SETTINGS_FRAMEWORK, SETTINGS_PC, pairing_summary, pc_display, read_backup, write_backup
+from .common import (MAX_ROOMS_BYTES, SETTINGS_FRAMEWORK, SETTINGS_PC, STREAM_RATE, backup_has_rooms, backup_rooms,
+                     pairing_summary, pc_display, read_backup, streaming_from_this_pc, write_backup)
+from .transfer import Transfer, TransferTask
 from .widgets import NavigationPages, SettingsGroup, ThemedSwitch, row, setting_row
 
 
@@ -34,6 +38,67 @@ class Results(QObject):
 
 
 class CompanionMixin:
+    def _set_keyboard_enabled(self, enabled):
+        self.keyboard_switch.begin_change(enabled)
+        def done(data, error):
+            self.keyboard_switch.finish_change(not enabled if error else enabled)
+            if error:
+                self._service_error(error)
+            else:
+                self.show_keyboard(data)
+        self.companion('POST', '/keyboard/settings', {'enabled': enabled}, done)
+
+    def _set_keyboard_keep(self, keep):
+        self.keyboard_keep.begin_change(keep)
+        def done(data, error):
+            self.keyboard_keep.finish_change(not keep if error else keep)
+            if error:
+                self._service_error(error)
+            else:
+                self.show_keyboard(data)
+        self.companion('POST', '/keyboard/settings', {'keep': keep}, done)
+
+    def _set_keyboard_hotkey(self):
+        text = self.keyboard_hotkey.keySequence().toString(QKeySequence.SequenceFormat.PortableText)
+        if not text or text == self.keyboard_hotkey.property('saved'):
+            return
+        def done(data, error):
+            if error:
+                self._service_error(error)
+                self.keyboard_hotkey.setKeySequence(QKeySequence(self.keyboard_hotkey.property('saved') or ''))
+            else:
+                self.show_keyboard(data)
+        self.companion('POST', '/keyboard/settings', {'hotkey': text}, done)
+
+    def show_keyboard(self, keyboard):
+        """The Keyboard to Frame settings as the companion reports them."""
+        if not isinstance(keyboard, dict) or not hasattr(self, 'keyboard_switch'):
+            return
+        available = keyboard.get('available') is True
+        self.keyboard_switch.setEnabled(available)
+        self.keyboard_hotkey.setEnabled(available and keyboard.get('enabled') is True)
+        self.keyboard_keep.setEnabled(available and keyboard.get('enabled') is True)
+        for switch, name in ((self.keyboard_switch, 'enabled'), (self.keyboard_keep, 'keep')):
+            if not switch.change_pending:
+                with QSignalBlocker(switch):
+                    switch.setChecked(keyboard.get(name) is True)
+        hotkey = str(keyboard.get('hotkey') or '')
+        self.keyboard_hotkey.setProperty('saved', hotkey)
+        if not self.keyboard_hotkey.hasFocus():
+            with QSignalBlocker(self.keyboard_hotkey):
+                self.keyboard_hotkey.setKeySequence(QKeySequence(hotkey))
+        if not available or not keyboard.get('enabled'):
+            note = keyboard.get('reason') or 'Off: the Frame cannot take this keyboard.'
+        elif keyboard.get('on') and not keyboard.get('listening'):
+            note = f'This keyboard is kept for the Frame while it is away. Press {hotkey} to take it back.'
+        elif keyboard.get('on'):
+            note = f'This keyboard is typing on the Frame. Press {hotkey} to take it back.'
+        else:
+            note = ('While the Frame streams from this PC, the PC Keyboard action (Controls: an aux press or a '
+                    'button combination, or a Bracer button) lets this keyboard type on the Frame.' +
+                    (f" ({keyboard['reason']})" if keyboard.get('reason') and keyboard.get('listening') else ''))
+        self.keyboard_note.setText(note)
+
     """Part of the PC app's Window (framework_gui.py)."""
 
     def _set_close_to_tray(self, on):
@@ -149,6 +214,30 @@ class CompanionMixin:
                               'quits it (the PC companion service keeps running).', self.close_to_tray_switch))
         layout.addWidget(group)
 
+        # Keyboard to Frame: switched from the headset (Controls or a Bracer button) while it streams from here;
+        # the hotkey on this keyboard gives it back.
+        group = SettingsGroup('Keyboard to Frame')
+        self.keyboard_switch = ThemedSwitch('', progress=True)
+        self.keyboard_switch.setAccessibleName('Keyboard to Frame')
+        self.keyboard_switch.toggled.connect(self._set_keyboard_enabled)
+        self.keyboard_note = QLabel('', objectName='rowHint')
+        self.keyboard_note.setWordWrap(True)
+        group.add(setting_row('Keyboard to Frame', self.keyboard_note, self.keyboard_switch))
+        self.keyboard_keep = ThemedSwitch('', progress=True)
+        self.keyboard_keep.setAccessibleName('Keep on Frame')
+        self.keyboard_keep.toggled.connect(self._set_keyboard_keep)
+        group.add(setting_row('Keep on Frame', 'Stays with the Frame when the headset sleeps or the stream pauses, '
+                              'until you give it back. Off: it comes back to the PC after a few seconds.',
+                              self.keyboard_keep))
+        self.keyboard_hotkey = QKeySequenceEdit()
+        self.keyboard_hotkey.setAccessibleName('Keyboard to Frame hotkey')
+        self.keyboard_hotkey.setMaximumSequenceLength(1)
+        self.keyboard_hotkey.editingFinished.connect(self._set_keyboard_hotkey)
+        group.add(setting_row('Give-Back Hotkey', 'Takes the keyboard back from the Frame: Ctrl, Alt or Meta with a '
+                              'letter, digit or F-key.', self.keyboard_hotkey))
+        self.keyboard_group = group
+        layout.addWidget(group)
+
         group = SettingsGroup('Folders', 'Applied to both devices')
         self.content_folder_edits = {'pc': {}, 'frame': {}}
         for side, heading, folders in (('pc', 'This PC', self.pc_content_folders),
@@ -192,8 +281,8 @@ class CompanionMixin:
         save_backup.clicked.connect(self.backup_configuration)
         restore_backup = QPushButton('Restore Backup…')
         restore_backup.clicked.connect(self.restore_configuration)
-        group.add(setting_row('Configuration', 'The Frame app and PC App settings in one file under Backups in '
-                              'the PC root. Pairing tokens are not included.', save_backup, restore_backup))
+        group.add(setting_row('Configuration', 'The Frame app and PC App settings and the Frame’s rooms in one file '
+                              'under Backups in the PC root. Pairing tokens are not included.', save_backup, restore_backup))
         layout.addWidget(group)
 
         group = SettingsGroup('Compatibility')
@@ -257,18 +346,102 @@ class CompanionMixin:
             'Install the Monitors helper to use this setting.')}
 
     def backup_configuration(self):
-        """One zip with the Frame's settings (when reachable) and this app's settings."""
-        def write(frame_bundle):
-            try:
-                target = write_backup(Path(self.pc_content_root) / 'Backups', frame_bundle)
-                self.message.setText('Backup saved: ' + str(target) +
-                                     ('' if frame_bundle is not None else ' (PC settings only; the Frame was unreachable)'))
-            except OSError as exc:
-                self.message.setText('Could not save the backup: ' + str(exc)[:160])
+        """One zip with the Frame's settings and rooms (when reachable) and this app's settings. The
+        rooms (tracking map, homes, boundaries: framework/room_backup.py) come over SSH as a tar the
+        Frame makes for it; a Frame without them (or an older FrameWork) is backed up without."""
+        folder = Path(self.pc_content_root) / 'Backups'
+        steps = self._results('_backup_steps')
+
+        def write(frame_bundle, rooms=None, note=''):
+            def done(target, error):
+                if rooms is not None:
+                    Path(rooms).unlink(missing_ok=True)
+                if error:
+                    self.message.setText('Could not save the backup: ' + error[:160])
+                    return
+                self.message.setText('Backup saved: ' + str(target) + (
+                    note if frame_bundle is not None else ' (PC settings only; the Frame was unreachable)'))
+            self.message.setText('Saving the backup…')
+            steps.run(lambda: write_backup(folder, frame_bundle, rooms=rooms), done)
+
+        def with_rooms(frame_bundle):
+            if frame_bundle is None:
+                return write(None)
+
+            def copy(value):
+                remote = value.get('path') if isinstance(value, dict) else None
+                if not isinstance(remote, str) or not remote.startswith('/'):
+                    return write(frame_bundle, note=' (without the rooms)')
+                count = len(value.get('rooms') or [])
+                try:
+                    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+                except OSError as exc:
+                    self.message.setText('Could not save the backup: ' + str(exc)[:160])
+                    return
+                local = folder / ('.incoming-' + Path(remote).name)
+                self.message.setText('Copying the Frame’s rooms…')
+
+                def ended(problem):
+                    self._frame_rpc('rooms_export_done', {'path': remote}, None, lambda _exc: None)
+                    if problem:
+                        local.unlink(missing_ok=True)
+                        write(frame_bundle, note=' (without the rooms: ' + problem[:80] + ')')
+                    else:
+                        write(frame_bundle, local, f' (with {count} room{"" if count == 1 else "s"})')
+                self._transfer(False, local, remote, ended)
+            self.message.setText('Collecting the Frame’s rooms…')
+            self._frame_rpc('rooms_export', {}, copy, lambda exc: write(frame_bundle, note=(
+                ' (without the rooms: ' + str(exc)[:80] + ')')))
+
         self._save_settings()
         self.message.setText('Collecting settings…')
-        self._frame_rpc('backup_export', {}, lambda value: write(value if isinstance(value, dict) else None),
-                        lambda _exc: write(None))
+        self._frame_rpc('backup_export', {}, lambda value: with_rooms(value if isinstance(value, dict) else None),
+                        lambda _exc: with_rooms(None))
+
+    def _results(self, name):
+        if not hasattr(self, name):
+            setattr(self, name, Results(self))
+        return getattr(self, name)
+
+    def _transfer(self, to_frame, local, remote, ended):
+        """One copy to or from the Frame over SSH (pc_gui/transfer.py); `ended(problem)`, '' once in place."""
+        rate = STREAM_RATE if streaming_from_this_pc() else 0
+        task = TransferTask(Transfer(self.frame_host, to_frame, local, remote, rate, max_size=MAX_ROOMS_BYTES), self)
+
+        def finished(problem):
+            task.deleteLater()
+            ended(problem)
+        task.ended.connect(finished)
+        task.start()
+
+    def _restore_rooms(self, chosen, done):
+        """Sends a backup's rooms to the Frame, staged there until SteamVR next stops; `done(note)`."""
+        folder = Path(self.pc_content_root) / 'Backups'
+        local = folder / '.outgoing-rooms.tar'
+
+        def upload(status, _error=None):
+            incoming = status.get('incoming') if isinstance(status, dict) else None
+            if not isinstance(incoming, str) or not incoming.startswith('/'):
+                return done(' The rooms were not restored: the Frame did not say where to put them.')
+            name = datetime.now().strftime('FrameWork-rooms-%Y%m%d-%H%M%S.tar')
+
+            def sent(problem):
+                local.unlink(missing_ok=True)
+                if problem:
+                    return done(' The rooms were not restored (' + problem[:80] + ').')
+                self._frame_rpc('rooms_restore', {'name': name, 'confirm': True},
+                                lambda _value: done(' The rooms come back the next time SteamVR restarts on the Frame.'),
+                                lambda exc: done(' The rooms were not restored (' + str(exc)[:80] + ').'))
+            self._transfer(True, local, incoming + '/' + name, sent)
+
+        def extracted(found, error):
+            if error or not found:
+                local.unlink(missing_ok=True)
+                return done(' The rooms were not restored (' + (error or 'none in the backup')[:80] + ').')
+            self._frame_rpc('rooms_status', {}, upload,
+                            lambda exc: (local.unlink(missing_ok=True),
+                                         done(' The rooms were not restored (' + str(exc)[:80] + ').')))
+        self._results('_backup_steps').run(lambda: backup_rooms(chosen, local), extracted)
 
     def restore_configuration(self):
         start = Path(self.pc_content_root) / 'Backups'
@@ -284,21 +457,34 @@ class CompanionMixin:
     def _restore_from(self, chosen):
         """Restores a backup in steps that can be undone: the current settings of both devices are
         saved first (a "before-restore" backup), the Frame is restored, and only then the PC's files.
-        If the PC's files can't be written, the Frame gets its earlier settings back."""
+        If the PC's files can't be written, the Frame gets its earlier settings back. The Frame's rooms go
+        last, once the settings are in place; the Frame keeps the rooms they replace itself."""
         try:
             frame_bundle, pc_files = read_backup(chosen)
         except (OSError, ValueError) as exc:
             self.message.setText('Could not read the backup: ' + str(exc)[:160])
             return
-        parts = (['PC App settings'] if pc_files else []) + (['Frame settings'] if frame_bundle else [])
+        rooms = backup_has_rooms(chosen)
+        parts = (['PC App settings'] if pc_files else []) + (['Frame settings'] if frame_bundle else []) + \
+            (['Frame’s rooms (tracking map, homes and boundaries)'] if rooms else [])
         if not parts:
             self.message.setText('The backup holds no settings.')
             return
         if not self._ask('Restore Backup', 'Replace the current ' + ' and '.join(parts) + ' with this backup?\n\n' +
-                         Path(chosen).name + '\n\nThe current settings are saved to Backups first.'):
+                         Path(chosen).name + '\n\nThe current settings are saved to Backups first.' +
+                         ('\nThe Frame keeps the rooms it replaces, and puts these in place the next time SteamVR '
+                          'restarts.' if rooms else '')):
             return
         self._save_settings()
         restart = ' Restart FrameWork PC to apply the PC settings.' if pc_files else ''
+
+        def finish(text):
+            """The settings are restored: the rooms go last, staged on the Frame."""
+            if not rooms:
+                self.message.setText(text)
+                return
+            self.message.setText((text + ' Sending the rooms…').strip())
+            self._restore_rooms(chosen, lambda note: self.message.setText((text + note).strip()))
 
         def apply_pc():
             if not pc_files:
@@ -321,8 +507,10 @@ class CompanionMixin:
             kept = ' The settings replaced are in ' + saved.name + '.'
             if not frame_bundle:
                 failed = apply_pc()
-                self.message.setText('Could not restore PC settings: ' + str(failed)[:140] if failed else
-                                     'PC settings restored.' + restart + kept)
+                if failed:
+                    self.message.setText('Could not restore PC settings: ' + str(failed)[:140])
+                else:
+                    finish('PC settings restored.' + restart + kept if pc_files else '')
                 return
 
             def frame_restored(value):
@@ -331,8 +519,7 @@ class CompanionMixin:
                     self._theme_from_state(value)
                 failed = apply_pc()
                 if failed is None:
-                    self.message.setText('Frame settings restored.' + (' PC settings restored.' if pc_files else '') +
-                                         restart + kept)
+                    finish('Frame settings restored.' + (' PC settings restored.' if pc_files else '') + restart + kept)
                     return
                 note = 'Could not write the PC settings (' + str(failed)[:100] + ')'
                 if current_frame is None:

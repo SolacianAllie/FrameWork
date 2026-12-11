@@ -348,7 +348,7 @@ class Visor {
     }
     if (!enabled) { report("failed", "Turn the Visor on first"); return; }
     if (quick) {
-      const auto at = [](float edgeTan, float part) { return std::tan(part * std::atan(edgeTan)); };
+      const auto at = [](float edgeTan, float part) { return std::tan(part * reachAngle(edgeTan)); };
       cal = Calibration{};
       cal.quick = true;
       cal.targets = {{0, 0}, {at(sideTan, kQuickPart), 0}, {-at(sideTan, kQuickPart), 0},
@@ -359,9 +359,10 @@ class Visor {
       log("Visor eye tracking quick check started");
       return;
     }
-    // A 5 x 5 grid inside the edges, out to kCalOuter of each (where modules stand, corners too):
-    // the middle first, then row by row from the top, each row the other way from the last.
-    const auto at = [](float edgeTan, float part) { return std::tan(part * std::atan(edgeTan)); };
+    // A 5 x 5 grid inside the edges, out to kCalOuter of each (where modules stand, corners too) but
+    // no further than kCalReach: the middle first, then row by row from the top, each row the other
+    // way from the last.
+    const auto at = [](float edgeTan, float part) { return std::tan(part * reachAngle(edgeTan)); };
     const float parts[5] = {-kCalOuter, -kCalInner, 0, kCalInner, kCalOuter};
     cal = Calibration{};
     cal.targets.push_back({0, 0});
@@ -379,6 +380,11 @@ class Visor {
     log("Visor eye tracking calibration started");
   }
   bool calibrating() const { return cal.active; }
+  // An edge's angle (radians) as far as the targets go: the edge, or less where kCalOuter of it
+  // would pass kCalReach.
+  static float reachAngle(float edgeTan) {
+    return std::min(std::atan(edgeTan), kCalReach * kDegree / kCalOuter);
+  }
   // The quick check's limits: how far it may move a gaze (degrees) and turn it.
   static constexpr double kDriftMax = 15, kDriftRoll = 15;
   static constexpr int kQuickTargets = 5;
@@ -417,6 +423,7 @@ class Visor {
   // starts it again from none.
   void clicked(V3 point) {
     if (!enabled || !haveFrame || cal.active || !gazeTracked || !learnFromClicks) return;
+    if (headTurn >= kSteadyTurn) { ++clickStats.skipped; return; }  // the head turning: see stepCalibration
     const qint64 now = lookClock.elapsed();
     std::vector<float> yaws{gazeYaw}, pitches{gazePitch};
     for (const GazeSample &g : recentGaze)
@@ -650,6 +657,10 @@ class Visor {
   static constexpr qint64 kClickWindowMs = 150;
   bool learnFromClicks = true;
   struct GazeSample { qint64 at; float yaw, pitch; };
+  // How fast the head turns (degrees a second); readings for a calibration or a click's lesson are
+  // taken only below kSteadyTurn.
+  float headTurn = 0;
+  static constexpr float kSteadyTurn = 20.0f, kTurnEaseMs = 150.0f, kTurnJump = 15.0f;
   std::deque<GazeSample> recentGaze;
   struct ClickStats { std::vector<float> yaw, pitch; int skipped = 0; QElapsedTimer since; } clickStats;
   V3 headX{1, 0, 0}, headY{0, 1, 0}, headZ{0, 0, 1};
@@ -761,11 +772,75 @@ class Visor {
     for (int i = 0; i < kTerms; ++i) { out.poly[0][i] = yaw[i]; out.poly[1][i] = pitch[i]; }
     return true;
   }
-  // `smooth` < 0: straight.
-  static bool fitWith(const std::vector<std::array<float, 4>> &points, double smooth, GazeFit &out) {
-    return smooth < 0 ? fitStraight(points, out) : fitSpline(points, smooth, out);
+  // A shift alone: the gaze moved by the readings' average distance from their targets.
+  static bool fitShift(const std::vector<std::array<float, 4>> &points, GazeFit &out) {
+    if (points.empty()) return false;
+    double dy = 0, dp = 0;
+    for (const auto &p : points) { dy += p[2] - p[0]; dp += p[3] - p[1]; }
+    out = GazeFit{};
+    out.poly[0][2] = dy / double(points.size()); out.poly[1][2] = dp / double(points.size());
+    return true;
   }
+  // `smooth`: kFitShift, kFitStraight, or a spline's smoothing.
+  static bool fitWith(const std::vector<std::array<float, 4>> &points, double smooth, GazeFit &out) {
+    return smooth == kFitShift ? fitShift(points, out) : smooth < 0 ? fitStraight(points, out) : fitSpline(points, smooth, out);
+  }
+  // The readings a fit may use: targets within kCalReach (older calibrations' wider ones read too
+  // short to correct the middle with), then those far off a straight fit of the rest left out.
+  // Each step only when at least kCalMinPoints are left.
+  static std::vector<std::array<float, 4>> usablePoints(const std::vector<std::array<float, 4>> &all) {
+    std::vector<std::array<float, 4>> points, inside;
+    for (const auto &p : all)
+      if (std::abs(p[2]) <= kCalReach + kCalReachSlack && std::abs(p[3]) <= kCalReach + kCalReachSlack) inside.push_back(p);
+    points = int(inside.size()) >= kCalMinPoints ? inside : all;
+    GazeFit straight;
+    if (int(points.size()) <= kCalMinPoints || !fitStraight(points, straight)) return points;
+    std::vector<double> off;
+    for (const auto &p : points) {
+      double y = 0, q = 0;
+      correct(straight, p[0], p[1], y, q);
+      off.push_back(std::hypot(y - p[2], q - p[3]));
+    }
+    std::vector<double> sorted = off;
+    std::nth_element(sorted.begin(), sorted.begin() + long(sorted.size() / 2), sorted.end());
+    const double limit = std::max(kCalOutlier, kCalOutlierTimes * sorted[sorted.size() / 2]);
+    std::vector<std::array<float, 4>> kept;
+    for (size_t i = 0; i < points.size(); ++i) if (off[i] <= limit) kept.push_back(points[i]);
+    return int(kept.size()) >= kCalMinPoints ? kept : points;
+  }
+  // The fit to use for `points`: a shift, unless a straight fit is clearly closer on targets left
+  // out, and a spline (the smoothing that predicts them best) only if clearly closer than that.
+  // Every fit must be sane() for these edges. `off`: its error on targets left out (degrees).
+  struct Chosen { GazeFit fit; double smooth = kFitShift, off = -1; };
+  bool chooseFit(const std::vector<std::array<float, 4>> &points, Chosen &out) const {
+    out = Chosen{};
+    if (int(points.size()) < kCalMinPoints || !fitShift(points, out.fit)) return false;
+    out.off = heldOutError(points, kFitShift);
+    GazeFit straight;
+    const double straightOff = fitStraight(points, straight) && sane(straight) ? heldOutError(points, kFitStraight) : -1;
+    if (straightOff >= 0 && straightOff < out.off * kCalStraightGain) {
+      out.fit = straight; out.smooth = kFitStraight; out.off = straightOff;
+    }
+    if (int(points.size()) < kCalSplinePoints) return true;
+    for (double smooth : kCalSmooth) {
+      GazeFit fit;
+      if (!fitSpline(points, smooth, fit) || !sane(fit)) continue;
+      const double off = heldOutError(points, smooth);
+      if (off >= 0 && off < out.off * kCalCurveGain && out.off - off > kCalCurveMin) {
+        out.fit = fit; out.smooth = smooth; out.off = off;
+      }
+    }
+    return true;
+  }
+  static const char *fitName(double smooth) { return smooth == kFitShift ? "shift" : smooth < 0 ? "straight" : "spline"; }
+  // Refits from the saved readings, as a calibration would now (so older ones gain the same limits).
+  // Only when the calibration or the edges (which sane() checks against) changed.
+  QJsonObject loadedFix;
+  std::array<float, 3> loadedEdges{};
   void loadCalibration(const QJsonObject &fix) {
+    const std::array<float, 3> edges{sideTan, topTan, bottomTan};
+    if (fix == loadedFix && edges == loadedEdges && !loadedFix.isEmpty()) return;
+    loadedFix = fix; loadedEdges = edges;
     gazeFit = GazeFit{};
     const QJsonObject d = fix.value("drift").toObject();
     drift = Drift{std::clamp(d.value("x").toDouble(0), -kDriftMax, kDriftMax), std::clamp(d.value("y").toDouble(0), -kDriftMax, kDriftMax),
@@ -778,9 +853,8 @@ class Visor {
         if (r.size() == 4) points.push_back({float(r[0].toDouble()), float(r[1].toDouble()), float(r[2].toDouble()),
                                              float(r[3].toDouble())});
       }
-      const double smooth = fix.value("fit").toString() == "spline" ? fix.value("smooth").toDouble(-1) : -1;
-      GazeFit fit;
-      if (fitWith(points, smooth, fit)) gazeFit = fit;
+      Chosen chosen;
+      if (chooseFit(usablePoints(points), chosen)) gazeFit = chosen.fit;
       return;
     }
     const QJsonArray fy = fix.value("yaw").toArray(), fp = fix.value("pitch").toArray();
@@ -827,6 +901,19 @@ class Visor {
   // curved one, how much closer a curve must be to be used (a part, and degrees), and its limits
   // (as framework/visor.py).
   static constexpr float kCalOuter = 0.92f, kCalInner = 0.5f, kCalSpread = 3.0f;
+  // The farthest a target stands from straight ahead on either axis (degrees). The Frame's tracker
+  // reads well to about here and ever shorter past it (2026-12-10, edges at 45/40/46: targets at
+  // 41 degrees read 27-36, while those at 22 read within 1-4); fitted to such targets, a straight
+  // correction stretched the whole view and put the middle 2-4 degrees off. Older calibrations'
+  // wider targets are left out when they load (usablePoints), kCalReachSlack past it allowed.
+  static constexpr float kCalReach = 30.0f, kCalReachSlack = 2.0f;
+  // A target read further off a straight fit of the others than this (degrees), or kCalOutlierTimes
+  // the middle such distance, is left out: a glance away, or eyes that could not reach it.
+  static constexpr double kCalOutlier = 3.5, kCalOutlierTimes = 3;
+  // The fits tried (`smooth` in fitWith): a shift alone, straight, or a spline with that smoothing.
+  // A straight fit must be this much closer than the shift (a part) on targets left out to be used:
+  // stretching the view on noisy readings is what made the middle worse.
+  static constexpr double kFitShift = -2, kFitStraight = -1, kCalStraightGain = 0.9;
   static constexpr int kCalMinPoints = 9, kCalSplinePoints = 12;
   // A spline must be this much closer on targets left out than the straight fit to be used (a part,
   // and degrees); the smoothing amounts tried; how far any correction may move a gaze.
@@ -942,6 +1029,13 @@ class Visor {
   // Each frame: the gaze in the Visor's frame (the headset's), and which Look modules it reveals or lets go. `x`, `y`, `z`: the head's axes.
   void look(V3 x, V3 y, V3 z, qint64 dt) {
     const qint64 now = lookClock.elapsed();
+    // How fast the head turns (degrees a second, easing off over kTurnEaseMs).
+    if (dt > 0) {
+      const float angle = std::atan2(length(cross(headZ, z)), dot(headZ, z)) / kDegree;
+      // More than kTurnJump in one frame is no head turning (a new pose, tracking found again).
+      if (angle > kTurnJump) headTurn = 0;
+      else headTurn = std::max(angle * 1000.0f / float(dt), headTurn * std::exp(-float(dt) / kTurnEaseMs));
+    }
     headX = x; headY = y; headZ = z;
     // Where the gaze meets the Visor's plane (none when it points away from it).
     const V3 vz = viewForward * -1.0f, vx = unit(cross(viewUp, vz)), vy = cross(vz, vx);
@@ -993,7 +1087,10 @@ class Visor {
     const qint64 settle = calSettleMs + (cal.step == 0 ? calIntroMs : 0), now = cal.clock.elapsed();
     const bool sampling = now >= settle;
     if (sampling != cal.sampling) { cal.sampling = sampling; targetDirty = true; }
-    if (sampling && gazeTracked) cal.samples.push_back({gazeYaw, gazePitch, cal.trueYaw, cal.truePitch});
+    // Read only while the head holds still: turning, the gaze is turned into the headset's axes with a
+    // head predicted ahead (framework_gaze.cpp), which is off by however far it turns meanwhile.
+    if (sampling && gazeTracked && headTurn < kSteadyTurn)
+      cal.samples.push_back({gazeYaw, gazePitch, cal.trueYaw, cal.truePitch});
     if (now < settle + calSampleMs) return;
     // The middle of the readings: a blink or a glance away does not count. Eyes that wandered
     // over the target (the readings spread widely about their middle) leave it out.
@@ -1049,9 +1146,8 @@ class Visor {
   }
   // How far off a fit (`smooth`; below 0: straight) is on targets it has not seen: each left out in
   // turn, fitted from the rest. -1 when it cannot be fitted.
-  double heldOutError(double smooth) const {
-    const auto &all = cal.points;
-    if (int(all.size()) < (smooth < 0 ? 6 : kCalSplinePoints)) return -1;
+  static double heldOutError(const std::vector<std::array<float, 4>> &all, double smooth) {
+    if (int(all.size()) < (smooth == kFitShift ? 2 : smooth < 0 ? 6 : kCalSplinePoints)) return -1;
     double sum = 0;
     for (size_t k = 0; k < all.size(); ++k) {
       std::vector<std::array<float, 4>> rest;
@@ -1093,47 +1189,36 @@ class Visor {
       report("failed", why);
       return;
     }
-    // Saved to two places; fitted from what is saved, so the fit after a restart is this one.
+    // Saved to two places; fitted from what is saved, so the fit after a restart is this one. Every
+    // reading is kept; the fit uses those usablePoints() allows.
     for (auto &p : cal.points) for (float &v : p) v = std::round(v * 100) / 100;
-    // Straight, unless a spline (with the smoothing that best predicts targets left out) is clearly
-    // closer on targets it has not seen.
-    GazeFit straight, best;
-    const double straightOff = fitStraight(cal.points, straight) && sane(straight) ? heldOutError(-1) : -1;
-    double bestOff = -1, bestSmooth = -1;
-    if (n >= kCalSplinePoints) {
-      for (double smooth : kCalSmooth) {
-        GazeFit fit;
-        if (!fitSpline(cal.points, smooth, fit) || !sane(fit)) continue;
-        const double off = heldOutError(smooth);
-        if (off >= 0 && (bestOff < 0 || off < bestOff)) { bestOff = off; bestSmooth = smooth; best = fit; }
-      }
-    }
-    const bool spline = bestOff >= 0 &&
-                        (straightOff < 0 || (bestOff < straightOff * kCalCurveGain && straightOff - bestOff > kCalCurveMin));
-    if (!spline && straightOff < 0) {
+    const std::vector<std::array<float, 4>> used = usablePoints(cal.points);
+    Chosen chosen;
+    if (!chooseFit(used, chosen) || chosen.off < 0) {
       report("failed", "The readings were too scattered to use: try again, looking at each target until it moves");
       return;
     }
-    gazeFit = spline ? best : straight;
+    gazeFit = chosen.fit;
     drift = Drift{};  // a new calibration starts with no quick-check correction
     forgetClicks();
     double before = 0;
-    for (const auto &p : cal.points) before += std::hypot(p[0] - p[2], p[1] - p[3]);
-    before /= n;
-    const double after = spline ? bestOff : straightOff;
+    for (const auto &p : used) before += std::hypot(p[0] - p[2], p[1] - p[3]);
+    before /= double(used.size());
+    const bool spline = chosen.smooth >= 0;
     QJsonArray rows;
     for (const auto &p : cal.points) rows.append(QJsonArray{p[0], p[1], p[2], p[3]});
-    QJsonObject saved{{"points", rows}, {"fit", spline ? "spline" : "straight"}};
-    if (spline) saved["smooth"] = bestSmooth;
+    QJsonObject saved{{"points", rows}, {"fit", fitName(chosen.smooth)}};
+    if (spline) saved["smooth"] = chosen.smooth;
+    loadedFix = saved; loadedEdges = {sideTan, topTan, bottomTan};  // fitted already: the echo is this one
     const QJsonObject change{{"look", QJsonObject{{"calibration", saved}}}};
     sendLine(QJsonObject{{"type", "rpc"}, {"request", QJsonObject{{"id", kRpcId}, {"action", "set_visor"},
                                                                {"arg", QJsonObject{{"changes", change}}}}}});
-    report("done", QString(), n, before, after, spline);
+    report("done", QString(), int(used.size()), before, chosen.off, spline);
     checkClock.start();
-    log(QString("Visor eye tracking calibrated (%1) from %2 of %3 targets: off by %4 degrees on average before, "
-                "%5 after (on targets left out of the fit)")
-          .arg(spline ? QString("spline, smoothing %1").arg(bestSmooth) : QString("straight")).arg(n).arg(of)
-          .arg(before, 0, 'f', 1).arg(after, 0, 'f', 1));
+    log(QString("Visor eye tracking calibrated (%1) from %2 of %3 targets (%4 read steadily): off by %5 degrees on "
+                "average before, %6 after (on targets left out of the fit)")
+          .arg(spline ? QString("spline, smoothing %1").arg(chosen.smooth) : QString(fitName(chosen.smooth)))
+          .arg(used.size()).arg(of).arg(n).arg(before, 0, 'f', 1).arg(chosen.off, 0, 'f', 1));
   }
   // The quick check done: the turn and shift of the readings that best bring the calibration's
   // corrected gaze onto the targets, saved with the calibration as its `drift`. The middle and both

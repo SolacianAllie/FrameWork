@@ -299,6 +299,23 @@ class InputWorker:
             raise ValueError(reply.get('error') or 'It did not work')
         return reply.get('value', '')
 
+    async def playspace(self, action):
+        """Recentering (SteamVR's own, through the native panel or else the Controls helper) and
+        Playspaces' actions."""
+        spaces = getattr(self.app, 'playspaces', None)
+        if action == 'recenter':
+            if spaces is None or not getattr(self.app.overlay, 'playspaces', False):
+                return await self.helper('recenter')
+            await spaces.recenter()
+            return 'recentered'
+        if spaces is None or (action == 'playspace_next' and not spaces.enabled()):
+            raise ValueError('Playspaces is turned off')
+        if action == 'travel_toggle':
+            on = not await spaces.travel_mode(fresh=True)
+            await spaces.set_travel(on)
+            return 'Travel Mode ' + ('on' if on else 'off')
+        return await spaces.cycle()
+
     async def visor(self, action):
         """The Visor's actions: through the service's own requests, as the panel makes them."""
         app = self.app
@@ -362,6 +379,9 @@ class InputWorker:
                 raise ValueError('The microphone is not available')
             await asyncio.to_thread(audio.set_muted, not status['muted'], target=audio.SOURCE)
             return 'unmuted' if status['muted'] else 'muted'
+        if action == 'audio_mirror_toggle':
+            result = await self.app.set_pc_audio_mirror()
+            return 'on' if result.get('on') else 'off'
         if action == 'screenshot':
             if not capture_parts(self.app.store.state['modules'].get('capture'))['screenshots']:
                 raise ValueError('Screenshots are switched off in Capture')
@@ -374,8 +394,16 @@ class InputWorker:
         if action == 'record_toggle':
             name = await self.app.recorder.toggle()
             return ('saving ' if self.app.recorder.stopping else 'recording ') + name
-        if action == 'recenter':
-            return await self.helper('recenter')
+        if action in ('recenter', 'playspace_next', 'travel_toggle'):
+            return await self.playspace(action)
+        if action == 'pc_keyboard':
+            # The FrameWork keyboard typing on the PC desktop (Monitors' desktop keyboard).
+            keyboard = getattr(self.app, 'framework_keyboard', None)
+            on = getattr(keyboard, 'mode', 'text') != 'desktop'
+            await self.app.rpc('main', {'action': 'desktop_keyboard', 'arg': {'on': on}})
+            return 'open' if on else 'closed'
+        if action == 'frame_keyboard':
+            return 'on' if await self.app.set_pc_keyboard_passthrough() else 'off'
         if action == 'dashboard_open':
             return await self.helper('dashboard')
         if action == 'original_aux':

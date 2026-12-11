@@ -29,6 +29,7 @@ test('Command Bar items, Wi-Fi strength, volume, power marks, and panel sides', 
       if (req.action === 'set_battery_size') state.config.modules.control_strip.battery_size = req.arg.size;
       if (req.action === 'strip_action' && req.arg.name === 'volume') strip.audio.volume = req.arg.value;
       if (req.action === 'strip_action' && req.arg.name === 'mute') strip.audio.muted = req.arg.enabled;
+      if (req.action === 'strip_action' && req.arg.name === 'pc_audio_mirror') Object.assign(strip.pc_audio_mirror, {on:req.arg.enabled, active:req.arg.enabled});
       queueMicrotask(() => window.FrameWorkUI?.receive(req.id,
         {ok:true,value:['strip_status', 'strip_action'].includes(req.action) ? strip : state}));
     }};
@@ -83,6 +84,16 @@ test('Command Bar items, Wi-Fi strength, volume, power marks, and panel sides', 
   assert.ok(byLabel('Volume 65%, muted'));
   assert.equal(byLabel('Volume 65%, muted').dataset.fwVolumeLevel, 'muted', 'muted: the speaker with a slash');
   assert.equal(waves(), 0);
+  byLabel('Unmute').fire('click'); await flush(); await flush();
+  // Mirror Audio (a paired PC): a switch in the volume card naming the PC's speakers.
+  strip.pc_audio_mirror = {on:false, active:false, speakers:'FiiO K5 Pro'};
+  byLabel('Mute').fire('click'); await flush(); await flush();   // any action rereads the bar
+  const mirror = () => find(bar(), el => el.attributes?.get?.('aria-label') === 'Mirror Audio to the headset and PC speakers');
+  assert.equal(mirror().checked, false);
+  assert.match(find(bar(), el => el.className === 'fw-strip-row fw-mirror-row').textContent, /Mirror Audio.*Headset \+ FiiO K5 Pro/);
+  mirror().checked = true; mirror().fire('change'); await flush(); await flush();
+  assert.deepEqual(calls.at(-1), ['strip_action', {name:'pc_audio_mirror', enabled:true}]);
+  assert.equal(mirror().checked, true);
   byLabel('Unmute').fire('click'); await flush(); await flush();
   // One card at a time: the volume card is opened again where the test uses its mute button.
   const openVolume = () => { if (!byLabel('Mute') && !byLabel('Unmute'))
@@ -418,7 +429,7 @@ test('Command Bar items, Wi-Fi strength, volume, power marks, and panel sides', 
   byLabel('Apps').fire('click');
   byLabel('Unlock layout').fire('click');
   byLabel('Monitors').fire('keydown',{key:'ArrowUp',altKey:true});await flush();await flush();
-  const reordered=['home','cooling','diagnostics','devices','screens','controls','customization','capture'];
+  const reordered=['home','cooling','diagnostics','devices','screens','controls','customization','capture','playspaces'];
   assert.deepEqual(calls.findLast(c=>c[0]==='set_module_order'),['set_module_order',{order:reordered}]);
   const rail=find(panel,el=>el.className==='fw-rail');
   const labels=rail.children.map(el=>el.attributes.get('aria-label'));

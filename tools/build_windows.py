@@ -84,10 +84,10 @@ SCREENS_DEFINES = ('NOMINMAX', 'UNICODE', '_UNICODE', 'WIN32_LEAN_AND_MEAN', 'QT
 APP_FILES = (
     *((f'pc/{name}', name) for name in (
         'framework_pc.py', 'framework_gui.py', 'frame_panel.html', 'frame_install.py', 'screens_probe.py',
-        'screensctl.py', 'hostos.py', 'selfsigned.py', 'winproc.py', 'steam_windows.py', 'stream_budget.py',
+        'screensctl.py', 'hostos.py', 'selfsigned.py', 'winproc.py', 'steam_windows.py', 'stream_budget.py', 'audio_mirror.py', 'key_passthrough.py',
         'desktop_layout.py', 'windows_setup.py')),
     *((f'framework/{name}', name) for name in (
-        'cdp.py', 'controls.py', 'cooling.py', 'panel_edits.py', 'customization.py', 'desktop_utilities.py', 'release_files.py', 'vrsettings.py',
+        'cdp.py', 'controls.py', 'cooling.py', 'panel_edits.py', 'playspaces.py', 'customization.py', 'desktop_utilities.py', 'release_files.py', 'vrsettings.py',
         'screen_docking.py', 'icon_artwork.py', 'app_icon.py')),
     ('modules/dock_folders/main_ui.js', 'main_ui.js'),
     ('native/framework.svg', 'framework.svg'),

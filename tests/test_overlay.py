@@ -103,6 +103,15 @@ class NativeOverlayTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(worker.load_placement(), attached)
             for bad in ({**attached, 'height': 3}, {**attached, 'attached': 1}, {**attached, 'ratio': 0}):
                 self.assertFalse(worker.save_placement(bad))
+            # Each docked place keeps its own size.
+            places = {**attached, 'places': {'steam': {'width': 0.4, 'height': 0.7}, 'monitor': {'width': 0.3, 'height': 0.5},
+                                             'above': {'width': 0.9, 'height': 0.3}}}
+            self.assertTrue(worker.save_placement(places))
+            self.assertEqual(worker.load_placement(), places)
+            for bad in ({**attached, 'places': {'wall': {'width': 0.4, 'height': 0.7}}},
+                        {**attached, 'places': {'steam': {'width': 0.1, 'height': 0.7}}},
+                        {**attached, 'places': {'steam': {'width': 0.4}}}, {**attached, 'places': []}):
+                self.assertFalse(worker.save_placement(bad))
             (Path(tmp) / 'native_panel.json').write_text('{broken')
             self.assertIsNone(worker.load_placement())
 

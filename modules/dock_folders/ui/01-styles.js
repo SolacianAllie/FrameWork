@@ -1,3 +1,5 @@
+  // The panel's stylesheet (all under #framework-main), themed through the --fw-* colours that
+  // applyTheme (04-requests.js) sets. 02-state.js puts it in the page.
   const css = `
   #framework-main{--fw-accent:var(--fw-theme-accent,#a675ff);--fw-accent-soft:var(--fw-theme-accent-soft,#7050b8);
     --fw-tile-min:87px;--fw-tile-height:86px;--fw-grid-gap:4px;--fw-icon-shell:48px;
@@ -58,6 +60,12 @@
   #framework-main .fw-set-grid .fw-set.fw-arrange-dragging{opacity:.55;cursor:grabbing}
   #framework-main .fw-set-grid .fw-set.fw-arrange-before{box-shadow:inset 3px 0 0 var(--fw-accent)}
   #framework-main .fw-set-grid .fw-set.fw-arrange-after{box-shadow:inset -3px 0 0 var(--fw-accent)}
+  #framework-main .fw-arranging>.fw-playspace{cursor:grab;touch-action:none;border-radius:10px;
+    outline:1px dashed color-mix(in srgb,var(--fw-accent) 55%,transparent);outline-offset:-3px}
+  #framework-main .fw-arranging>.fw-playspace button.fw-playspace-pick{pointer-events:none}
+  #framework-main .fw-playspace.fw-arrange-dragging{opacity:.55;cursor:grabbing}
+  #framework-main .fw-playspace.fw-arrange-before{box-shadow:0 -3px 0 var(--fw-accent)}
+  #framework-main .fw-playspace.fw-arrange-after{box-shadow:0 3px 0 var(--fw-accent)}
   #framework-main .fw-group-lock{margin-left:auto;align-self:center}
   #framework-main .fw-group-lock .fw-symbol-button{width:32px;height:32px;min-width:32px;min-height:32px;padding:0}
   /* The octagon is the button: drawn to its edges, never past them into the group below. */
@@ -592,6 +600,9 @@
   #framework-main .fw-strip-row{flex:1 0 100%;display:flex;align-items:center;gap:8px;padding:2px 4px 0}
   #framework-main .fw-strip-row input[type=range]{flex:1;min-width:0;min-height:34px;padding:0;accent-color:var(--fw-accent)}
   #framework-main .fw-strip-row .fw-volume-value{min-width:44px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+  #framework-main .fw-mirror-row{min-height:40px}
+  #framework-main .fw-mirror-label{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+  #framework-main .fw-mirror-label small{opacity:.72;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   /* Streaming card inside the Command Bar: a card per link, then the general state. */
   #framework-main .fw-stream-panel{flex:1 0 100%;display:grid;gap:5px;padding:2px 2px 0}
   #framework-main .fw-stream-link{border:1px solid var(--fw-border);border-radius:9px;background:var(--fw-surface-raised);overflow:hidden}
@@ -608,6 +619,29 @@
   #framework-main .fw-stream-general{display:flex;align-items:center;gap:9px;padding:2px 4px;font-size:15px}
   #framework-main .fw-stream-general .fw-stream-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #framework-main .fw-stream-general button{min-height:36px;padding:5px 11px;font-size:14px}
+  /* Playspaces: the status line, the tools (octagon buttons), and a row per playspace (tap to use it). */
+  #framework-main .fw-playspace-status{display:flex;align-items:center;gap:9px;padding:4px 2px 8px;font-size:16px;font-weight:650}
+  #framework-main .fw-playspace-status.fw-error{color:#ffb1af}
+  #framework-main .fw-playspace-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 0 10px}
+  #framework-main .fw-playspace{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+  #framework-main button.fw-playspace-pick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:52px;
+    padding:6px 12px;text-align:left;border:1px solid var(--fw-border);border-radius:9px;background:var(--fw-surface-raised)}
+  #framework-main button.fw-playspace-pick:hover:not(:disabled){background:var(--fw-control-hover)}
+  #framework-main .fw-playspace.fw-on button.fw-playspace-pick{border-color:var(--fw-accent);background:var(--fw-selected);
+    box-shadow:0 0 0 1px var(--fw-accent) inset}
+  #framework-main .fw-playspace.fw-elsewhere button.fw-playspace-pick{opacity:.55}
+  #framework-main .fw-playspace-pick .fw-symbol{width:28px;height:28px;flex:0 0 28px}
+  #framework-main .fw-playspace-text{display:grid;min-width:0;gap:1px}
+  #framework-main .fw-playspace-name{font-size:16px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #framework-main .fw-playspace-detail{font-size:13px;color:var(--fw-inactive);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #framework-main .fw-playspace-editor{padding:2px 0 4px 12px;border-left:2px solid var(--fw-accent);margin:0 0 4px}
+  /* Saved Playspaces' card: each row (and an open editor) inset from its edges. */
+  #framework-main .fw-group-body>.fw-playspace{margin:0;padding:6px 8px}
+  #framework-main .fw-group-body>.fw-playspace-editor{margin:0;padding:6px 8px 6px 18px;border-left:0;
+    box-shadow:inset 10px 0 0 var(--fw-surface-raised),inset 12px 0 0 var(--fw-accent)}
+  #framework-main .fw-playspace-card .fw-playspace-tools{padding:2px 4px 4px}
+  #framework-main .fw-playspace-card .fw-playspace{margin:0}
+  #framework-main .fw-playspace-card button.fw-playspace-pick{min-height:44px}
   /* Notifications: a bell left of the battery with an unread badge, and its card in the bar. */
   #framework-main .fw-note-badge{position:absolute;top:0;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:9px;
     background:var(--fw-accent);color:var(--fw-surface);font-size:11px;font-weight:800;line-height:17px;text-align:center;

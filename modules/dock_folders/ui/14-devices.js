@@ -1,3 +1,23 @@
+  // Devices: the headset, controllers and trackers, and Bluetooth pairing.
+  async function refreshDevices() {
+    if (devicesLoading || !visible || page !== 'devices' || !devicesEnabled()) return;
+    devicesLoading = true;
+    const reply = await call('devices_status');
+    devicesLoading = false;
+    if (!visible || page !== 'devices') return;
+    devicesStatus = reply.ok ? reply.value : {error:reply.error || 'Bluetooth unavailable'};
+    if (replyChanged('devices', devicesStatus)) renderSoon();
+  }
+  async function deviceRequest(act, arg, working = null) {
+    deviceWorking = working; render();
+    const reply = await call(act, arg);
+    deviceWorking = null;
+    if (!reply.ok) { setError(reply.error || 'Bluetooth action failed'); return; }
+    error = ''; devicesStatus = reply.value; render();
+  }
+  function stopDeviceScan() {
+    if (devicesStatus?.scanning) { devicesStatus = {...devicesStatus, scanning:false}; call('devices_scan', {enabled:false}); }
+  }
   const KIND_LABELS = {phone:'Phone', computer:'Computer', headset:'Headset', headphones:'Headphones',
     speaker:'Speaker', audio:'Audio', mouse:'Mouse', joystick:'Joystick', gamepad:'Controller',
     keyboard:'Keyboard', other:'Device', vr_headset:'VR headset', vr_controller:'VR controller',

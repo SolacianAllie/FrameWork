@@ -21,16 +21,21 @@ PERMISSIONS = {
     'framework.capture.record',
     'framework.controls.gestures',
     'framework.screens.pc_companion',
+    'framework.playspaces.configure',
 }
+
+
+# The built-in modules (folders under modules/), each with a manifest: an explicit allowlist, so no
+# untrusted plugin runs in a Steam UI context. Also the ids set_module_enabled takes (rpc/panel.py).
+BUILT_IN = ('dock_folders', 'cooling', 'diagnostics', 'tweaks', 'devices', 'control_strip', 'customization',
+            'controls', 'screens', 'capture', 'playspaces')
 
 
 class ModuleRegistry:
     def __init__(self, base):
         self.base = Path(base)
         self.modules = {}
-        # Explicit allowlist: do not execute untrusted plugins in a Steam UI context.
-        for mod_id in ('dock_folders', 'cooling', 'diagnostics', 'tweaks', 'devices', 'control_strip', 'customization',
-                       'controls', 'screens', 'capture'):
+        for mod_id in BUILT_IN:
             directory = self.base / mod_id
             data = json.loads((directory / 'manifest.json').read_text('utf-8'))
             if (data.get('api_version') != 1 or data.get('id') != mod_id

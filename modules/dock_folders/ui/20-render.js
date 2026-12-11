@@ -1,3 +1,5 @@
+  // render(): the rail, the open page's header and the page itself, redrawn after every change. The
+  // PC App's Modules tab adds each module's switch (pcModuleSwitch).
   function layoutLockButton() {
     const lock = iconAction(layoutUnlocked ? 'unlock' : 'lock', layoutUnlocked ? 'Lock layout' : 'Unlock layout', () => {
       layoutUnlocked = !layoutUnlocked; selected = null; render();
@@ -7,15 +9,12 @@
   }
 
   // The PC app's Modules tab: each module's page starts with its own switch (in the headset they are in
-  // Settings → Systems → Panel → Buttons). Capture has its two parts' switches instead. Returns
-  // whether the page goes on.
-  const PC_MODULE_SWITCHES = {home:['dock_folders', 'Apps', appsEnabled], cooling:['cooling', 'Cooling', coolingEnabled],
-    diagnostics:['diagnostics', 'Diagnostics', diagnosticsEnabled], devices:['devices', 'Devices', devicesEnabled],
-    controls:['controls', 'Controls', controlsEnabled], customization:['customization', 'Customization', customizationEnabled]};
+  // Settings → Systems → Panel → Buttons). Capture has its two parts' switches instead, and Monitors is
+  // a system (Systems → Monitors). Returns whether the page goes on.
   function pcModuleSwitch() {
-    const entry = desktopControls && PC_MODULE_SWITCHES[page];
+    const entry = desktopControls && page !== 'capture' && page !== 'screens' && PANEL_MODULE_INFO[page];
     if (!entry) return true;
-    const [id, label, enabled] = entry, on = enabled();
+    const {module:id, label} = entry, on = entry.enabled();
     if (page === 'cooling' && on) {
       const summary = coolingStatus && !coolingStatus.error ? coolingSummary(coolingStatus).message : '';
       coolingDetailElement = node('span', summary, 'fw-set-hint');
@@ -27,6 +26,9 @@
     return on;
   }
 
+  // The header's title on pages that are not a module's own (PANEL_MODULE_INFO names those).
+  const PAGE_TITLES = {manage:'Settings', accessibility:'Accessibility', bracer:'Bracers', visor:'Visor', add:'Add',
+    edit:'Customize app', folder_edit:'Folder settings'};
   function render() {
     if (renderHeld && visible) { renderPending = true; return; }
     reportEditLock();
@@ -86,48 +88,23 @@
     renderedPage = page;
     const rail = node('nav', null, 'fw-rail');
     rail.setAttribute('aria-label', 'FrameWork sections');
-    const appsTab = appsEnabled() ? iconAction('module:home', 'Apps', () => {
-      if (collapseIfOpen(['home','add','edit','folder_edit'].includes(page))) return;
-      leavePage(); page = 'home'; setModuleClosed(false); error = ''; appPickerOpen = false; locationOpen = false; render();
-    }, 'fw-rail-tab' + (['home','add','edit','folder_edit'].includes(page) ? ' fw-active' : ''), 'tab') : null;
-    appsTab?.setAttribute('aria-current', ['home','add','edit','folder_edit'].includes(page) ? 'page' : 'false');
-    const coolingTab = coolingEnabled() ? iconAction('module:cooling', 'Cooling', () => {
-      if (collapseIfOpen(page === 'cooling')) return;
-      leavePage(); page = 'cooling'; setModuleClosed(false); error = ''; render(); refreshCooling();
-    }, 'fw-rail-tab' + (page === 'cooling' ? ' fw-active' : ''), 'tab') : null;
-    coolingTab?.setAttribute('aria-current', page === 'cooling' ? 'page' : 'false');
-    const diagnosticsTab = diagnosticsEnabled() ? iconAction('module:diagnostics', 'Diagnostics', () => {
-      if (collapseIfOpen(page === 'diagnostics')) return;
-      leavePage(); page = 'diagnostics'; setModuleClosed(false); error = ''; render(); refreshDiagnostics();
-    }, 'fw-rail-tab' + (page === 'diagnostics' ? ' fw-active' : ''), 'tab') : null;
-    diagnosticsTab?.setAttribute('aria-current', page === 'diagnostics' ? 'page' : 'false');
-    const devicesTab = devicesEnabled() ? iconAction('module:devices', 'Devices', () => {
-      if (collapseIfOpen(page === 'devices')) return;
-      leavePage(); page = 'devices'; setModuleClosed(false); error = ''; render(); refreshDevices();
-    }, 'fw-rail-tab' + (page === 'devices' ? ' fw-active' : ''), 'tab') : null;
-    devicesTab?.setAttribute('aria-current', page === 'devices' ? 'page' : 'false');
-    const controlsTab = controlsEnabled() ? iconAction('module:controls', 'Controls', () => {
-      if (collapseIfOpen(page === 'controls')) return;
-      leavePage(); page = 'controls'; setModuleClosed(false); error = ''; render(); refreshControls();
-    }, 'fw-rail-tab' + (page === 'controls' ? ' fw-active' : ''), 'tab') : null;
-    controlsTab?.setAttribute('aria-current', page === 'controls' ? 'page' : 'false');
-    const screensTab=screensEnabled()?iconAction('module:screens','Monitors',()=>{
-      if(collapseIfOpen(page==='screens'))return;
-      openPage('screens');
-    },'fw-rail-tab'+(page==='screens'?' fw-active':''),'tab'):null;
-    screensTab?.setAttribute('aria-current',page==='screens'?'page':'false');
-    const customizationOn = customizationEnabled();
-    const customizationTab = customizationOn || keyboardSettings().takeover ?
-      iconAction(customizationOn ? 'module:customization' : 'keyboard', customizationOn ? 'Customization' : 'Keyboard', () => {
-      if (collapseIfOpen(page === 'customization')) return;
-      leavePage(); page = 'customization'; setModuleClosed(false); error = ''; render(); refreshCustomization();
-    }, 'fw-rail-tab' + (page === 'customization' ? ' fw-active' : ''), 'tab') : null;
-    customizationTab?.setAttribute('aria-current', page === 'customization' ? 'page' : 'false');
-    const captureTab = captureEnabled() ? iconAction('module:capture', captureState().recording ? 'Capture: recording' : 'Capture', () => {
-      if (collapseIfOpen(page === 'capture')) return;
-      openPage('capture');
-    }, 'fw-rail-tab' + (page === 'capture' ? ' fw-active' : '') + (captureState().recording ? ' fw-recording' : ''), 'tab') : null;
-    captureTab?.setAttribute('aria-current', page === 'capture' ? 'page' : 'false');
+    // A tab per module that is on. Customization's stays as the Keyboard's while FrameWork's keyboard is
+    // on without it; Capture's shows a recording.
+    const customizationOn = customizationEnabled(), recording = captureState().recording;
+    const moduleTabs = {};
+    for (const id of PANEL_MODULES) {
+      const keyboard = id === 'customization' && !customizationOn;
+      if (!(PANEL_MODULE_INFO[id].enabled() || (keyboard && keyboardSettings().takeover))) continue;
+      const active = id === 'home' ? APP_PAGES.includes(page) : page === id, live = id === 'capture' && recording;
+      const tab = iconAction(keyboard ? 'keyboard' : 'module:' + id,
+        keyboard ? 'Keyboard' : live ? 'Capture: recording' : PANEL_MODULE_INFO[id].label, () => {
+          if (collapseIfOpen(active)) return;
+          if (id === 'home') { appPickerOpen = false; locationOpen = false; }
+          openPage(id);
+        }, 'fw-rail-tab' + (active ? ' fw-active' : '') + (live ? ' fw-recording' : ''), 'tab');
+      tab.setAttribute('aria-current', active ? 'page' : 'false');
+      moduleTabs[id] = tab;
+    }
     // Dock beside the active window: a toggle above Settings (it was on the Command Bar).
     const native = window.frameworkPanel;
     const canDock = !!native || !!snapshot?.panel_attachment;
@@ -146,9 +123,7 @@
       leavePage(); page = 'manage'; setModuleClosed(false); error = ''; exitConfirm = false; wristResetConfirm = false; render();refreshTweaks();
     }, 'fw-rail-tab' + (page === 'manage' ? ' fw-active' : '') + (pcStuck() ? ' fw-attention' : ''), 'tab');
     settingsTab.setAttribute('aria-current', page === 'manage' ? 'page' : 'false');
-    const moduleTabs={home:appsTab,cooling:coolingTab,diagnostics:diagnosticsTab,devices:devicesTab,
-      controls:controlsTab,screens:screensTab,customization:customizationTab,capture:captureTab};
-    for(const [id,button] of Object.entries(moduleTabs))bindPanelModule(button,id);
+    for (const [id, button] of Object.entries(moduleTabs)) bindPanelModule(button, id);
     const enabledTabs = panelModuleOrder().map(id => moduleTabs[id]).filter(Boolean);
     append(rail, ...enabledTabs, node('div', null, enabledTabs.length ? 'fw-rail-break fw-rail-bottom' : 'fw-rail-bottom'),
       ...(dockTab ? [dockTab] : []), settingsTab);
@@ -170,14 +145,11 @@
       return;
     }
     const header = node('div', null, 'fw-head');
-    const title = node('span', page === 'home' ? 'Apps' : page === 'manage' ? 'Settings' : page === 'cooling' ? 'Cooling' :
-      page === 'diagnostics' ? 'Diagnostics' : page === 'devices' ? 'Devices' :
-      page === 'accessibility' ? 'Accessibility' : page === 'controls' ? 'Controls' : page === 'screens' ? 'Monitors' : page === 'customization' ? (customizationEnabled() ? 'Customization' : 'Keyboard') : page === 'capture' ? 'Capture' : page === 'bracer' ? 'Bracers' : page === 'visor' ? 'Visor' :
-      page === 'add' ? 'Add' : page === 'edit' ? 'Customize app' :
-        page === 'folder_edit' ? 'Folder settings' : '', 'fw-head-title');
+    const title = node('span', page === 'customization' && !customizationOn ? 'Keyboard' :
+      PANEL_MODULE_INFO[page]?.label || PAGE_TITLES[page] || '', 'fw-head-title');
     diagnosticsTimeElement = page === 'diagnostics' ? node('span', '', 'fw-head-time') : null;
     if (diagnosticsTimeElement) header.classList.add('fw-diagnostics-head');
-    const appPage = ['home','add','edit','folder_edit'].includes(page);
+    const appPage = APP_PAGES.includes(page);
     const back = appPage && page !== 'home' ? iconAction('back', 'Back to Apps', () => { page = 'home'; render(); }, '', 'tab') : null;
     const add = iconAction('plus', 'Add app or folder', () => { page = 'add'; addMode = 'app'; addChoice = ''; addName = ''; addIcon = null; resetIconPicker(); error = ''; appPickerOpen = false; locationOpen = false; render(); }, 'fw-tab' + (page === 'add' ? ' fw-active' : ''), 'tab');
     const close = iconAction('close', 'Close ' + title.textContent + ' module', () => {
@@ -221,6 +193,7 @@
     else if (page === 'screens') renderScreens();
     else if (page === 'customization') renderCustomization();
     else if (page === 'capture') renderCapture();
+    else if (page === 'playspaces') renderPlayspaces();
     else if (page === 'bracer') renderBracer();
     else if (page === 'visor') renderVisorMap();
     else if (page === 'add') renderAdd();
@@ -256,7 +229,7 @@
   function dispose() {
     if (stopped) return;
     clearTimeout(screensRemoveTimer);
-    stopped = true; clearTimeout(frameUpdatesPoll); clearInterval(watchdog); clearInterval(coolingPoll); clearInterval(diagnosticsPoll); clearInterval(tweaksPoll); clearInterval(devicesPoll); clearInterval(recordingClock); clearInterval(controlsPoll); clearInterval(screensPoll); clearInterval(desktopPoll); clearInterval(stripPoll);
+    stopped = true; clearTimeout(frameUpdatesPoll); clearInterval(watchdog); clearInterval(coolingPoll); clearInterval(diagnosticsPoll); clearInterval(tweaksPoll); clearInterval(devicesPoll); clearInterval(playspacesPoll); clearInterval(recordingClock); clearInterval(controlsPoll); clearInterval(screensPoll); clearInterval(desktopPoll); clearInterval(stripPoll);
     onPointerCancel(); markDrop(null);
     callbacks.forEach(cb => cb({ok:false,error:'unloaded'})); callbacks.clear();
     for (const change of switchChanges.values()) clearTimeout(change.timer);

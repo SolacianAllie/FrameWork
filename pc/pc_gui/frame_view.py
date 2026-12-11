@@ -28,7 +28,8 @@ class FrameViewMixin:
                     'devices': ('Devices', 'Controllers, trackers and Bluetooth'),
                     'controls': ('Controls', 'Aux button, controller knocks and headset taps'),
                     'customization': ('Customization', 'Themes, keyboard settings, the room and startup'),
-                    'capture': ('Capture', 'Recording what you see, and screenshots')}
+                    'capture': ('Capture', 'Recording what you see, and screenshots'),
+                    'playspaces': ('Playspaces', 'Named playspaces, Room-scale or Seated, and Travel Mode')}
 
     def _modules_page(self):
         """The Modules tab: its sub-tabs are on the navigation rail's second row; the page is the

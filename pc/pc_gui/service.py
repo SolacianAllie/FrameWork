@@ -176,6 +176,7 @@ class ServiceMixin:
         self.capture_reason.setText(reason)
         self.capture_reason.setVisible(bool(reason))
         self.hangs_label.setText("Stuck captures in Steam's log: " + str(capture.get('hangs_detected', 0)))
+        self.show_keyboard(data.get('keyboard'))
         repair = data.get('repair', {})
         repair_message = str(repair.get('message') or '')
         self.repair_label.setText(repair_message)

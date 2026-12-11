@@ -1,3 +1,5 @@
+  // The page's state: the panel element, which page and tab are open, each module's last answer and
+  // the polls that keep the open page current. Every part below reads and sets these.
   const style = document.createElement('style');
   style.dataset.framework = '1'; style.textContent = css;
   (document.head || document.documentElement).appendChild(style);
@@ -166,6 +168,10 @@
     'control-hover':'Button hover',border:'Borders',focus:'Focus outline',
     selected:'Selected', 'scroll-thumb':'Scrollbar',text:'Text',inactive:'Muted text',passthrough:'Passthrough'};
   let stripStatus = null, stripLoading = false, stripBusy = '', stripElement = null;
+  // Playspaces (10-playspaces.js): the Frame's answer, a request in flight, the playspace whose editor is
+  // open (and its name being typed), and a remove waiting for its second tap.
+  let playspacesStatus = null, playspacesLoading = false, playspacesBusy = '';
+  let playspaceEdit = '', playspaceName = '', playspaceRemoveArmed = '', playspacesUnlocked = false;
   let stripArmed = '', stripArmTimer = 0;
   let coolingDraft = null, coolingDirty = false, coolingPickerOpen = false;
   // The curve being edited: `coolingDraftKey` names whose it is (a saved profile's id, 'new', or 'custom').
@@ -203,6 +209,8 @@
   const diagnosticsPoll = setInterval(() => { if (visible && page === 'diagnostics') refreshDiagnostics(); }, 5000);
   const tweaksPoll = setInterval(() => { if (visible && page === 'manage') refreshTweaks(); }, 5000);
   const devicesPoll = setInterval(() => { if (visible && page === 'devices') refreshDevices(); }, 2000);
+  // The playspace in use and Travel Mode, on the Playspaces page and while the bar's Playspace card is open.
+  const playspacesPoll = setInterval(() => { if (playspacesShown()) refreshPlayspaces(); }, 3500);
   // The recording's running time on the Capture page (the state only changes when it starts or stops).
   const recordingClock = setInterval(() => {
     if (captureTimerElement?.isConnected && captureState().recording) captureTimerElement.textContent = 'Recording ' + recordingTime();

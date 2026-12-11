@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, patch
 
 import frameworkctl
 from framework.config import Store
+from framework.modules import BUILT_IN as BUILT_IN_MODULES
 from framework.server import FrameWork, Session
 
 
@@ -223,8 +224,9 @@ class InstallerRollbackTests(unittest.TestCase):
             self.assertTrue((root / 'current/frameworkd.py').is_file())
             self.assertIn('WantedBy=default.target',
                           (home / '.config/systemd/user/framework.service').read_text())
-            self.assertTrue((root / 'current/modules/tweaks/manifest.json').is_file())
-            self.assertTrue((root / 'current/modules/screens/manifest.json').is_file())
+            # Every built-in module the service loads (its manifest is read at start).
+            for module in BUILT_IN_MODULES:
+                self.assertTrue((root / f'current/modules/{module}/manifest.json').is_file(), module)
             self.assertTrue((root / 'current/native/framework.svg').is_file())
             # The Visor's gaze helper: its source (built with the panel) and its action manifest.
             self.assertTrue((root / 'current/native/framework_gaze.cpp').is_file())

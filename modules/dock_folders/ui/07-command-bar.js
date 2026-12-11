@@ -1,3 +1,5 @@
+  // The Command Bar: its cards (clock, battery), buttons (Wi-Fi, Bluetooth, audio, Room View,
+  // Playspace, PC Streaming, Record…) and the card each button opens.
   function chip(kind, label, click, pressed, busyName, title) {
     const btn = action(null, click, 'fw-chip', stripBusy === busyName || pressed === null);
     if (kind) btn.appendChild(glyph(kind));
@@ -229,6 +231,17 @@
       mutedLabel:'Unmute audio mirror',unmutedLabel:'Mute audio mirror',icon:level=>speakerGlyph({...audio,volume:level}),
       apply:level=>{if(stripStatus?.audio_mirror)stripStatus.audio_mirror.volume=level;}});
   }
+  // Mirror Audio: the sound streamed from the paired PC plays in the headset and on the PC's speakers together.
+  function pcMirrorRow(mirror) {
+    const row = node('div', null, 'fw-strip-row fw-mirror-row');
+    const toggle = switchInput(mirror.on, 'Mirror Audio to the headset and PC speakers');
+    toggle.disabled = stripBusy === 'pc_audio_mirror';
+    toggle.addEventListener('change', () =>
+      stripAction('pc_audio_mirror', 'strip_action', {name:'pc_audio_mirror', enabled:toggle.checked}));
+    const detail = mirror.on && !mirror.active ? 'Plays while streaming' : 'Headset + ' + (mirror.speakers || 'PC speakers');
+    return append(row, glyph('speaker'), append(node('span', null, 'fw-mirror-label'), node('span', 'Mirror Audio'),
+      node('small', detail)), toggle);
+  }
   // Steam's notifications: a bell left of the battery (a badge counts unread ones) that opens
   // FrameWork's notifications card in the bar.
   let notesAll = false, dismissArmed = '', dismissTimer = 0;
@@ -450,7 +463,7 @@
       return power;
     })() : null;
     const audio = stripItem('audio') && status.audio?.available ? status.audio : null;
-    const hasAudio=stripItem('audio')&&(preview||audio||status.microphone?.available||status.audio_mirror?.available);
+    const hasAudio=stripItem('audio')&&(preview||audio||status.microphone?.available||status.audio_mirror?.available||status.pc_audio_mirror);
     // The buttons, left to right in the user's order (Settings → Bar → Buttons).
     const radios = status.radios || {}, tray = status.tray || {}, bt = status.bluetooth;
     const airplane = radios.airplane === true;
@@ -485,8 +498,17 @@
       room_view:() => (preview || tray.room_view?.present) ? stripButton('room_view',
         preview ? 'Room View' : tray.room_view.active ? 'Room View on' : 'Room View off', tray.room_view?.active,
         () => stripAction('room_view', 'strip_action', {name:'room_view'}), '', false, tray.room_view?.icon) : null,
-      playspace:() => (preview || tray.playspace?.present) ? stripButton('playspace', 'Playspace menu', undefined,
-        () => stripAction('playspace', 'strip_action', {name:'playspace'}), '', false, tray.playspace?.icon) : null,
+      // FrameWork's own Playspace card (Steam's pop-up cannot be moved), as PC Streaming's.
+      playspace:() => {
+        if (!(preview || tray.playspace?.present || playspacesEnabled())) return null;
+        const open = stripCard === 'playspace';
+        const btn = stripButton('playspace', 'Playspace', open, () => {
+          toggleCard('playspace'); updateStrip();
+          if (stripCard === 'playspace') refreshPlayspaces(true);
+        }, '', false, tray.playspace?.icon);
+        btn.setAttribute('aria-expanded', String(open));
+        return btn;
+      },
       streaming:() => streamButton(status),
       // Capture's record button: lit (a stop square) while recording.
       record:() => {
@@ -527,10 +549,12 @@
     if (batteryChip || clockElement) strip.className += ' fw-has-tab';
     if (preview) return strip;
     if (audio && stripCard === 'volume') strip.appendChild(volumeRow(audio));
+    if (hasAudio && stripCard === 'volume' && status.pc_audio_mirror) strip.appendChild(pcMirrorRow(status.pc_audio_mirror));
     if (hasAudio && stripCard === 'volume' && status.audio_mirror?.available) strip.appendChild(mirrorRow(status.audio_mirror));
     if (hasAudio && stripCard === 'volume' && status.microphone?.available) strip.appendChild(micRow(status.microphone));
     if (stripCard === 'notes' && stripItem('notifications') && status.notifications) strip.appendChild(notesPanel(status));
     if (stripCard === 'stream' && stripItem('streaming') && (status.tray?.streaming?.present || status.stream?.hosts?.length))
       strip.appendChild(streamPanel(status));
+    if (stripCard === 'playspace' && stripItem('playspace')) strip.appendChild(playspacePanel(playspacesStatus));
     return strip;
   }

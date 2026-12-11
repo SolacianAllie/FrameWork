@@ -1,3 +1,4 @@
+  // Reading each module's live status from the service while its page shows, and openPage.
   function startupShown() { return visible && page === 'customization' && customizationEnabled() && pageTabs.customization === 'startup'; }
   function keyboardShown() {
     return visible && page === 'customization' && (!customizationEnabled() || pageTabs.customization === 'keyboard');
@@ -123,17 +124,11 @@
   }
   function openPage(target, setup = false) {
     if (target === 'tweaks') target = 'manage';  // Tweaks' settings are in Settings → General now
-    if (!['home','cooling','diagnostics','devices','controls','screens','customization','capture','manage','accessibility'].includes(target)) return;
+    if (!PANEL_MODULE_INFO[target] && target !== 'manage' && target !== 'accessibility') return;
     desktopPanelSetup = setup;
     leavePage(); page = target; setModuleClosed(false); error = ''; exitConfirm = false; wristResetConfirm = false; render();
     if (target === 'manage') refreshTweaks();
     // The PC app answers its own capture service (pc_monitors_*); the headset asks through the Frame.
     if (target === 'screens' && !desktopControls) refreshMonitorService();
-    if (target === 'cooling') refreshCooling();
-    if (target === 'diagnostics') refreshDiagnostics();
-    if (target === 'devices') refreshDevices();
-    if (target === 'controls') refreshControls();
-    if (target === 'screens') refreshScreens();
-    if (target === 'customization') refreshCustomization();
-    if (target === 'capture') refreshControls();  // screenshots
+    PANEL_MODULE_INFO[target]?.refresh?.();
   }

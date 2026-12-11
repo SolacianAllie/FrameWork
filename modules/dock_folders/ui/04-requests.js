@@ -1,3 +1,5 @@
+  // Talking to the service (call/request/receive), which modules are on, the Panel's module table
+  // (PANEL_MODULE_INFO), and the theme applied to the page.
   function field(placeholder, value = '', keyboardId = '') {
     const input = node('input'); input.type = 'text'; input.maxLength = 100;
     input.placeholder = placeholder; input.value = value;
@@ -46,11 +48,26 @@
   // Whether this Frame is paired with a PC's FrameWork PC App (an older service doesn't say: paired).
   function pcPaired() { return snapshot?.pc_desktop?.paired !== false; }
   const PC_APP_NEEDED = 'Requires the FrameWork PC App on your streaming PC. Install it there and pair it with this Frame.';
-  function firstPage() {
-    return appsEnabled() ? 'home' : coolingEnabled() ? 'cooling' :
-      diagnosticsEnabled() ? 'diagnostics' : devicesEnabled() ? 'devices' : controlsEnabled() ? 'controls' : screensEnabled() ? 'screens' :
-      customizationEnabled() ? 'customization' : captureEnabled() ? 'capture' : 'manage';
-  }
+  // The Panel's modules, by page, in their default rail order: the module's id in the saved layout
+  // (config.modules), its name, whether it is on, and what its page reads when it opens. The rail, the
+  // Bracer's buttons, Settings → Panel → Buttons and the PC App's Modules tab all list modules from
+  // here, so a new module is added once (plus its page's render, and framework/config.py's ids).
+  const PANEL_MODULE_INFO = {
+    home:{module:'dock_folders', label:'Apps', enabled:appsEnabled},
+    cooling:{module:'cooling', label:'Cooling', enabled:coolingEnabled, refresh:() => refreshCooling()},
+    diagnostics:{module:'diagnostics', label:'Diagnostics', enabled:diagnosticsEnabled, refresh:() => refreshDiagnostics()},
+    devices:{module:'devices', label:'Devices', enabled:devicesEnabled, refresh:() => refreshDevices()},
+    controls:{module:'controls', label:'Controls', enabled:controlsEnabled, refresh:() => refreshControls()},
+    screens:{module:'screens', label:'Monitors', enabled:screensEnabled, refresh:() => refreshScreens()},
+    customization:{module:'customization', label:'Customization', enabled:customizationEnabled,
+      refresh:() => refreshCustomization()},
+    capture:{module:'capture', label:'Capture', enabled:captureEnabled, refresh:() => refreshControls()},  // screenshots
+    playspaces:{module:'playspaces', label:'Playspaces', enabled:playspacesEnabled, refresh:() => refreshPlayspaces(true)}};
+  const PANEL_MODULES = Object.keys(PANEL_MODULE_INFO);
+  // The pages that are the Apps module's.
+  const APP_PAGES = ['home', 'add', 'edit', 'folder_edit'];
+  // The page the Panel opens on: the first module that is on, else Settings.
+  function firstPage() { return PANEL_MODULES.find(id => PANEL_MODULE_INFO[id].enabled()) || 'manage'; }
   function currentTheme() { return snapshot?.config?.modules?.customization?.theme || 'classic'; }
   function applyTheme() {
     const id = customizationEnabled() ? applyingTheme || currentTheme() : 'classic';

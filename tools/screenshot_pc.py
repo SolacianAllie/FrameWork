@@ -63,11 +63,11 @@ def steps(win, js, preview_js):
                  'getComputedStyle(e).overflowY !== "visible") e.scrollTop = e.scrollHeight;')
     # The Dashboard as it starts, then with the quick-control widgets added (in the scratch settings only).
     widgets = lambda: [win.add_dashboard_widget(name) for name in
-                       ('files', 'capture', 'customization', 'controls', 'cooling', 'devices', 'clipboard')]
+                       ('files', 'capture', 'customization', 'controls', 'cooling', 'devices', 'playspaces', 'clipboard')]
     tour = [('dashboard', [tab(TAB_DASHBOARD)]), ('dashboard-widgets', [tab(TAB_DASHBOARD), widgets, *[lambda: None] * 6]),
             ('utilities', [tab(TAB_UTILITIES)]),
             ('frame-panel-home', [frame('panel'), page('home')])]
-    for name in ('cooling', 'diagnostics', 'devices', 'controls', 'screens', 'customization', 'manage'):
+    for name in ('cooling', 'diagnostics', 'devices', 'controls', 'screens', 'customization', 'playspaces', 'manage'):
         tour.append((f'frame-panel-{name}', [frame('panel'), page(name)]))
     tour.append(('frame-panel-customization-keyboard', [frame('panel'), page('customization'),
                                                         click('[data-fw-tab="customization:keyboard"]')]))
@@ -94,9 +94,12 @@ def steps(win, js, preview_js):
     tour.append(('settings-framework-bottom', [tab(TAB_SETTINGS), settings(SETTINGS_FRAMEWORK), lambda: js(to_bottom)]))
     tour.append(('settings-pc', [tab(TAB_SETTINGS), settings(SETTINGS_PC)]))
     # Modules: each module's page, as the headset has it, with its own switch at the top.
-    for name in ('home', 'cooling', 'diagnostics', 'devices', 'controls', 'customization', 'capture'):
+    for name in ('home', 'cooling', 'diagnostics', 'devices', 'controls', 'customization', 'capture', 'playspaces'):
         tour.append((f'modules-{name}', [module(name)]))
     tour.append(('modules-capture-screenshots', [module('capture'), click('[data-fw-tab="capture:screenshots"]')]))
+    # Playspaces with a playspace's editor open, then its list unlocked for ordering (page state only).
+    tour.append(('modules-playspaces-edit', [module('playspaces'), click('[aria-label^="Edit "]')]))
+    tour.append(('modules-playspaces-arrange', [module('playspaces'), click('[aria-label="Unlock playspace order"]')]))
     tour.append(('updates', [tab(TAB_UPDATES)]))
     tour.append(('about', [tab(TAB_ABOUT)]))
     # The headset's About, as the VR Preview shows it.

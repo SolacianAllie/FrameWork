@@ -2,13 +2,14 @@
 import logging
 import re
 from collections import namedtuple
+from ..config import MODULE_PAGES
 from ..panel_edits import PANEL  # noqa: F401 (imported from here)
 
 LOG = logging.getLogger('framework')
 LAUNCH_SECONDS = 30
 TRAY_NAMES = ('room_view', 'playspace', 'streaming')  # SteamVR tray buttons the strip carries
 SVG_PATH = re.compile(r'^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]{1,6000}$')
-PANEL_PAGES = ('home', 'cooling', 'diagnostics', 'devices', 'controls', 'screens', 'customization', 'capture', 'tweaks', 'manage')
+PANEL_PAGES = (*MODULE_PAGES, 'manage')  # the pages a Panel can be opened on
 
 
 def clean_icon(paths):

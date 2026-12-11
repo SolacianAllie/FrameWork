@@ -692,6 +692,28 @@ int main(int argc, char **argv) {
       const float learned = std::max({off(10, 5), off(-14, -12), off(18, 10), off(0, 13), off(0, -14), off(-18, 10)});
       if (learned > 0.6f) { std::fprintf(stderr, "after the clicks, the gaze is still %g degrees off\n", learned); std::abort(); }
     }
+    // Wide edges (45, 40 and 46 degrees, as worn): the targets stop at the tracker's reach (about
+    // 30 degrees), not at the edges. A tracker that is only offset, with a little scatter: a plain
+    // shift (a straight or curved fit would chase the scatter).
+    {
+      visor.load(QJsonObject{{"enabled", true}, {"items", lookItems}, {"edges", QJsonObject{{"side", 45}, {"top", 40}, {"bottom", 46}}},
+                             {"look", QJsonObject{{"dwell_ms", 0}, {"linger_ms", 0}, {"ring", 0}}}});
+      visor.update(system);
+      visor.calibrate(true);
+      float farthest = 0;
+      for (int frame = 0; frame < 4000 && visor.calibrating(); ++frame) {
+        visor.update(system);
+        float yaw = 0, pitch = 0;
+        if (!visor.calibrationTarget(yaw, pitch)) break;
+        farthest = std::max({farthest, std::abs(yaw), std::abs(pitch)});
+        const float hash = std::sin(yaw * 12.9898f + pitch * 78.233f) * 43758.5453f;
+        const float scatter = 1.2f * (hash - std::floor(hash) - 0.5f);   // up to 0.6, at random by target
+        visor.setGaze(true, yaw + 1.05f + scatter, pitch - 1.19f - scatter);
+        QThread::msleep(2);
+      }
+      assert(!visor.calibrating());
+      if (farthest > 32) { std::fprintf(stderr, "a target at %g degrees, past the reach\n", farthest); std::abort(); }
+    }
     // Eyes that wander over every target: none is kept, and it says why.
     visor.calibrate(true);
     for (int frame = 0; frame < 4000 && visor.calibrating(); ++frame) {
@@ -858,7 +880,7 @@ class NativeVisorTest(unittest.TestCase):
                 self.assertEqual((round(at['x'], 1), round(at['y'], 1)), (at['x'], at['y']), 'saved in tenths')
             # The calibration's fits, saved through set_visor with the readings they came from.
             fits = [c['look']['calibration'] for c in saved if 'look' in c and 'points' in c['look']['calibration']]
-            self.assertEqual(len(fits), 3, 'three calibrations saved (the failed ones are not)')
+            self.assertEqual(len(fits), 4, 'four calibrations saved (the failed ones are not)')
             # The quick check: a turn of about 6 degrees back and a shift, saved on its own here (the
             # fixture's settings hold no calibration to keep).
             checks = [c['look']['calibration'] for c in saved if 'look' in c and 'drift' in c['look']['calibration']]
@@ -870,14 +892,20 @@ class NativeVisorTest(unittest.TestCase):
             for read_yaw, read_pitch, true_yaw, true_pitch in fits[0]['points']:
                 self.assertAlmostEqual(read_yaw, 0.8 * true_yaw - 4, delta=0.05)
                 self.assertAlmostEqual(read_pitch, 0.8 * true_pitch, delta=0.05)
-            for fit in fits[1:]:
+            for fit in fits[1:3]:
                 self.assertEqual(fit['fit'], 'spline', 'a curved error: a spline')
                 self.assertIn(fit['smooth'], (1, 4, 16, 64, 256))
                 change_visor({}, {'look': {'calibration': fit}})  # the service takes it
             reports = [m['calibration'] for m in lines if m.get('type') == 'visor' and 'calibration' in m]
             states = [r['state'] for r in reports]
-            self.assertEqual(states.count('done'), 4)
-            straight, curved, lens, check = [r for r in reports if r['state'] == 'done']
+            self.assertEqual(states.count('done'), 5)
+            straight, curved, lens, check, offset = [r for r in reports if r['state'] == 'done']
+            # Only offset: a shift, every reading kept, the scatter left (it can't be fitted).
+            self.assertEqual(fits[3]['fit'], 'shift')
+            change_visor({}, {'look': {'calibration': fits[3]}})  # the service takes it
+            self.assertEqual((offset['points'], offset['curved']), (25, False))
+            self.assertGreater(offset['before'], 1.2)
+            self.assertLess(offset['after'], 0.8)
             self.assertEqual((check['of'], check['points'], check.get('check')), (5, 5, True))
             self.assertGreater(check['before'], 2)
             self.assertLess(check['after'], 1)

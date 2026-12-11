@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import shutil
 import time
 import uuid
 import zipfile
@@ -137,13 +138,15 @@ DASHBOARD_MODULES = {'connections': ('Connections', 'settings'), 'desktop_captur
                      'diagnostics': ('Diagnostics', 'diagnostics'), 'devices': ('Devices', 'devices'),
                      'controls': ('Controls', 'controls'),
                      'customization': ('Customization', 'customization'), 'capture': ('Capture', 'capture'),
+                     'playspaces': ('Playspaces', 'playspaces'),
                      'clipboard': ('Clipboard', 'utilities'), 'files': ('Files', 'utilities'),
                      'compatibility': ('Compatibility', 'settings')}
 # Each widget's icon left of its title: a module icon file (MODULE_ICON_DIR), or '@kind' for an
 # octagon glyph (widgets.OCTAGON_GLYPHS).
 DASHBOARD_ICONS = {'connections': 'settings.svg', 'desktop_capture': 'monitors.svg', 'cooling': 'cooling.svg',
                    'diagnostics': 'diagnostics.svg', 'devices': 'devices.svg', 'controls': 'controls.svg',
-                   'customization': 'customization.svg', 'capture': 'capture.svg', 'compatibility': 'tweaks.svg',
+                   'customization': 'customization.svg', 'capture': 'capture.svg', 'playspaces': 'playspaces.svg',
+                   'compatibility': 'tweaks.svg',
                    'clipboard': '@clipboard', 'files': '@transfer'}
 # Widgets folded into another (v1.0.24): Frame Connection's address is a row of Connections, and
 # Tweaks' Capture Protection switch is on Desktop Capture. A saved Dashboard keeps its place.
@@ -377,8 +380,15 @@ def pairing_summary(path=None):
             'Pair Again replaces the token and certificate, so any old copy stops working.')
 
 
-def write_backup(folder, frame_bundle, label=''):
-    """A backup zip of the Frame's settings (when given) and this app's settings; its path."""
+# The Frame's rooms (tracking map, homes, boundaries: framework/room_backup.py) ride in the zip as
+# one tar, copied from the Frame over SSH; everything else in a backup is small.
+ROOMS_MEMBER = 'frame-rooms.tar'
+MAX_ROOMS_BYTES = 1024 * 1024 * 1024 + (1 << 20)
+
+
+def write_backup(folder, frame_bundle, label='', rooms=None):
+    """A backup zip of the Frame's settings (when given), the Frame's rooms (`rooms`: a room backup
+    tar, when given) and this app's settings; its path."""
     folder = Path(folder)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
@@ -388,19 +398,46 @@ def write_backup(folder, frame_bundle, label=''):
             break
         target = folder / f'FrameWork-backup-{stamp}{label}-{number}.zip'
     temp = target.with_suffix('.zip.tmp')
-    with zipfile.ZipFile(temp, 'w', zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr('manifest.json', json.dumps({
-            'kind': 'framework-backup', 'schema': 1, 'created': datetime.now().isoformat(timespec='seconds'),
-            'frame': frame_bundle is not None}))
-        if frame_bundle is not None:
-            archive.writestr('frame.json', json.dumps(frame_bundle))
-        for name in PC_BACKUP_FILES:
-            path = STATE_DIR / name
-            if path.is_file() and not path.is_symlink() and path.stat().st_size <= 512 * 1024:
-                archive.write(path, 'pc/' + name)
-    os.chmod(temp, 0o600)
-    os.replace(temp, target)
+    try:
+        with zipfile.ZipFile(temp, 'w', zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr('manifest.json', json.dumps({
+                'kind': 'framework-backup', 'schema': 1, 'created': datetime.now().isoformat(timespec='seconds'),
+                'frame': frame_bundle is not None, 'rooms': rooms is not None}))
+            if frame_bundle is not None:
+                archive.writestr('frame.json', json.dumps(frame_bundle))
+            if rooms is not None:
+                archive.write(rooms, ROOMS_MEMBER, compresslevel=1)
+            for name in PC_BACKUP_FILES:
+                path = STATE_DIR / name
+                if path.is_file() and not path.is_symlink() and path.stat().st_size <= 512 * 1024:
+                    archive.write(path, 'pc/' + name)
+        os.chmod(temp, 0o600)
+        os.replace(temp, target)
+    finally:
+        temp.unlink(missing_ok=True)
     return target
+
+
+def backup_has_rooms(path):
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return ROOMS_MEMBER in archive.namelist()
+    except (OSError, zipfile.BadZipFile):
+        return False
+
+
+def backup_rooms(path, target):
+    """Copies a backup zip's room tar to `target`; False when the backup has none."""
+    with zipfile.ZipFile(path) as archive:
+        try:
+            info = archive.getinfo(ROOMS_MEMBER)
+        except KeyError:
+            return False
+        if info.file_size > MAX_ROOMS_BYTES:
+            raise ValueError('The backup holds too much room data')
+        with archive.open(info) as source, open(target, 'wb') as out:
+            shutil.copyfileobj(source, out, 1 << 20)
+    return True
 
 
 def read_backup(path):
@@ -408,7 +445,8 @@ def read_backup(path):
     try:
         with zipfile.ZipFile(path) as archive:
             names = set(archive.namelist())
-            if 'manifest.json' not in names or sum(item.file_size for item in archive.infolist()) > 8 * 1024 * 1024:
+            if 'manifest.json' not in names or sum(item.file_size for item in archive.infolist()
+                                                   if item.filename != ROOMS_MEMBER) > 8 * 1024 * 1024:
                 raise ValueError('This is not a FrameWork backup')
             manifest = json.loads(archive.read('manifest.json'))
             if not isinstance(manifest, dict) or manifest.get('kind') != 'framework-backup':

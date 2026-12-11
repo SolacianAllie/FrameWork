@@ -12,6 +12,7 @@ import re
 import tempfile
 import time
 from pathlib import Path
+from .config import MODULE_PAGES
 from .desktop_keys import decode as decode_desktop_keys, split_unfinished
 from .screen_docking import validate_bracer_spots
 from .visor import GAZE_STATES
@@ -64,6 +65,8 @@ def steamvr_running(proc_root=Path('/proc')):
 # mirrors Placement::load in frame_overlay.cpp.
 PLACEMENT_LIMITS = {'width': (0.22, 1.40), 'right': (-2.0, 2.0), 'up': (-2.0, 2.0), 'ahead': (0.3, 3.0)}
 PLACEMENT_OPTIONAL = {'height': (0.20, 1.40), 'zoom': (0.6, 2.0), 'ratio': (0.25, 2.5)}
+# Docked places that keep a panel size of their own (Placement::Size).
+PLACE_NAMES = ('steam', 'monitor', 'above')
 # A docked Command Bar saved with this width keeps the window's whole width (the helper's kBarFull).
 BAR_FULL_WIDTH = 8.0
 # The helper's Bracer button defaults (WristSettings).
@@ -108,7 +111,7 @@ WRIST_QUICK_ACTIONS = ('bracer_lock', 'bracer_home', 'panel_toggle')
 WRIST_RETIRED_ACTIONS = ('bracer_move',)
 # Buttons for pages that moved: a saved one becomes the page's new home (unless that is on the arm already).
 WRIST_RENAMED = {'tweaks': 'manage'}
-WRIST_PAGES = ('home', 'cooling', 'diagnostics', 'devices', 'controls', 'screens', 'customization', 'capture', 'tweaks', 'manage', 'accessibility', *WRIST_QUICK_ACTIONS)
+WRIST_PAGES = (*MODULE_PAGES, 'manage', 'accessibility', *WRIST_QUICK_ACTIONS)
 # A button that runs one of Controls' actions (the user's own commands too): `run:<action>`.
 # The helper sends its press back as `controls_bracer_run` (WristMenu::runAction).
 WRIST_RUN = re.compile(r'^run:(command:)?[a-z0-9_-]{1,32}$')
@@ -356,7 +359,7 @@ KEYBOARD_ROOM_LIMITS = {'ahead': (.15, 1.5), 'right': (-1, 1), 'up': (-1.2, .6),
 def valid_placement(value):
     """Validates a saved panel placement; files from older builds (width only) still load."""
     if not isinstance(value, dict) or not set(PLACEMENT_LIMITS) <= set(value) or \
-            not set(value) <= set(PLACEMENT_LIMITS) | set(PLACEMENT_OPTIONAL) | {'attached', 'strip', 'side', 'top', 'wrist', 'wristSecondary', 'keyboard'}:
+            not set(value) <= set(PLACEMENT_LIMITS) | set(PLACEMENT_OPTIONAL) | {'attached', 'strip', 'side', 'top', 'places', 'wrist', 'wristSecondary', 'keyboard'}:
         return None
     result = {}
     for key, (low, high) in {**PLACEMENT_LIMITS, **PLACEMENT_OPTIONAL}.items():
@@ -373,6 +376,20 @@ def valid_placement(value):
     if 'top' in value:
         if type(value['top']) is not int or not -1<=value['top']<=2:return None
         result['top']=value['top']
+    if 'places' in value:
+        # The size kept at each docked place (beside Steam's window, beside a monitor, above a window).
+        places = value['places']
+        if not isinstance(places, dict) or not set(places) <= set(PLACE_NAMES):
+            return None
+        result['places'] = {}
+        for name, size in places.items():
+            if not isinstance(size, dict) or set(size) != {'width', 'height'}:
+                return None
+            for key in ('width', 'height'):
+                low, high = PLACEMENT_LIMITS['width'] if key == 'width' else PLACEMENT_OPTIONAL['height']
+                if type(size[key]) not in (int, float) or not math.isfinite(size[key]) or not low <= size[key] <= high:
+                    return None
+            result['places'][name] = {key: round(float(size[key]), 4) for key in ('width', 'height')}
     if 'side' in value:  # docked on the window's right (1) or left (-1)
         if type(value['side']) is not int or value['side'] not in (-1, 1):
             return None
@@ -505,6 +522,11 @@ class OverlayWorker:
         self.placement_waiters = []
         self.bracer_features = False
         self.bracer_slots = False
+        # Playspaces (native/overlay/playspace.hpp): whether this panel build reads SteamVR's room and
+        # recenters, and the requests waiting for its answer.
+        self.playspaces = False
+        self.playspace_waiters = {}
+        self.playspace_sequence = 0
         # The frame formats the native panel's recorder can write (capture.hpp); RGBA only before NV12.
         self.capture_formats = ('rgba',)
         self.bracer_secondary = None
@@ -689,6 +711,11 @@ class OverlayWorker:
                     if keyboard is not None:
                         keyboard.set_docked(message.get('on') is True)
                     continue
+                if kind == 'playspace':
+                    waiter = self.playspace_waiters.pop(message.get('id'), None)
+                    if waiter is not None and not waiter.done():
+                        waiter.set_result(message)
+                    continue
                 if kind == 'monitor_snap':
                     asyncio.create_task(self._monitor_snap(message.get('arg')))
                     continue
@@ -699,6 +726,7 @@ class OverlayWorker:
                 if kind == 'ready' and self.ready and not self.ready.done():
                     self.bracer_features = message.get('bracerCuff') is True
                     self.bracer_slots = message.get('bracerSlots') is True
+                    self.playspaces = message.get('playspaces') is True
                     formats = message.get('captureFormats')
                     self.capture_formats = tuple(str(f) for f in formats) if isinstance(formats, list) else ('rgba',)
                     self.ready.set_result(True)
@@ -825,6 +853,28 @@ class OverlayWorker:
             LOG.warning('Native panel request failed: %s', exc)
             reply = {'ok': False, 'error': str(exc)[:300]}
         await self.send({'type': 'reply', 'id': ident, 'reply': reply})
+
+    async def playspace(self, op, **fields):
+        """SteamVR's room through the native panel: `read`, or `recenter` (SteamVR's own Recenter)."""
+        if not (self.process and self.process.returncode is None and self.ready and self.ready.done()):
+            raise ValueError('Playspaces work while SteamVR runs on the Frame')
+        if not self.playspaces:
+            raise ValueError('Restart SteamVR to load Playspaces')
+        self.playspace_sequence = self.playspace_sequence % 1_000_000 + 1
+        ident = self.playspace_sequence
+        waiter = asyncio.get_running_loop().create_future()
+        self.playspace_waiters[ident] = waiter
+        try:
+            if not await self.send({'type': 'playspace', 'id': ident, 'op': op, **fields}):
+                raise ValueError('The Frame panel is not running')
+            reply = await asyncio.wait_for(waiter, 4)
+        except TimeoutError:
+            raise ValueError('SteamVR did not answer') from None
+        finally:
+            self.playspace_waiters.pop(ident, None)
+        if not reply.get('ok') or not isinstance(reply.get('value'), dict):
+            raise ValueError(str(reply.get('error') or 'SteamVR did not answer')[:200])
+        return reply['value']
 
     async def send(self, message):
         process = self.process
