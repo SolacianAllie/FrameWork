@@ -1,0 +1,34 @@
+# The PC app's files: each line is a file in this repository and, when it differs, its name in the
+# app's folder. pc/install-pc.sh, pc/install-screens.sh and tools/build_windows.py all install exactly
+# these (with the pc_gui/ folder and the modules' rail icons), so a file added here reaches every PC.
+pc/framework_pc.py
+pc/framework_gui.py
+pc/frame_panel.html
+pc/frame_install.py
+pc/hostos.py
+pc/selfsigned.py
+pc/winproc.py
+pc/steam_windows.py
+pc/screens_probe.py
+pc/screensctl.py
+pc/stream_budget.py
+pc/audio_mirror.py
+pc/key_passthrough.py
+pc/desktop_layout.py
+# Shared with the Frame: standard-library modules that run on their own.
+framework/storage.py
+framework/cdp.py
+framework/controls.py
+framework/cooling.py
+framework/panel_edits.py
+framework/playspaces.py
+framework/customization.py
+framework/desktop_utilities.py
+framework/release_files.py
+framework/vrsettings.py
+framework/screen_docking.py
+framework/icon_artwork.py
+framework/app_icon.py
+modules/dock_folders/main_ui.js main_ui.js
+native/framework.svg framework.svg
+native/framework.svg framework-template.svg

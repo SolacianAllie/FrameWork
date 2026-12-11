@@ -23,6 +23,7 @@ import uuid
 import zipfile
 from collections import deque
 from pathlib import Path
+from . import storage
 
 SCHEMA = 1
 RING_SECONDS = 60
@@ -164,12 +165,7 @@ class Recorder:
             data = json.dumps(record, separators=(',', ':')).encode()[:MAX_FILE]
         stamp = time.strftime('%Y%m%d-%H%M%S', time.localtime(incident['at']))
         path = self.folder / f'incident-{stamp}-{record["id"]}.json'
-        self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        temp = path.with_name(path.name + '.tmp')
-        fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, 'wb') as stream:
-            stream.write(data)
-        os.replace(temp, path)
+        storage.write_bytes(path, data)
         self.cache = None
         self.prune()
         return path
@@ -249,13 +245,8 @@ class Recorder:
         return out.getvalue()
 
     def export(self, folder, incident_id=None):
-        folder = Path(folder).expanduser()
-        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        target = folder / time.strftime('FrameWork_Incidents_%Y%m%d_%H%M%S.zip')
-        temp = target.with_name(target.name + '.tmp')
-        temp.write_bytes(self.archive(incident_id))
-        os.chmod(temp, 0o600)
-        os.replace(temp, target)
+        target = Path(folder).expanduser() / time.strftime('FrameWork_Incidents_%Y%m%d_%H%M%S.zip')
+        storage.write_bytes(target, self.archive(incident_id))
         return target
 
 

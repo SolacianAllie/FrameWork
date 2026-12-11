@@ -3,9 +3,8 @@ import copy
 import json
 import os
 import re
-import tempfile
 from pathlib import Path
-from . import controls, playspaces
+from . import controls, playspaces, storage
 from .screen_docking import validate_dock
 from .panel_edits import MAX_FOLDERS, MAX_MEMBERS  # noqa: F401 (also imported from here)
 from .cooling import DEFAULT_CUSTOM, upgrade_legacy_curve, validate_cooling
@@ -327,27 +326,7 @@ class Store:
             except (OSError, ValueError, UnicodeError, TypeError):
                 pass
             else:
-                backup = self.path.with_suffix('.json.bak')
-                tmp_bak = backup.with_suffix(backup.suffix + '.tmp')
-                tmp_bak.write_bytes(self.path.read_bytes())
-                os.chmod(tmp_bak, 0o600)
-                os.replace(tmp_bak, backup)
-        fd, name = tempfile.mkstemp(prefix='.layout-', suffix='.json', dir=self.path.parent)
-        try:
-            with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-                json.dump(value, stream, indent=2, ensure_ascii=False)
-                stream.write('\n')
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.chmod(name, 0o600)
-            os.replace(name, self.path)
-            directory_fd = os.open(self.path.parent, os.O_RDONLY)
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
-            self.state = copy.deepcopy(value)
-            self.recovered = False
-        finally:
-            if os.path.exists(name):
-                os.unlink(name)
+                storage.copy_file(self.path, self.path.with_suffix('.json.bak'))
+        storage.write_text(self.path, json.dumps(value, indent=2, ensure_ascii=False) + '\n', sync=True)
+        self.state = copy.deepcopy(value)
+        self.recovered = False

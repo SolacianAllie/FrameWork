@@ -10,9 +10,9 @@ tells FrameWork the access point changed.
 """
 import hashlib
 import json
-import os
 import time
 from pathlib import Path
+from . import storage
 
 MAX_EVENTS = 300
 RETENTION = 24 * 3600
@@ -72,13 +72,8 @@ class Health:
         if not self.path or not self.dirty:
             return
         self.dirty = False
-        tmp = self.path.with_name(self.path.name + '.tmp')
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-                json.dump({'schema': 1, 'events': self.events}, stream)
-            os.replace(tmp, self.path)
+            storage.write_json(self.path, {'schema': 1, 'events': self.events})
         except OSError:
             self.dirty = True
 

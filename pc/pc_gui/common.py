@@ -9,6 +9,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 import hostos
+import storage
 from customization import CLASSIC_COLORS, THEMES, theme_colors
 from desktop_utilities import DEFAULT_CONTENT_ROOT, content_folders
 from frame_install import SOURCE_VERSION, version_tuple
@@ -17,7 +18,7 @@ from frame_install import SOURCE_VERSION, version_tuple
 HERE = Path(__file__).resolve().parent.parent  # the folder holding framework_gui.py
 
 
-STATE_DIR = hostos.config_home() / 'framework-pc'
+STATE_DIR = hostos.state_dir()
 
 
 TOKEN_FILE = STATE_DIR / 'token'
@@ -397,9 +398,8 @@ def write_backup(folder, frame_bundle, label='', rooms=None):
         if not target.exists():
             break
         target = folder / f'FrameWork-backup-{stamp}{label}-{number}.zip'
-    temp = target.with_suffix('.zip.tmp')
-    try:
-        with zipfile.ZipFile(temp, 'w', zipfile.ZIP_DEFLATED) as archive:
+    with storage.replacing(target) as stream:
+        with zipfile.ZipFile(stream, 'w', zipfile.ZIP_DEFLATED) as archive:
             archive.writestr('manifest.json', json.dumps({
                 'kind': 'framework-backup', 'schema': 1, 'created': datetime.now().isoformat(timespec='seconds'),
                 'frame': frame_bundle is not None, 'rooms': rooms is not None}))
@@ -411,10 +411,6 @@ def write_backup(folder, frame_bundle, label='', rooms=None):
                 path = STATE_DIR / name
                 if path.is_file() and not path.is_symlink() and path.stat().st_size <= 512 * 1024:
                     archive.write(path, 'pc/' + name)
-        os.chmod(temp, 0o600)
-        os.replace(temp, target)
-    finally:
-        temp.unlink(missing_ok=True)
     return target
 
 
@@ -474,17 +470,11 @@ def replace_pc_files(pc_files):
         path = STATE_DIR / name
         earlier[name] = path.read_bytes() if path.is_file() and not path.is_symlink() else None
     written = []
-    temp = None
     try:
         for name, value in pc_files.items():
-            temp = STATE_DIR / (name + '.' + uuid.uuid4().hex + '.tmp')
-            temp.write_text(json.dumps(value) + '\n', encoding='utf-8')
-            os.chmod(temp, 0o600)
-            os.replace(temp, STATE_DIR / name)
+            storage.write_json(STATE_DIR / name, value)
             written.append(name)
     except OSError:
-        if temp is not None:
-            temp.unlink(missing_ok=True)
         for name in written:
             path = STATE_DIR / name
             try:

@@ -35,7 +35,7 @@ class SavedThemeTests(unittest.TestCase):
         st.save_theme('HEV', HEV, self.path)
         self.assertEqual(self.read(), ('HEV', HEV))
         self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), 0o600)
-        with patch.object(st, '_replace') as replace:
+        with patch.object(st.storage, 'write_text') as replace:
             st.save_theme('HEV', HEV, self.path)
         replace.assert_not_called()
 
@@ -73,7 +73,7 @@ class SavedThemeTests(unittest.TestCase):
             self.assertEqual(orange.read_text(), icon.read_text())
             self.assertEqual(launcher.read_text(), entry.replace(str(icon), str(orange)))
             # Unchanged: nothing is written again.
-            with patch.object(st, '_replace') as replace:
+            with patch.object(st.storage, 'write_text') as replace:
                 st.install_icon(HEV, launcher)
             replace.assert_not_called()
             # Another theme is another path (a desktop keeps an icon by its path), and only one is kept.

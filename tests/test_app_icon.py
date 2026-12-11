@@ -110,14 +110,10 @@ class IconSourcesTests(unittest.TestCase):
     def test_installers_put_the_file_on_both_devices(self):
         install = (ROOT / 'install.sh').read_text()
         self.assertIn('"$SOURCE_DIR/native/framework.svg"', install)
-        pc = (ROOT / 'pc/install-pc.sh').read_text()
-        self.assertIn('install -m 644 "$here/../native/framework.svg" "$dest/framework-template.svg"', pc)
-        self.assertIn('install -m 644 "$here/../framework/app_icon.py" "$dest/app_icon.py"', pc)
-        self.assertIn('install -m 644 "$here/../framework/icon_artwork.py" "$dest/icon_artwork.py"', pc)
-        screens = (ROOT / 'pc/install-screens.sh').read_text()
-        self.assertIn('stage_file "$here/../native/framework.svg" framework-template.svg', screens)
-        self.assertIn('stage_file "$here/../framework/app_icon.py" app_icon.py', screens)
-        self.assertIn('stage_file "$here/../framework/icon_artwork.py" icon_artwork.py', screens)
+        # Every PC installer (install-pc.sh, install-screens.sh, the Windows build) installs pc/app-files.txt.
+        pc = (ROOT / 'pc/app-files.txt').read_text().splitlines()
+        for line in ('native/framework.svg framework-template.svg', 'framework/app_icon.py', 'framework/icon_artwork.py'):
+            self.assertIn(line, pc)
         self.assertIn('Qt6Svg', (ROOT / 'pc/build-screens.sh').read_text())
 
     def test_the_monitor_header_and_native_views_read_the_file(self):

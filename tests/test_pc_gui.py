@@ -15,9 +15,13 @@ except ImportError:
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pc'))
 from frame_install import SOURCE_VERSION  # noqa: E402
-from framework_gui import (HOST, ICON_TEMPLATE, FrameInstallDialog, MovableCard, OverviewBoard, Window, settle_grid, battery_fill_levels, parse_frame_status, frame_state_serial,
-                           parse_frame_theme, read_settings, themed_svg, controls_widget, set_color,
-                           DASHBOARD_MODULES, FrameBridge)  # noqa: E402
+from framework_gui import Window  # noqa: E402
+from pc_gui.bridge import FrameBridge  # noqa: E402
+from pc_gui.common import (DASHBOARD_MODULES, HOST, ICON_TEMPLATE, frame_state_serial, parse_frame_status,  # noqa: E402
+                           parse_frame_theme, read_settings)
+from pc_gui.install_dialog import FrameInstallDialog  # noqa: E402
+from pc_gui.widgets import (MovableCard, OverviewBoard, battery_fill_levels, controls_widget, set_color,  # noqa: E402
+                            settle_grid, themed_svg)
 
 
 class PcGuiTests(unittest.TestCase):
@@ -1797,7 +1801,7 @@ class BackupRestoreTests(unittest.TestCase):
         return fake, rpc
 
     def _backup(self, root, state, frame, pc):
-        from framework_gui import write_backup
+        from pc_gui.common import write_backup
         for name, value in pc.items():
             (state / name).write_text(json.dumps(value))
         path = write_backup(Path(root) / 'Backups', frame)
@@ -1819,7 +1823,7 @@ class BackupRestoreTests(unittest.TestCase):
                 self.assertEqual(fake.frame_config, {'old': 1})
                 before = [p for p in (Path(root) / 'Backups').iterdir() if 'before-restore' in p.name]
                 self.assertEqual(len(before), 1)
-                from framework_gui import read_backup
+                from pc_gui.common import read_backup
                 frame, pc = read_backup(before[0])
                 self.assertEqual(frame, {'layout': {'current': 1}})
                 self.assertEqual(pc, {'gui.json': {'theme': 'current'}})
@@ -1842,7 +1846,7 @@ class BackupRestoreTests(unittest.TestCase):
                 self.assertEqual(json.loads((state / 'gui.json').read_text()), {'theme': 'current'})
 
     def test_rooms_ride_in_the_zip_and_go_last_only_after_the_settings(self):
-        from framework_gui import read_backup, write_backup
+        from pc_gui.common import read_backup, write_backup
         from pc_gui.common import backup_has_rooms, backup_rooms
         with tempfile.TemporaryDirectory() as root:
             state = Path(root) / 'state'
@@ -1891,7 +1895,7 @@ class BackupRestoreTests(unittest.TestCase):
                 self.assertEqual(json.loads((state / 'gui.json').read_text()), {'theme': 'old'})
 
     def test_replace_pc_files_is_all_or_none(self):
-        from framework_gui import replace_pc_files
+        from pc_gui.common import replace_pc_files
         with tempfile.TemporaryDirectory() as root, patch('pc_gui.common.STATE_DIR', Path(root)):
             (Path(root) / 'gui.json').write_text('{"a": 1}')
             real = os.replace
@@ -1910,7 +1914,7 @@ class BackupRestoreTests(unittest.TestCase):
 
     def test_read_backup_rejects_other_zips(self):
         import zipfile
-        from framework_gui import read_backup
+        from pc_gui.common import read_backup
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / 'x.zip'
             with zipfile.ZipFile(path, 'w') as archive:
@@ -1955,13 +1959,13 @@ class PairingRefreshTests(unittest.TestCase):
 
 class TransferTests(unittest.TestCase):
     def test_free_name_counts_up(self):
-        from framework_gui import free_name
+        from pc_gui.common import free_name
         self.assertEqual(free_name('a.png', set()), 'a.png')
         self.assertEqual(free_name('a.png', {'a.png'}), 'a (2).png')
         self.assertEqual(free_name('a.png', {'a.png', 'a (2).png'}), 'a (3).png')
 
     def test_streaming_is_seen_on_steam_ports(self):
-        from framework_gui import streaming_from_this_pc
+        from pc_gui.common import streaming_from_this_pc
         with tempfile.TemporaryDirectory() as root:
             table = Path(root) / 'tcp'
             header = '  sl  local_address rem_address   st\n'

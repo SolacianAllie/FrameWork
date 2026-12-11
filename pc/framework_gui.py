@@ -13,37 +13,21 @@ if __name__ == '__main__' and '--window' not in sys.argv[1:]:
     sys.exit(tray.run(sys.argv[1:]))
 
 import argparse  # noqa: E402
-import json  # noqa: E402
 import os  # noqa: E402
-import uuid  # noqa: E402
 from PySide6.QtCore import QByteArray, QEvent, QSize, QTimer, Qt  # noqa: E402
 from PySide6.QtGui import QCloseEvent, QIcon  # noqa: E402
 from PySide6.QtNetwork import QLocalServer, QNetworkAccessManager  # noqa: E402
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QMainWindow, QMenu,  # noqa: E402
                                QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget,
                                QVBoxLayout, QWidget)
+import storage  # noqa: E402
 from customization import CLASSIC_COLORS
 from frame_install import SOURCE_VERSION
-from pc_gui import common  # noqa: E402
 from pc_gui.common import (SHARED_PAGE_TABS, TAB_ABOUT, TAB_DASHBOARD, TAB_FRAME, TAB_NAMES, TAB_SETTINGS,  # noqa: E402
                            TAB_MODULES, TAB_UPDATES, TAB_UTILITIES)
-from pc_gui.common import (BACKGROUND_POLL_SECONDS, DASHBOARD_DEFAULTS, DASHBOARD_GRID_PITCH, DASHBOARD_MODULES,
-                           DASHBOARD_READINGS, DASHBOARD_VERSION, DEFAULT_HOST,
-                           FRAME_UTILITY_COMMAND, GUI_FILE, HERE, HOST, ICON, ICON_TEMPLATE, INCIDENT_FILE,
-                           INSTALL_BUNDLE, MAX_TRANSFER_FILE, PARTIAL_DIR, PC_BACKUP_FILES, PC_LOG_LINE,
-                           PORT, SPLASH_NAME, SSH_SHARED, STATE_DIR, STREAM_RATE, TOKEN_FILE,
-                           TRANSFER_STALL_MS, auto_repair_summary, frame_state_serial,
-                           free_name, pairing_summary, parse_frame_status, parse_frame_theme, pc_timeline,
-                           read_backup, read_settings, replace_pc_files, ssh_shared_options,
-                           streaming_from_this_pc, write_backup)  # noqa: F401
-from pc_gui.widgets import (ACCENT_ICONS, NavigationPages, OctagonButton, SYMBOL_BUTTON_SIZE, SYMBOL_ICON_SIZE, ACTION_PATHS, FRAME_GLYPHS, GRID_COLUMNS, GRID_GAP,
-                            GRID_MIN_HEIGHT, GRID_MIN_WIDTH, GRID_PITCH, MovableCard,
-                            OverviewBoard, PowerMark, ResizeGrip, STATE_COLORS, SegmentedBattery,
-                            SeparatedTabBar, SettingsGroup, ThemedSwitch, action_icon, battery_fill_levels, card,
-                            controls_widget, frame_glyph, grid_overlap, pill, render_icon, row, set_color,
-                            set_pill, setting_row, settle_grid, themed_svg)  # noqa: F401
-from pc_gui.bridge import FrameBridge  # noqa: F401
-from pc_gui.install_dialog import FrameInstallDialog  # noqa: F401
+from pc_gui.common import DASHBOARD_GRID_PITCH, DASHBOARD_VERSION, GUI_FILE, ICON, read_settings  # noqa: E402
+from pc_gui.widgets import (ACCENT_ICONS, NavigationPages, OctagonButton, SYMBOL_BUTTON_SIZE, SYMBOL_ICON_SIZE, PowerMark, SegmentedBattery,
+                            action_icon)  # noqa: E402
 from pc_gui.offline import THEME_ACTIONS, offline_frame
 from pc_gui.saved_theme import saved_theme
 from pc_gui.placement import ensure_window_rule
@@ -343,28 +327,24 @@ class Window(DashboardMixin, FilesMixin, FrameViewMixin, CompanionMixin, Updates
     def _save_settings(self):
         if getattr(self, '_settings_restored', False):
             return
-        common.STATE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-        temp = GUI_FILE.with_name(GUI_FILE.name + '.' + uuid.uuid4().hex + '.tmp')
-        temp.write_text(json.dumps({'frame_host': self.frame_host, 'pc_folder': self.pc_folder,
-                                    'pc_content_root': self.pc_content_root,
-                                    'frame_content_root': self.frame_content_root,
-                                    'pc_content_folders': self.pc_content_folders,
-                                    'frame_content_folders': self.frame_content_folders,
-                                    'card_order': self.card_order, 'card_sizes': self.card_sizes,
-                                    'card_rows': self.card_rows, 'card_grid': self.card_grid,
-                                    'card_grid_pitch': DASHBOARD_GRID_PITCH,
-                                    'collapsed_cards': self.collapsed_cards,
-                                    'dashboard_widgets': self.dashboard_widgets,
-                                    'dashboard_version': DASHBOARD_VERSION,
-                                    'close_to_tray': self.close_to_tray,
-                                    'start_minimized': self.start_minimized,
-                                    'update_channel': self.update_channel,
-                                    'window_geometry': self.window_geometry,
-                                    'tab_order': self.tab_order,
-                                    'preview_collapsed': self.preview_collapsed,
-                                    'setup_step': self.setup_step, 'dismissed_update': self.dismissed_update}) + '\n', encoding='utf-8')
-        os.chmod(temp, 0o600)
-        os.replace(temp, GUI_FILE)
+        storage.write_json(GUI_FILE, {'frame_host': self.frame_host, 'pc_folder': self.pc_folder,
+                               'pc_content_root': self.pc_content_root,
+                               'frame_content_root': self.frame_content_root,
+                               'pc_content_folders': self.pc_content_folders,
+                               'frame_content_folders': self.frame_content_folders,
+                               'card_order': self.card_order, 'card_sizes': self.card_sizes,
+                               'card_rows': self.card_rows, 'card_grid': self.card_grid,
+                               'card_grid_pitch': DASHBOARD_GRID_PITCH,
+                               'collapsed_cards': self.collapsed_cards,
+                               'dashboard_widgets': self.dashboard_widgets,
+                               'dashboard_version': DASHBOARD_VERSION,
+                               'close_to_tray': self.close_to_tray,
+                               'start_minimized': self.start_minimized,
+                               'update_channel': self.update_channel,
+                               'window_geometry': self.window_geometry,
+                               'tab_order': self.tab_order,
+                               'preview_collapsed': self.preview_collapsed,
+                               'setup_step': self.setup_step, 'dismissed_update': self.dismissed_update})
 
     def eventFilter(self, watched, event):
         if watched is self.tabs and event.type() == QEvent.Type.Resize and self.frame_view:

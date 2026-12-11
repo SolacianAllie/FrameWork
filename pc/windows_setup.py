@@ -11,7 +11,6 @@ that are not running. The running app keeps its own folder until it restarts. `u
 returns any virtual monitor Monitors added to Windows and removes the helper from SteamVR.
 """
 import argparse
-import json
 import os
 import shutil
 import subprocess
@@ -21,7 +20,9 @@ from pathlib import Path
 # The installer runs this with `python -I`, which leaves this file's own folder off sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hostos  # noqa: E402
+hostos.use_shared_modules(Path(__file__).resolve().parent)
 import screensctl  # noqa: E402
+import storage  # noqa: E402
 
 
 def _winproc():
@@ -34,9 +35,7 @@ def register(install, login, system=None):
     current = {'version': install['version'], 'app': str(install['app']),
                'python': str(install['python']), 'pythonw': str(install['pythonw'])}
     path = install['root'] / hostos.CURRENT_FILE
-    part = path.with_suffix('.part')
-    part.write_text(json.dumps(current, indent=1) + '\n', 'utf-8')
-    os.replace(part, path)
+    storage.write_json(path, current, indent=1)
     system.set_run_entry(hostos.RUN_COMPANION, hostos.install_command(install, 'framework_pc.py'))
     tray = hostos.install_command(install, 'framework_gui.py', '--login')
     if login == 'on' or (login == 'keep' and system.run_entry(hostos.RUN_TRAY) is not None):

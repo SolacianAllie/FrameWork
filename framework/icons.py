@@ -10,6 +10,7 @@ import re
 import time
 from pathlib import Path
 
+from . import storage
 from .config import ICON_ID, ROOT
 
 ICON_DIR = ROOT / 'icons'
@@ -194,10 +195,7 @@ class Icons:
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         target = self.directory / icon_id
         if not target.exists():
-            tmp = target.with_suffix(target.suffix + '.tmp')
-            tmp.write_bytes(data)
-            os.chmod(tmp, 0o600)
-            os.replace(tmp, target)
+            storage.write_bytes(target, data)
         return icon_id
 
     def url(self, icon_id):

@@ -16,7 +16,7 @@ from types import SimpleNamespace
 from framework.config import MODULE_PAGES, Store, complete_module_order, default, validate, validate_module_order
 from framework.recorder import (Recorder, change_recording, drop_written, encoder_command, recording_settings,
                                 validate_capture)
-from framework.recording_copy import RecordingCopier, pending
+from framework.pc_copy import RecordingCopier
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'pc'))
@@ -165,19 +165,14 @@ class PcCopyTest(unittest.TestCase):
                         raise ConnectionError('Wi-Fi gone')
                     return framework_pc.save_recording_chunk(name, int(extra['X-FrameWork-Offset']),
                                                              int(extra['X-FrameWork-Total']), piece, pc)
-            import framework.recording_copy as recording_copy
-            original = recording_copy.CHUNK
-            recording_copy.CHUNK = 20_000
-            try:
-                copier = RecordingCopier(Companion(), Path(folder) / 'sent.json', lambda: (str(frame), True, 'FrameWork_3.mp4'))
-                self.assertFalse(asyncio.run(copier.copy_pending()), 'cut off')
-                self.assertIn('Wi-Fi gone', copier.status()['error'])
-                self.assertTrue(asyncio.run(copier.copy_pending()), 'carries on')
-            finally:
-                recording_copy.CHUNK = original
+            copier = RecordingCopier(Companion(), Path(folder) / 'sent.json', lambda: (str(frame), True, 'FrameWork_3.mp4'))
+            copier.CHUNK = 20_000
+            self.assertFalse(asyncio.run(copier.copy_pending()), 'cut off')
+            self.assertIn('Wi-Fi gone', copier.status()['error'])
+            self.assertTrue(asyncio.run(copier.copy_pending()), 'carries on')
             self.assertEqual((pc / 'Recordings' / 'FrameWork_2.mp4').read_bytes(), data)
             self.assertEqual(copier.sent, ['FrameWork_2.mp4'], 'the recording being made is left alone')
-            self.assertEqual(pending(str(frame), set(copier.sent), 'FrameWork_3.mp4'), [])
+            self.assertEqual(copier.pending(str(frame), 'FrameWork_3.mp4'), [])
 
 
 # An ffmpeg that does not end with the FIFO (with the Frame's sound, the real one does, through

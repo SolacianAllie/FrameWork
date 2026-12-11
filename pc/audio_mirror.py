@@ -11,10 +11,10 @@ itself: framework_pc.py sets audio/enablePlaybackMirror instead.)
 
 Standard library only."""
 import json
-import os
 import subprocess
 import threading
 from pathlib import Path
+import storage
 
 VR_SINKS = ('vrlink-sink',)
 TAG = 'framework-audio-mirror'
@@ -26,11 +26,7 @@ class AudioMirror:
     def __init__(self, path, run=subprocess.run):
         self.path, self.run = Path(path), run
         self.lock = threading.Lock()
-        try:
-            saved = json.loads(self.path.read_text('utf-8'))
-        except (OSError, ValueError):
-            saved = {}
-        saved = saved if isinstance(saved, dict) else {}
+        saved = storage.read_json(self.path, {}, dict)
         self.on = saved.get('on') is True
         self.speakers = saved.get('speakers') if isinstance(saved.get('speakers'), str) else None
         self.state = {'active': False, 'speakers': None, 'reason': ''}
@@ -96,9 +92,6 @@ class AudioMirror:
 
     def _save(self):
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            part = self.path.with_suffix('.part')
-            part.write_text(json.dumps({'on': self.on, 'speakers': self.speakers}), 'utf-8')
-            os.replace(part, self.path)
+            storage.write_json(self.path, {'on': self.on, 'speakers': self.speakers})
         except OSError:
             pass

@@ -1,15 +1,14 @@
 """Talking to the PC companion service and the Frame: requests, status and pairing."""
 import json
-import os
 import secrets
 import subprocess
 import sys
-import uuid
 import zipfile
 from PySide6.QtCore import QProcess, QSignalBlocker, QTimer, QUrl
 from PySide6.QtNetwork import QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import QMessageBox
 import hostos
+import storage
 from frame_install import SOURCE_VERSION, version_tuple
 from . import common
 from .common import HERE, HOST, PORT, SSH_SHARED, TAB_FRAME, auto_repair_summary, pairing_summary
@@ -290,11 +289,7 @@ class ServiceMixin:
 
         def reachable(_raw):
             try:
-                common.STATE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-                temp = common.STATE_DIR / ('token.' + uuid.uuid4().hex + '.tmp')
-                temp.write_text(secrets.token_urlsafe(32) + '\n')
-                os.chmod(temp, 0o600)
-                os.replace(temp, common.TOKEN_FILE)
+                storage.write_text(common.TOKEN_FILE, secrets.token_urlsafe(32) + '\n')
                 for name in ('tls.crt', 'tls.key'):
                     (common.STATE_DIR / name).unlink(missing_ok=True)
                 subprocess.run([sys.executable, str(HERE / 'framework_pc.py'), '--pairing'],

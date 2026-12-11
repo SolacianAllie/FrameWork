@@ -1,14 +1,11 @@
 """User-owned SteamOS boot image overrides for Steam Frame."""
 import hashlib
 import itertools
-import json
-import os
-import shutil
 import struct
-import tempfile
 import zlib
 from pathlib import Path
 
+from . import storage
 from .customization import readable_name
 
 DEFAULT_SPLASH_FOLDER = '~/Documents/FrameWork/Splash_Images'
@@ -148,43 +145,9 @@ def _digest(path):
     return digest.hexdigest()
 
 
-def _load(state):
-    try:
-        value = json.loads(state.read_text('utf-8'))
-        return value if isinstance(value, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-def _atomic_copy(source, target):
-    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    fd, name = tempfile.mkstemp(prefix='.framework-splash-', dir=target.parent)
-    try:
-        with os.fdopen(fd, 'wb') as output, Path(source).open('rb') as stream:
-            shutil.copyfileobj(stream, output)
-        os.chmod(name, 0o600)
-        os.replace(name, target)
-    finally:
-        if os.path.exists(name):
-            os.unlink(name)
-
-
-def _save(state, value):
-    state.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    fd, name = tempfile.mkstemp(prefix='.splash-', suffix='.json', dir=state.parent)
-    try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as output:
-            json.dump(value, output)
-        os.chmod(name, 0o600)
-        os.replace(name, state)
-    finally:
-        if os.path.exists(name):
-            os.unlink(name)
-
-
 def status(folder=DEFAULT_SPLASH_FOLDER, home=None):
     override, state = _paths(home)
-    managed = _load(state)
+    managed = storage.read_json(state, {}, dict)
     slots = {}
     for slot, name in SLOTS.items():
         target = override / name
@@ -207,17 +170,17 @@ def set_image(slot, source, folder=DEFAULT_SPLASH_FOLDER, home=None):
     image_info(path)
     override, state = _paths(home)
     target = override / SLOTS[slot]
-    manifest = _load(state)
+    manifest = storage.read_json(state, {}, dict)
     entry = manifest.get(slot, {})
     if target.is_symlink() or (target.exists() and entry and entry.get('digest') != _digest(target)):
         raise ValueError('This splash image was changed outside FrameWork; review it before replacing')
     backup = state.parent / ('splash-original-' + SLOTS[slot])
     original = bool(entry.get('original')) if isinstance(entry, dict) and entry else target.is_file()
     if target.is_file() and not entry:
-        _atomic_copy(target, backup)
-    _atomic_copy(path, target)
+        storage.copy_file(target, backup)
+    storage.copy_file(path, target)
     manifest[slot] = {'digest': _digest(target), 'original': original, 'source': path.name}
-    _save(state, manifest)
+    storage.write_json(state, manifest)
     return status(folder, home)
 
 
@@ -226,7 +189,7 @@ def restore_image(slot, folder=DEFAULT_SPLASH_FOLDER, home=None):
         raise ValueError('Choose a splash image destination')
     override, state = _paths(home)
     target = override / SLOTS[slot]
-    manifest = _load(state)
+    manifest = storage.read_json(state, {}, dict)
     entry = manifest.get(slot)
     if not isinstance(entry, dict) or not target.is_file() or target.is_symlink() or entry.get('digest') != _digest(target):
         raise ValueError('This image is not managed by FrameWork')
@@ -234,10 +197,10 @@ def restore_image(slot, folder=DEFAULT_SPLASH_FOLDER, home=None):
     if entry.get('original'):
         if not backup.is_file():
             raise ValueError('Original splash image backup is missing')
-        _atomic_copy(backup, target)
+        storage.copy_file(backup, target)
         backup.unlink()
     else:
         target.unlink()
     del manifest[slot]
-    _save(state, manifest)
+    storage.write_json(state, manifest)
     return status(folder, home)

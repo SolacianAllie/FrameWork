@@ -28,6 +28,10 @@ import subprocess
 import sys
 import threading
 import time
+try:
+    from . import storage
+except ImportError:  # installed on its own beside the PC app (pc/app-files.txt)
+    import storage
 
 WINDOWS = os.name == 'nt'
 if WINDOWS:  # the PC companion's copy, beside winproc.py (pc/winproc.py in the source tree)
@@ -597,12 +601,8 @@ class Held:
 
     def _keep(self, values):
         self.values = values
-        part = self.path + '.part'
         try:
-            os.makedirs(os.path.dirname(self.path), mode=0o700, exist_ok=True)
-            with open(part, 'w', encoding='utf-8') as handle:
-                json.dump(values, handle)
-            os.replace(part, self.path)
+            storage.write_json(self.path, values)
         except OSError:
             pass  # still held until this process ends
 

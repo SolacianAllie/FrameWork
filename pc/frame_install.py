@@ -19,9 +19,8 @@ import tempfile
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
-if not (_HERE / 'release_files.py').exists() and str(_HERE.parent / 'framework') not in sys.path:
-    sys.path.insert(1, str(_HERE.parent / 'framework'))
 import hostos  # noqa: E402
+hostos.use_shared_modules(_HERE)
 from release_files import (CHANNELS, MAX_NOTES, PC_APPIMAGE, PC_WINDOWS_SETUP, TOKEN, NotPublic, Releases, frame_package, is_prerelease,  # noqa: E402,F401
                            latest_release_tag, parse_release_manifest, pc_package, release_notes, unpack,
                            version_tuple)
@@ -32,7 +31,7 @@ DEBUG_FORWARDS_PASSWORD_NEEDED = 42  # frameworkctl.py preflight found active St
 
 # ~/.config/framework-pc/github-token (Windows: %LOCALAPPDATA%\framework-pc\github-token): kept with the
 # app's settings, so an update (which replaces the app's own folder) leaves it.
-TOKEN_FILE = hostos.config_home() / 'framework-pc' / 'github-token'
+TOKEN_FILE = hostos.state_dir() / 'github-token'
 
 
 def github_token(path=None):

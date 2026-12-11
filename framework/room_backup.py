@@ -21,6 +21,7 @@ import tarfile
 import tempfile
 import time
 from pathlib import Path
+from . import storage
 
 KIND = 'framework-rooms'
 OPENVR = Path.home() / '.config' / 'openvr' / 'config'
@@ -29,6 +30,7 @@ STAGE = Path.home() / '.local' / 'share' / 'framework' / 'rooms-restore'
 VRCHAP = 'chaperone_info.vrchap'
 MAPS = 'cv/xrservice/serializedmap'
 SETTINGS = 'steamvr.vrsettings'
+STEAMVR_FILE = 0o644  # SteamVR's own files keep the mode SteamVR gives them
 REFERENCE = 'XRStationaryReferenceCache'
 MAP_NAME = re.compile(r'^persistent_world_[0-9]{1,20}\.pb$')
 INCOMING_NAME = re.compile(r'^FrameWork-rooms-[0-9]{8}-[0-9]{6}\.tar$')
@@ -283,15 +285,12 @@ def apply_pending(stage=STAGE, openvr=OPENVR, running=steamvr_running):
         if name.startswith(MAPS + '/') and name not in restored:
             (openvr / name).unlink(missing_ok=True)  # another world's map: kept in `keep`
     for name in sorted(restored):
-        target = openvr / name
-        temp = target.with_name('.' + target.name + '.framework-restore')
-        shutil.copyfile(source / name, temp)
-        os.replace(temp, target)
+        storage.copy_file(source / name, openvr / name, mode=STEAMVR_FILE)
     if manifest.get('reference') is not None:
         _set_reference(openvr / SETTINGS, manifest['reference'])
     shutil.rmtree(source, ignore_errors=True)
-    (stage / 'last.json').write_text(json.dumps({'applied_at': int(time.time()), 'rooms': manifest.get('rooms', []),
-                                                 'kept': keep.name}), 'utf-8')
+    storage.write_json(stage / 'last.json', {'applied_at': int(time.time()), 'rooms': manifest.get('rooms', []),
+                                             'kept': keep.name})
     previous = sorted((p for p in stage.iterdir() if p.is_dir() and p.name.startswith('previous-')), reverse=True)
     for old in previous[KEEP_PREVIOUS:]:
         shutil.rmtree(old, ignore_errors=True)
@@ -299,20 +298,10 @@ def apply_pending(stage=STAGE, openvr=OPENVR, running=steamvr_running):
 
 
 def _set_reference(path, value):
-    try:
-        settings = json.loads(path.read_text('utf-8'))
-    except (OSError, ValueError, UnicodeError):
-        settings = {}
-    if not isinstance(settings, dict):
-        settings = {}
+    settings = storage.read_json(path, {}, dict)
     settings[REFERENCE] = value
-    temp = path.with_name('.' + path.name + '.framework-restore')
-    temp.write_text(json.dumps(settings, indent=3) + '\n', 'utf-8')
-    os.replace(temp, path)
+    storage.write_json(path, settings, indent=3, mode=STEAMVR_FILE)
 
 
 def last(stage=STAGE):
-    try:
-        return json.loads((stage / 'last.json').read_text('utf-8'))
-    except (OSError, ValueError, UnicodeError):
-        return None
+    return storage.read_json(stage / 'last.json')

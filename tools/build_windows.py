@@ -78,21 +78,19 @@ NEFCON_LICENSE = ('NEFCON-LICENSE-1.21.1.txt', '6e07dc26b416c292d55516d33f0e6fbd
 SCREENS_DEFINES = ('NOMINMAX', 'UNICODE', '_UNICODE', 'WIN32_LEAN_AND_MEAN', 'QT_NO_KEYWORDS', '_WIN32_WINNT=0x0A00',
                    'WINVER=0x0A00')
 
-# The app's files, (source in the repository, name in the app folder): what install-pc.sh installs
-# on Linux, less the runtime marker and the Monitors helper (built separately, by build_screens),
-# plus the installer's own helper (tests/test_windows_package.py compares the two).
-APP_FILES = (
-    *((f'pc/{name}', name) for name in (
-        'framework_pc.py', 'framework_gui.py', 'frame_panel.html', 'frame_install.py', 'screens_probe.py',
-        'screensctl.py', 'hostos.py', 'selfsigned.py', 'winproc.py', 'steam_windows.py', 'stream_budget.py', 'audio_mirror.py', 'key_passthrough.py',
-        'desktop_layout.py', 'windows_setup.py')),
-    *((f'framework/{name}', name) for name in (
-        'cdp.py', 'controls.py', 'cooling.py', 'panel_edits.py', 'playspaces.py', 'customization.py', 'desktop_utilities.py', 'release_files.py', 'vrsettings.py',
-        'screen_docking.py', 'icon_artwork.py', 'app_icon.py')),
-    ('modules/dock_folders/main_ui.js', 'main_ui.js'),
-    ('native/framework.svg', 'framework.svg'),
-    ('native/framework.svg', 'framework-template.svg'),
-)
+def app_files(manifest=None):
+    """(source in this repository, name in the app's folder) for each line of pc/app-files.txt."""
+    files = []
+    for line in (manifest or ROOT / 'pc/app-files.txt').read_text('utf-8').splitlines():
+        if line.strip() and not line.startswith('#'):
+            source, *name = line.split()
+            files.append((source, name[0] if name else Path(source).name))
+    return files
+
+
+WINDOWS_FILES = (('pc/windows_setup.py', 'windows_setup.py'),)   # the installer's own helper
+
+
 # What the Frame's install needs (pc/frame_install.py FRAME_SOURCES).
 FRAME_SOURCES = ('framework', 'modules', 'native', 'tools', 'frameworkd.py', 'frameworkctl.py', 'install.sh',
                  'LICENSE', 'docs/THIRD_PARTY_NOTICES.md')
@@ -168,7 +166,7 @@ def stage_app(dest, app_version=None, runtime_id=RUNTIME_ID):
     """The app folder (versions\\<version>\\app on Windows)."""
     dest = Path(dest)
     (dest / 'pc_gui').mkdir(parents=True, exist_ok=True)
-    for source, name in APP_FILES:
+    for source, name in (*app_files(), *WINDOWS_FILES):
         shutil.copyfile(ROOT / source, dest / name)
     for part in sorted((ROOT / 'pc/pc_gui').glob('*.py')):
         shutil.copyfile(part, dest / 'pc_gui' / part.name)

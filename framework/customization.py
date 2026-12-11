@@ -3,14 +3,16 @@ import colorsys
 import hashlib
 import itertools
 import json
-import os
 import re
 import shutil
 import subprocess
-import tempfile
 import uuid
 from urllib.parse import quote
 from pathlib import Path
+try:
+    from . import storage
+except ImportError:  # installed on its own beside the PC app (pc/app-files.txt)
+    import storage
 
 THEMES = {
     'classic': {'name': 'Classic', 'colors': {'passthrough': '#0500ff'}},
@@ -369,15 +371,5 @@ def import_movie(source, home=None):
     for existing in target_dir.glob(f'framework_*_{digest}.webm'):
         if MANAGED_MOVIE.fullmatch(existing.name) and existing.is_file() and not existing.is_symlink():
             return existing.name
-    fd, temp = tempfile.mkstemp(prefix='.framework-movie-', suffix='.webm', dir=target_dir)
-    try:
-        with os.fdopen(fd, 'wb') as output, path.open('rb') as input_file:
-            shutil.copyfileobj(input_file, output, 1024 * 1024)
-            output.flush()
-            os.fsync(output.fileno())
-        os.chmod(temp, 0o600)
-        os.replace(temp, target)
-    finally:
-        if os.path.exists(temp):
-            os.unlink(temp)
+    storage.copy_file(path, target, sync=True)
     return filename

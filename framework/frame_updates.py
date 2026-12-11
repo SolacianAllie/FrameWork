@@ -20,7 +20,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import __version__ as VERSION
+from . import __version__ as VERSION, storage
 from .config import ROOT
 from .release_files import (CHANNELS, MAX_NOTES, NotPublic, Releases, frame_package, latest_release_tag,
                             parse_release_manifest, release_notes, unpack, version_tuple)
@@ -68,10 +68,7 @@ class FrameUpdates:
             raise ValueError('Choose Stable or Beta')
         if channel != self.channel:
             self.channel = channel
-            self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
-            temp = self.settings_path.with_name(self.settings_path.name + '.tmp')
-            temp.write_text(json.dumps({'channel': channel}) + '\n', encoding='utf-8')
-            os.replace(temp, self.settings_path)
+            storage.write_json(self.settings_path, {'channel': channel})
             self.check = {'state': 'idle'}
             self.prepared = None
 

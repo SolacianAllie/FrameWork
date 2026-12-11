@@ -14,7 +14,6 @@ Frame empties. Off (the PC App's setting), the Frame's request is refused.
 
 Standard library only."""
 import fcntl
-import json
 import os
 import re
 import select
@@ -23,6 +22,7 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
+import storage
 
 EVENT = struct.Struct('llHHi')        # struct input_event (64-bit)
 EV_KEY = 1
@@ -89,12 +89,12 @@ class KeyPassthrough:
         self.path, self.find, self.clock = Path(path), find, clock
         self.cond = threading.Condition()
         self.enabled, self.keep, self.hotkey = True, False, parse_hotkey(DEFAULT_HOTKEY)
+        saved = storage.read_json(self.path, {}, dict)
+        self.enabled = saved.get('enabled', True) is not False
+        self.keep = saved.get('keep') is True
         try:
-            saved = json.loads(self.path.read_text('utf-8'))
-            self.enabled = saved.get('enabled', True) is not False
-            self.keep = saved.get('keep') is True
             self.hotkey = parse_hotkey(saved.get('hotkey', DEFAULT_HOTKEY))
-        except (OSError, ValueError, AttributeError):
+        except ValueError:
             pass
         self.on = False          # the keyboards go to the Frame
         self.want = None         # True/False: switch once every key is up
@@ -132,12 +132,9 @@ class KeyPassthrough:
             self.keep = body.get('keep', self.keep)
             if not self.enabled:
                 self._stop()
-            part = self.path.with_suffix('.part')
             try:
-                self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-                part.write_text(json.dumps({'enabled': self.enabled, 'keep': self.keep,
-                                           'hotkey': hotkey_text(*self.hotkey)}), 'utf-8')
-                os.replace(part, self.path)
+                storage.write_json(self.path, {'enabled': self.enabled, 'keep': self.keep,
+                                               'hotkey': hotkey_text(*self.hotkey)})
             except OSError:
                 pass
             return self.public()

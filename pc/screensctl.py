@@ -9,11 +9,12 @@ from pathlib import Path
 import socket
 import stat
 import sys
-import tempfile
 import threading
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hostos  # noqa: E402
+hostos.use_shared_modules(Path(__file__).resolve().parent)
+import storage  # noqa: E402
 
 APP_KEY = 'com.framework.screens'
 STARTUP_LOCK = threading.RLock()
@@ -90,8 +91,7 @@ def remount(monitor, mount):
         monitor['width'] = place['width']
 
 
-def state_dir():
-    return hostos.config_home() / 'framework-pc'
+state_dir = hostos.state_dir
 
 
 def socket_path():
@@ -195,21 +195,12 @@ def read_config(path=None):
 
 
 def atomic_json(path, value):
+    """Monitors' files, which the native helper reads too: never through a link, and never NaN
+    (which its JSON reader refuses)."""
     path = Path(path)
     if path.is_symlink() or path.parent.is_symlink():
         raise ValueError('Refusing to replace a symlink')
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=path.name + '.', dir=path.parent)
-    try:
-        with os.fdopen(fd, 'w') as stream:
-            json.dump(value, stream, indent=2, allow_nan=False)
-            stream.write('\n')
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    storage.write_text(path, json.dumps(value, indent=2, allow_nan=False) + '\n', sync=True)
 
 
 def steamvr_running(proc=Path('/proc')):

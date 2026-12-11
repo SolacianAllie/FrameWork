@@ -2,7 +2,7 @@
 import asyncio
 import copy
 import itertools
-from .. import __version__ as VERSION, backup, setup_preset, splash
+from .. import __version__ as VERSION, backup, setup_preset, splash, storage
 from ..config import validate as validate_config
 from ..customization import save_movie_folder
 from ..desktop_utilities import CONTENT_SUBFOLDERS, content_folders, create_directory, delete_entries, list_files as list_transfer_files, list_path, transfer_folder, validate_pc_folder, writable_path
@@ -286,7 +286,7 @@ class DesktopActions:
                     self.overlay.save_placement(value)
                     await self.overlay.send({'type': 'placement', 'placement': valid_placement(value)})
                 elif name != 'layout.json':
-                    await asyncio.to_thread(backup.write_json, directory / name, value)
+                    await asyncio.to_thread(storage.write_json, directory / name, value, 1)
         self.update_system_theme()
         await self.publish()
         return {**self.state(), 'restored': sorted(files)}

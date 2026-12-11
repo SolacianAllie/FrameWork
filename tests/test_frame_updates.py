@@ -1,5 +1,5 @@
 """FrameWork updating itself on the Frame (framework/frame_updates.py), and screenshots copied to the
-paired PC (framework/screenshot_copy.py, pc/framework_pc.py)."""
+paired PC (framework/pc_copy.py, pc/framework_pc.py)."""
 import json
 import os
 import sys
@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / 'pc'))
 import framework_pc  # noqa: E402
 from framework import frame_updates, release_files  # noqa: E402
 from framework.frame_updates import FrameUpdates  # noqa: E402
-from framework.screenshot_copy import ScreenshotCopier, pending  # noqa: E402
+from framework.pc_copy import ScreenshotCopier  # noqa: E402
 
 TAGS = (b'1\trefs/tags/v1.0.29\n2\trefs/tags/v1.0.30-beta.11\n3\trefs/tags/v1.0.30-beta.13\n'
         b'4\trefs/tags/v1.0.30-test.1\n5\trefs/tags/v1.0.28\n')
@@ -203,14 +203,14 @@ class ScreenshotCopyTest(unittest.IsolatedAsyncioTestCase):
                     sent.append((route, name, data))
                     return {'new': True}
             on = [True]
-            copier = ScreenshotCopier(PC(), state, lambda: (str(folder), on[0]))
-            self.assertEqual(pending(folder, set()), ['FrameWork_1.png', 'FrameWork_2.png'])
+            copier = ScreenshotCopier(PC(), state, lambda: (str(folder), on[0], ''))
+            self.assertEqual(copier.pending(folder), ['FrameWork_1.png', 'FrameWork_2.png'])
             self.assertTrue(await copier.copy_pending())
             self.assertEqual([(r, n) for r, n, _d in sent], [('/screenshots', 'FrameWork_1.png'), ('/screenshots', 'FrameWork_2.png')])
             self.assertTrue(await copier.copy_pending())
             self.assertEqual(len(sent), 2, 'each is sent once')
             # Remembered across restarts.
-            self.assertEqual(ScreenshotCopier(PC(), state, lambda: (str(folder), True)).sent,
+            self.assertEqual(ScreenshotCopier(PC(), state, lambda: (str(folder), True, '')).sent,
                              ['FrameWork_1.png', 'FrameWork_2.png'])
             # The PC away: kept for later.
             os.utime(folder / 'FrameWork_3.png', (old, old))

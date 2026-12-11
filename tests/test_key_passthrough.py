@@ -13,6 +13,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'pc'))
+sys.path.insert(1, str(ROOT / 'framework'))  # the shared modules (pc/app-files.txt)
 sys.path.insert(0, str(ROOT))
 import key_passthrough  # noqa: E402
 from framework import pc_keys  # noqa: E402

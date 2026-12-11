@@ -8,7 +8,7 @@ the CPU, and every buffer on the way is bounded, so a long recording takes no mo
 one; the file's pages are let go of as they reach the disk (`drop_written`), so the page cache does
 not crowd out the memory SteamVR's video decoder needs while streaming. The file goes in the Recordings folder in FrameWork's
 root folder (or the chosen one), and to the paired PC when Copy to PC is on
-(framework/recording_copy.py).
+(framework/pc_copy.py).
 
 SteamVR's view has every layer the wearer sees, so hiding a FrameWork surface from the recording
 hides it from the wearer too while recording. Block Passthrough turns the room off for the length of

@@ -53,8 +53,7 @@ from . import desktop_rpc
 from .rpc import MIXINS, ROUTES
 from .rpc.common import LAUNCH_SECONDS, LOG, PANEL, TRAY_NAMES
 from .desktop_utilities import transfer_folder
-from .screenshot_copy import ScreenshotCopier
-from .recording_copy import RecordingCopier
+from .pc_copy import RecordingCopier, ScreenshotCopier
 from .playspaces import Playspaces
 from .pc_keys import PcKeys
 from .recorder import Recorder
@@ -575,7 +574,7 @@ class FrameWork(*MIXINS):
         return folder or self.content_root() + '/Screenshots'
 
     def recording_copy_settings(self):
-        """(folder, Copy to PC on, the recording being made) for framework/recording_copy.py."""
+        """(folder, Copy to PC on, the recording being made) for framework/pc_copy.py."""
         status = self.recorder.status()
         on = self.module_enabled('capture') and self.recorder.settings()['to_pc']
         return os.path.expanduser(self.recorder.folder()), on, status['file']
@@ -592,8 +591,9 @@ class FrameWork(*MIXINS):
         self.recordings.nudge()
 
     def screenshot_copy_settings(self):
+        """(folder, Copy to PC on, '') for framework/pc_copy.py."""
         conf = controls_settings.merged(self.store.state['modules'].get('controls'))
-        return os.path.expanduser(self.screenshot_folder()), conf['enabled'] and conf['screenshots']['to_pc']
+        return os.path.expanduser(self.screenshot_folder()), conf['enabled'] and conf['screenshots']['to_pc'], ''
 
     def resting(self):
         """The headset is resting (taken off: SteamVR's standby). Nobody sees FrameWork then."""

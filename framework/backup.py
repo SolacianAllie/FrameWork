@@ -4,10 +4,9 @@ A backup is one JSON document holding FrameWork's settings files. Pairing tokens
 anything outside FrameWork's configuration folder are never included.
 """
 import json
-import os
-import tempfile
 import time
 from pathlib import Path
+from . import storage
 
 KIND = 'framework-backup'
 # Settings files in ~/.config/framework that describe the user's setup.
@@ -45,27 +44,12 @@ def checked(bundle):
     return files
 
 
-def write_json(path, value):
-    path = Path(path)
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(prefix='.backup-', suffix='.json', dir=path.parent)
-    try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-            json.dump(value, stream, indent=1)
-            stream.write('\n')
-        os.chmod(name, 0o600)
-        os.replace(name, path)
-    finally:
-        if os.path.exists(name):
-            os.unlink(name)
-
-
 def save(folder, bundle):
     """Write a backup document into `folder`, keeping the newest MAX_BACKUPS."""
     folder = Path(folder)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = folder / time.strftime('FrameWork-frame-backup-%Y%m%d-%H%M%S.json', time.localtime(bundle['created_at']))
-    write_json(target, bundle)
+    storage.write_json(target, bundle, indent=1)
     for old in saved(folder)[MAX_BACKUPS:]:
         old.unlink(missing_ok=True)
     return target

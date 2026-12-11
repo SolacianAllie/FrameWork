@@ -9,9 +9,9 @@ import logging
 import math
 import os
 import re
-import tempfile
 import time
 from pathlib import Path
+from . import storage
 from .config import MODULE_PAGES
 from .desktop_keys import decode as decode_desktop_keys, split_unfinished
 from .screen_docking import validate_bracer_spots
@@ -602,17 +602,7 @@ class OverlayWorker:
             if isinstance(placement.get(key), dict):
                 placement[key]['rotationKnown'] = True
         try:
-            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            fd, name = tempfile.mkstemp(prefix='.native-panel-', suffix='.json', dir=path.parent)
-            try:
-                with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-                    json.dump(placement, stream)
-                    stream.write('\n')
-                os.chmod(name, 0o600)
-                os.replace(name, path)
-            finally:
-                if os.path.exists(name):
-                    os.unlink(name)
+            storage.write_json(path, placement)
             return True
         except OSError as exc:
             LOG.warning('Could not save native panel placement: %s', exc)

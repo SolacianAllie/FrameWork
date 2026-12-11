@@ -96,18 +96,20 @@ for image in "$content_root"/*; do
   fi
 done
 install -d "$units"
-install -m 644 "$here/framework_pc.py" "$dest/framework_pc.py"
-# M0 is an on-demand diagnostic, never run by the installer or status polling.
-install -m 644 "$here/screens_probe.py" "$dest/screens_probe.py"
-install -m 644 "$here/screensctl.py" "$dest/screensctl.py"
-install -m 644 "$here"/hostos.py "$here"/selfsigned.py "$here"/winproc.py "$here"/steam_windows.py "$dest/"
-install -m 644 "$here/stream_budget.py" "$dest/stream_budget.py"
-install -m 644 "$here/audio_mirror.py" "$dest/audio_mirror.py"
-install -m 644 "$here/key_passthrough.py" "$dest/key_passthrough.py"
-install -m 644 "$here/desktop_layout.py" "$dest/desktop_layout.py"
+# The app's files (app-files.txt), and its parts (pc_gui/): framework_gui.py puts its own folder on
+# the import path.
+while read -r source name; do
+  [[ -z "$source" || "$source" == '#'* ]] && continue
+  install -m 644 "$here/../$source" "$dest/${name:-${source##*/}}"
+done < "$here/app-files.txt"
+install -d "$dest/pc_gui"
+for part in "$dest"/pc_gui/*.py; do [[ -e "$here/pc_gui/${part##*/}" ]] || rm -f -- "$part"; done
+install -m 644 "$here"/pc_gui/*.py "$dest/pc_gui/"
+# The modules' rail icons, for the Dashboard's cards (pc_gui/common.py MODULE_ICON_DIR).
+install -d "$dest/module-icons"
+install -m 644 "$here"/../modules/dock_folders/icons/*.svg "$dest/module-icons/"
 # About shows these copies (the repository is not always public).
 install -m 644 "$here/../LICENSE" "$here/../docs/THIRD_PARTY_NOTICES.md" "$dest/"
-install -m 644 "$here/../framework/cdp.py" "$dest/cdp.py"
 # The old Qt Monitors controls, replaced by the shared Monitors page.
 rm -f "$dest/screens_ui.py"
 # The Monitors helper. SteamVR starts it, so it is only replaced on disk here (never registered,
@@ -147,33 +149,9 @@ elif [[ "${FRAMEWORK_PC_BUILD_SCREENS:-0}" == 1 || -e "$dest/native/framework_sc
     fi
   fi
 fi
-install -m 644 "$here/framework_gui.py" "$dest/framework_gui.py"
-# The app's parts (pc_gui/); framework_gui.py puts its own folder on the import path.
-install -d "$dest/pc_gui"
-for part in "$dest"/pc_gui/*.py; do [[ -e "$here/pc_gui/${part##*/}" ]] || rm -f -- "$part"; done
-install -m 644 "$here"/pc_gui/*.py "$dest/pc_gui/"
-install -m 644 "$here/frame_panel.html" "$dest/frame_panel.html"
-install -m 644 "$here/../modules/dock_folders/main_ui.js" "$dest/main_ui.js"
-install -m 644 "$here/../framework/controls.py" "$dest/controls.py"
-install -m 644 "$here/../framework/cooling.py" "$dest/cooling.py"
-install -m 644 "$here/../framework/panel_edits.py" "$dest/panel_edits.py"
-install -m 644 "$here/../framework/playspaces.py" "$dest/playspaces.py"
-install -m 644 "$here/../framework/customization.py" "$dest/customization.py"
-install -m 644 "$here/../framework/desktop_utilities.py" "$dest/desktop_utilities.py"
-install -m 644 "$here/frame_install.py" "$dest/frame_install.py"
-install -m 644 "$here/../framework/release_files.py" "$dest/release_files.py"
 # What the Frame's install needs (frame_install.FRAME_SOURCES).
 tar -czf "$dest/frame-install.tar.gz" -C "$here/.." framework modules native tools frameworkd.py frameworkctl.py install.sh \
   LICENSE docs/THIRD_PARTY_NOTICES.md
-install -m 644 "$here/../native/framework.svg" "$dest/framework.svg"
-# The modules' rail icons, for the Dashboard's cards (pc_gui/common.py MODULE_ICON_DIR).
-install -d "$dest/module-icons"
-install -m 644 "$here"/../modules/dock_folders/icons/*.svg "$dest/module-icons/"
-install -m 644 "$here/../native/framework.svg" "$dest/framework-template.svg"
-install -m 644 "$here/../framework/vrsettings.py" "$dest/vrsettings.py"
-install -m 644 "$here/../framework/screen_docking.py" "$dest/screen_docking.py"
-install -m 644 "$here/../framework/icon_artwork.py" "$dest/icon_artwork.py"
-install -m 644 "$here/../framework/app_icon.py" "$dest/app_icon.py"
 # Write the real XDG install path and interpreter into the service templates.
 "$python" -I - "$here" "$dest" "$units" <<'PY'
 import re
@@ -193,7 +171,7 @@ for name in ('framework-pc.service', 'framework-pc-gui.service'):
                   unit, flags=re.M)
     (units / name).write_text(unit)
 PY
-"$python" -I -m py_compile "$dest/framework_pc.py" "$dest/framework_gui.py" "$dest"/pc_gui/*.py "$dest/customization.py" "$dest/desktop_utilities.py" "$dest/frame_install.py" "$dest/release_files.py" "$dest/screens_probe.py" "$dest/screensctl.py" "$dest/hostos.py" "$dest/selfsigned.py" "$dest/screen_docking.py" "$dest/app_icon.py" "$dest/icon_artwork.py"
+"$python" -I -m py_compile "$dest"/*.py "$dest"/pc_gui/*.py
 if [[ ! -s "$state/token" ]]; then
   ( umask 077; "$python" -I -c 'import secrets; print(secrets.token_urlsafe(32))' > "$state/token" )
 fi

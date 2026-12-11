@@ -26,6 +26,20 @@ def config_home():
     return _local_app_data() if WINDOWS else Path.home() / '.config'
 
 
+def state_dir():
+    """FrameWork PC's own settings and state: the pairing, its token and each feature's choices."""
+    return config_home() / 'framework-pc'
+
+
+def use_shared_modules(folder):
+    """Puts the Frame's modules the PC app shares (pc/app-files.txt) on the import path: they sit
+    beside the app's own files once installed, and in ../framework in this repository."""
+    folder = Path(folder).resolve()
+    shared = folder if (folder / 'storage.py').is_file() else folder.parent / 'framework'
+    if str(shared) not in sys.path:
+        sys.path.insert(1, str(shared))
+
+
 def cache_dir():
     if WINDOWS:
         return _local_app_data() / 'framework-pc/cache'

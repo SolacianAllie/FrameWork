@@ -40,13 +40,21 @@ HERE = Path(__file__).resolve().parent
 # sibling helpers are only importable once it is added here.
 sys.path.insert(0, str(HERE))
 import hostos  # noqa: E402
+hostos.use_shared_modules(HERE)
+import audio_mirror  # noqa: E402
+import screen_docking  # noqa: E402
+import screensctl  # noqa: E402
 import selfsigned  # noqa: E402
+import storage  # noqa: E402
+import stream_budget  # noqa: E402
+import vrsettings  # noqa: E402
+key_passthrough = None if hostos.WINDOWS else __import__('key_passthrough')  # evdev: Linux only
 
 VERSION = '1.2.1'
 PORT = int(os.environ.get('FRAMEWORK_PC_PORT', '47621'))
 HOME = Path.home()
 CONFIG = hostos.config_home()
-STATE_DIR = CONFIG / 'framework-pc'
+STATE_DIR = hostos.state_dir()
 TOKEN_FILE = STATE_DIR / 'token'
 TLS_CERT = STATE_DIR / 'tls.crt'
 TLS_KEY = STATE_DIR / 'tls.key'
@@ -158,10 +166,7 @@ def save_screenshot(name, data, root=None):
         target = folder / f'{stem}_{number}{dot}{extension}'
     else:
         raise ValueError('Too many screenshots of that name')
-    temp = folder / ('.' + target.name + '.' + secrets.token_hex(6) + '.part')
-    with open(temp, 'xb') as out:
-        out.write(data)
-    os.replace(temp, target)
+    storage.write_bytes(target, data, mode=0o644)  # the user's own pictures
     return {'saved': str(target), 'new': True}
 STEAM_ROOT = hostos.steam_root()
 LOG = STEAM_ROOT / 'logs/console-linux.txt'
@@ -652,17 +657,6 @@ def keep_share_grants(steam=None, run=subprocess.run):
 # client that disconnects makes VR Link tear down its swap textures, which faulted the GPU
 # mid-game on 2026-11-13. Writes and the device list share vrsettings' one held connection.
 
-for _place in (HERE, HERE.parent / 'framework'):
-    if (_place / 'vrsettings.py').is_file():
-        sys.path.insert(0, str(_place))
-        break
-import vrsettings  # noqa: E402
-import audio_mirror  # noqa: E402
-key_passthrough = None if hostos.WINDOWS else __import__('key_passthrough')  # evdev: Linux only
-import screen_docking  # noqa: E402
-import screensctl  # noqa: E402
-import stream_budget  # noqa: E402
-
 # name: (section, key, kind, default, low, high)
 PC_SETTINGS = {
     'multilink': ('driver_vrlink', 'allowMultipleLinks', 'bool', True, None, None),
@@ -692,8 +686,7 @@ TRACKED_CACHE = 5.0
 def load_token():
     STATE_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
     if not TOKEN_FILE.exists():
-        TOKEN_FILE.write_text(secrets.token_urlsafe(32) + '\n')
-        os.chmod(TOKEN_FILE, 0o600)
+        storage.write_text(TOKEN_FILE, secrets.token_urlsafe(32) + '\n')
     return TOKEN_FILE.read_text().strip()
 
 
@@ -702,22 +695,13 @@ def ensure_tls(cert=None, key=None):
     cert, key = Path(cert or TLS_CERT), Path(key or TLS_KEY)
     if cert.is_file() and key.is_file():
         return True
-    cert.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    temp_cert, temp_key = cert.with_name(cert.name + '.tmp'), key.with_name(key.name + '.tmp')
-    old = os.umask(0o077)
     try:
-        for temp, text in zip((temp_cert, temp_key), selfsigned.generate()):
-            temp.write_text(text)
-        os.chmod(temp_key, 0o600)
-        os.replace(temp_key, key)
-        os.replace(temp_cert, cert)
+        cert_text, key_text = selfsigned.generate()
+        storage.write_text(key, key_text)
+        storage.write_text(cert, cert_text)
         return True
     except OSError:
-        for temp in (temp_cert, temp_key):
-            temp.unlink(missing_ok=True)
         return False
-    finally:
-        os.umask(old)
 
 
 def fingerprint(cert=None):
@@ -744,13 +728,7 @@ def write_pairing(token, path=None, cert=None):
     pin = fingerprint(cert)
     if pin:
         pairing['fingerprint'] = pin
-    temp = path.with_suffix('.tmp')
-    old = os.umask(0o077)
-    try:
-        temp.write_text(json.dumps(pairing) + '\n')
-        os.replace(temp, path)
-    finally:
-        os.umask(old)
+    storage.write_json(path, pairing)
     return pairing
 
 
@@ -777,21 +755,15 @@ class AutoRepair:
     def __init__(self, path=None, games=None):
         self.path = Path(path or AUTO_REPAIR_FILE)
         self.games = games or running_games
-        self.enabled, self.history = False, []
-        try:
-            saved = json.loads(self.path.read_text())
-            self.enabled = saved.get('enabled') is True
-            self.history = [h for h in saved.get('history', []) if isinstance(h, dict)][-AUTO_HISTORY:]
-        except (OSError, ValueError, AttributeError):
-            pass
+        saved = storage.read_json(self.path, {}, dict)
+        self.enabled = saved.get('enabled') is True
+        history = saved.get('history')
+        self.history = [h for h in history if isinstance(h, dict)][-AUTO_HISTORY:] if isinstance(history, list) else []
         self.noted = None  # the stuck episode (its time) already skipped or acted on
 
     def save(self):
-        temp = self.path.with_name(self.path.name + '.tmp')
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            temp.write_text(json.dumps({'enabled': self.enabled, 'history': self.history[-AUTO_HISTORY:]}))
-            os.replace(temp, self.path)
+            storage.write_json(self.path, {'enabled': self.enabled, 'history': self.history[-AUTO_HISTORY:]})
         except OSError:
             pass
 
