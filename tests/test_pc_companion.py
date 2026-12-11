@@ -357,6 +357,27 @@ class ApiTests(unittest.TestCase):
             self.client.call('GET', '/status')
 
 
+class RouteTests(unittest.TestCase):
+    def test_the_api_the_frames_use_is_kept(self):
+        """Frames of every version call these, so none may disappear or change method."""
+        self.assertEqual(set(pc.ROUTES), {
+            'GET /status', 'GET /vr-devices', 'POST /vr-setting', 'POST /multilink', 'POST /prevention',
+            'POST /auto-repair', 'POST /repair', 'POST /stop-game', 'POST /audio-mirror',
+            'POST /keyboard/events', 'POST /keyboard/switch', 'POST /keyboard/settings',
+            'GET /screens', 'GET /screens/controls', 'POST /screens/control', 'POST /screens/keyboard',
+            'POST /screens/theme', 'GET /screens/transport', 'POST /screens/transport', 'GET /screens/service',
+            'POST /screens/service', 'POST /screens/startup', 'GET /screens/docking', 'POST /screens/docking'})
+        with self.assertRaises(LookupError):
+            pc.Service.handle(None, 'DELETE', '/status', {})
+
+    def test_switches_take_only_true_or_false(self):
+        self.assertIs(pc.switch_value({'enabled': False}), False)
+        self.assertIs(pc.switch_value({'enabled': True, 'other': 1}), True)
+        for bad, exact in (({}, False), ({'enabled': 1}, False), ({'enabled': True, 'other': 1}, True)):
+            with self.assertRaises(ValueError):
+                pc.switch_value(bad, exact)
+
+
 class EncryptedTransportTests(unittest.TestCase):
     """From the network the companion speaks TLS with a pinned certificate; the token never goes in the clear."""
 

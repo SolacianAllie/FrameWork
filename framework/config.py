@@ -64,11 +64,6 @@ def complete_module_order(order):
     return order
 
 
-# The Bracer layout's rails, top to bottom as the settings list them (rail orders: 0 Top, 1 Top Outer,
-# 2 Outer, 3 Bottom Outer, 4 Bottom, 5 Bottom Inner, 6 Inner, 7 Top Inner): Top, then round by the inside.
-BRACER_RAIL_ORDER = [0, 7, 6, 5, 4, 3, 2, 1]
-
-
 def validate_bracer_rail_order(order):
     if (not isinstance(order, list) or len(order) != 8 or any(type(rail) is not int for rail in order) or
             sorted(order) != list(range(8))):

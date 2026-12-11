@@ -311,30 +311,6 @@ class FilesMixin:
             if kind != 'root':
                 field.setText(pc_display(folders[kind]) if side == 'pc' else folders[kind])
 
-    def save_pc_folder(self):
-        path = Path(self.pc_folder_edit.text().strip()).expanduser()
-        if not path.is_absolute() or len(str(path)) > 512 or path.is_symlink():
-            self.message.setText('Choose an absolute PC folder without a symbolic link.')
-            return
-        try:
-            path.mkdir(mode=0o700, parents=True, exist_ok=True)
-            self.pc_folder = str(path)
-            self.pc_content_folders['transfer'] = self.pc_folder
-            self.content_folder_edits['pc']['transfer'].setText(pc_display(self.pc_folder))
-            self.pc_browse = str(path)
-            self._save_settings()
-            self._refresh_pc_files()
-            self.message.setText('PC transfer folder saved.')
-            self._pc_folder_pending = self.pc_folder
-            def synced(state):
-                self._pc_folder_pending = None
-                self.frame_config = state['config']
-                self.message.setText('PC transfer folder saved on both devices.')
-            self._frame_rpc('set_pc_transfer_folder', {'path': pc_display(self.pc_folder)},
-                            synced, on_error=lambda _exc: setattr(self, '_pc_folder_pending', None))
-        except OSError as exc:
-            self.message.setText('Could not create PC folder: ' + str(exc))
-
     def _sync_pc_folder(self, config):
         if self._pc_folder_pending:
             return

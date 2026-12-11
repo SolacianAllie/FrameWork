@@ -7116,7 +7116,7 @@
   // Top is the thumb side, Outer the back of the hand, Bottom the little-finger side and Inner the
   // palm side. One entry per rail: {face, order (0 = Top, then toward Outer), name, hint}.
   const RAIL_NAMES=['Top','Top Outer','Outer','Bottom Outer','Bottom','Bottom Inner','Inner','Top Inner'];
-  // The rails as the layout lists them unless rearranged (config.BRACER_RAIL_ORDER): Top, then round by the inside.
+  // The rails as the layout lists them unless rearranged: Top, then round by the inside.
   const RAIL_SEQUENCE=[0,7,6,5,4,3,2,1];
   function cuffRailFace(wrist,order){return cuffRails(wrist).find(rail=>rail.order===order).face;}
   // The layout's rail order: the user's (Settings, with the Bracer unlocked), or RAIL_SEQUENCE.

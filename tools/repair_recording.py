@@ -15,9 +15,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-CONTAINERS = {b'moov', b'trak', b'mdia', b'minf', b'stbl', b'mvex', b'moof', b'traf'}
-
-
 def boxes(data, start=0, end=None):
     """(type, payload start, box end) for each box between start and end."""
     end = len(data) if end is None else end

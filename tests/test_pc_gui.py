@@ -513,8 +513,7 @@ class PcGuiTests(unittest.TestCase):
             refreshed = []
             fake = SimpleNamespace(pc_browse='/tmp', pc_folder_edit=SimpleNamespace(text=lambda: root, setText=lambda _: None),
                                    message=SimpleNamespace(setText=self.fail),
-                                   _refresh_pc_files=lambda: refreshed.append(True),
-                                   save_pc_folder=lambda: self.fail('Browsing must not change the transfer default'))
+                                   _refresh_pc_files=lambda: refreshed.append(True))
             Window.go_pc_folder(fake)
             self.assertEqual(fake.pc_browse, str(Path(root).resolve()))
             self.assertEqual(refreshed, [True])

@@ -183,6 +183,29 @@ REPAIR_COOLDOWN = 60.0
 STAMP = re.compile(r'^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.*)$')
 LOCK = threading.Lock()
 
+# The companion's API: 'METHOD /path' -> the Service method that answers it (see Service.handle).
+ROUTES = {}
+
+
+def route(*keys):
+    def register(answer):
+        for key in keys:
+            ROUTES[key] = answer
+        return answer
+    return register
+
+
+def switch_value(body, exact=False):
+    """The `enabled` of a switch's request ({'enabled': true|false}, and nothing else when `exact`)."""
+    if type(body.get('enabled')) is not bool or (exact and set(body) != {'enabled'}):
+        raise ValueError('enabled must be true or false')
+    return body['enabled']
+
+
+SCREEN_ACTIONS = ('show', 'hide', 'lock', 'scale', 'set', 'select', 'virtual_add', 'link', 'unlink', 'pause',
+                  'resume', 'resolution', 'vertical_curve', 'remove', 'primary', 'budget', 'center_view', 'restore',
+                  'virtual_cancel')
+
 
 def stamp(text):
     try:
@@ -971,105 +994,157 @@ class Service:
         end_game(app_id, scope, self.run)
         return self.status()
 
+    # ---- requests (from the Frame, and from the window on this PC) ---------------------------
     def handle(self, method, path, body):
-        if method == 'GET' and path == '/status':
-            return self.status()
-        if method == 'GET' and path == '/vr-devices':
-            return self.vr_devices()
-        if path == '/screens/transport':
-            if method == 'GET':
-                return self.monitor_budget()
-            if method == 'POST':
-                self.monitor_links = stream_budget.clean_links(body)
-                self.monitor_links_at = time.time()
-                self.save_monitor_budget()
-                return self.monitor_budget()
-        if path == '/screens/service':
-            install_dir = Path(__file__).resolve().parent
-            if method == 'GET':
-                service, startup = screensctl.service_status(), screensctl.monitor_startup(install_dir)
-                return {**service, 'autostart': startup}
-            if method == 'POST':
-                if not isinstance(body, dict) or set(body) != {'enabled'} or type(body['enabled']) is not bool:
-                    raise ValueError('Invalid monitor service toggle')
-                with screensctl.STARTUP_LOCK:
-                    service = screensctl.set_service_enabled(body['enabled'])
-                    startup = screensctl.monitor_startup(install_dir, body['enabled'])
-                return {**service, 'autostart': startup}
-        if path == '/screens/startup' and method == 'POST':
-            if not isinstance(body, dict) or set(body) != {'enabled'} or type(body['enabled']) is not bool:
-                raise ValueError('Invalid monitor startup toggle')
-            return screensctl.monitor_startup(Path(__file__).resolve().parent, body['enabled'])
-        if method == 'GET' and path == '/screens':
-            # Dedicated on-demand endpoint: status comes only from the helper's
-            # private socket, with no OpenVR connection or process launch here.
-            return screensctl.status()
-        if method == 'GET' and path == '/screens/controls':
-            return self.screens_report(budget=True)
-        if method == 'POST' and path == '/screens/control':
-            if (not isinstance(body,dict) or set(body)-{'action','screen','value','settings'} or
-                    body.get('action') not in ('show','hide','lock','scale','set','select','virtual_add','link','unlink','pause','resume','resolution','vertical_curve','remove','primary','budget','center_view','restore','virtual_cancel')):
-                raise ValueError('Invalid monitor control')
-            screensctl.configure(body['action'],screen=body.get('screen'),value=body.get('value'),settings=body.get('settings'))
-            return self.screens_report()
-        if method=='POST' and path=='/screens/keyboard':
-            return screensctl.request({'action':'keyboard',**valid_desktop_key(body)})
-        if method == 'POST' and path == '/screens/theme':
-            return screensctl.set_theme(body)
-        if method in ('GET','POST') and path == '/screens/docking':
-            report = screensctl.request({'action':'attachments',**screen_docking.validate_attachments(body)}) if method=='POST' else screensctl.status()
-            if not report.get('connected') or not isinstance(report.get('docking'), dict):
-                return {'available': False, 'snapshot': None, 'frame_attachment_ready': False,
-                        'reason': 'Monitor geometry is unavailable; the updated helper starts on the next SteamVR session'}
-            snapshot = screen_docking.validate_snapshot(report['docking'])
-            return {'available': bool(snapshot['targets']), 'snapshot': snapshot, 'frame_attachment_ready': False,
-                    'framework_request':report.get('framework_request'),'screen_ids':report.get('screen_ids'),
-                    'input_clock_ms':report.get('controller_input',{}).get('clock_ms'),
-                    'tracking':report.get('tracking'),'features':report.get('features',{}),'streaming':report.get('streaming',True),
-                    'reason': 'PC-space geometry only; a session-bound PC-to-Frame mapping is required before Frame attachment'}
-        if method == 'POST' and path in ('/keyboard/events', '/keyboard/settings', '/keyboard/switch'):
-            if self.keys is None:
-                raise ValueError(self.keyboard_status()['reason'])
-            if path == '/keyboard/settings':
-                return self.keys.configure(body)
-            if path == '/keyboard/switch':  # from the headset: a controller or a Bracer button
-                if not isinstance(body, dict) or set(body) != {'on'}:
-                    raise ValueError('Invalid keyboard switch')
-                return self.keys.switch(body['on'])
-            if not isinstance(body, dict) or set(body) != {'after', 'on', 'wait'}:
-                raise ValueError('Invalid keyboard request')
-            return self.keys.events(body['after'], body['on'], body['wait'])
-        if method == 'POST' and path == '/audio-mirror':
-            return self.set_audio_mirror(body)
-        if method == 'POST' and path == '/stop-game':
-            if body.get('confirm') is not True:
-                raise ValueError('Stopping a PC game needs confirmation')
-            return self.stop_game(body.get('app_id'), body.get('scope'))
-        if method == 'POST' and path == '/prevention':
-            enabled = body.get('enabled')
-            if not isinstance(enabled, bool):
-                raise ValueError('enabled must be true or false')
-            if hostos.WINDOWS:
-                raise ValueError('Capture Protection is for KDE Plasma on Linux')
-            set_rule(enabled, self.rules)
-            return self.status()
-        if method == 'POST' and path == '/multilink':  # 1.0.14 Frames
-            enabled = body.get('enabled')
-            if not isinstance(enabled, bool):
-                raise ValueError('enabled must be true or false')
-            return self.set_vr_setting('multilink', enabled)
-        if method == 'POST' and path == '/vr-setting':
-            return self.set_vr_setting(body.get('name'), body.get('value'))
-        if method == 'POST' and path == '/auto-repair':
-            with LOCK:
-                self.auto.set_enabled(body.get('enabled'))
-            return self.status()
-        if method == 'POST' and path == '/repair':
-            if body.get('confirm') is not True:
-                raise ValueError('Restarting Steam needs confirmation')
-            self.repairer.start()
-            return self.status()
-        raise LookupError('Not found')
+        """The answer to one request: `body` is the JSON object sent ({} for GET). LookupError for
+        an unknown route, ValueError (or OSError) for a request that cannot be carried out."""
+        answer = ROUTES.get(f'{method} {path}')
+        if answer is None:
+            raise LookupError('Not found')
+        return answer(self, body)
+
+    @route('GET /status')
+    def _status(self, _body):
+        return self.status()
+
+    @route('GET /vr-devices')
+    def _vr_devices(self, _body):
+        return self.vr_devices()
+
+    @route('POST /vr-setting')
+    def _vr_setting(self, body):
+        return self.set_vr_setting(body.get('name'), body.get('value'))
+
+    @route('POST /multilink')  # Frames before 1.0.15 (later ones use /vr-setting)
+    def _multilink(self, body):
+        return self.set_vr_setting('multilink', switch_value(body))
+
+    @route('POST /prevention')
+    def _prevention(self, body):
+        enabled = switch_value(body)
+        if hostos.WINDOWS:
+            raise ValueError('Capture Protection is for KDE Plasma on Linux')
+        set_rule(enabled, self.rules)
+        return self.status()
+
+    @route('POST /auto-repair')
+    def _auto_repair(self, body):
+        with LOCK:
+            self.auto.set_enabled(body.get('enabled'))
+        return self.status()
+
+    @route('POST /repair')
+    def _repair(self, body):
+        if body.get('confirm') is not True:
+            raise ValueError('Restarting Steam needs confirmation')
+        self.repairer.start()
+        return self.status()
+
+    @route('POST /stop-game')
+    def _stop_game(self, body):
+        if body.get('confirm') is not True:
+            raise ValueError('Stopping a PC game needs confirmation')
+        return self.stop_game(body.get('app_id'), body.get('scope'))
+
+    @route('POST /audio-mirror')
+    def _audio_mirror(self, body):
+        return self.set_audio_mirror(body)
+
+    # Keyboard to Frame (pc/key_passthrough.py): the Frame's long poll, its switch, the window's settings.
+    def _keys(self):
+        if self.keys is None:
+            raise ValueError(self.keyboard_status()['reason'])
+        return self.keys
+
+    @route('POST /keyboard/events')
+    def _keyboard_events(self, body):
+        if set(body) != {'after', 'on', 'wait'}:
+            raise ValueError('Invalid keyboard request')
+        return self._keys().events(body['after'], body['on'], body['wait'])
+
+    @route('POST /keyboard/switch')  # from the headset: a controller or a Bracer button
+    def _keyboard_switch(self, body):
+        if set(body) != {'on'}:
+            raise ValueError('Invalid keyboard switch')
+        return self._keys().switch(body['on'])
+
+    @route('POST /keyboard/settings')
+    def _keyboard_settings(self, body):
+        return self._keys().configure(body)
+
+    # Monitors (screensctl.py talks to the native helper; nothing here connects to OpenVR).
+    @route('GET /screens')
+    def _screens(self, _body):
+        return screensctl.status()  # from the helper's private socket only, no process launched
+
+    @route('GET /screens/controls')
+    def _screens_controls(self, _body):
+        return self.screens_report(budget=True)
+
+    @route('POST /screens/control')
+    def _screens_control(self, body):
+        if set(body) - {'action', 'screen', 'value', 'settings'} or body.get('action') not in SCREEN_ACTIONS:
+            raise ValueError('Invalid monitor control')
+        screensctl.configure(body['action'], screen=body.get('screen'), value=body.get('value'),
+                             settings=body.get('settings'))
+        return self.screens_report()
+
+    @route('POST /screens/keyboard')
+    def _screens_keyboard(self, body):
+        return screensctl.request({'action': 'keyboard', **valid_desktop_key(body)})
+
+    @route('POST /screens/theme')
+    def _screens_theme(self, body):
+        return screensctl.set_theme(body)
+
+    @route('GET /screens/transport')
+    def _screens_transport(self, _body):
+        return self.monitor_budget()
+
+    @route('POST /screens/transport')
+    def _set_screens_transport(self, body):
+        self.monitor_links = stream_budget.clean_links(body)
+        self.monitor_links_at = time.time()
+        self.save_monitor_budget()
+        return self.monitor_budget()
+
+    @route('GET /screens/service')
+    def _screens_service(self, _body):
+        return {**screensctl.service_status(), 'autostart': screensctl.monitor_startup(HERE)}
+
+    @route('POST /screens/service')
+    def _set_screens_service(self, body):
+        enabled = switch_value(body, exact=True)
+        with screensctl.STARTUP_LOCK:
+            service = screensctl.set_service_enabled(enabled)
+            startup = screensctl.monitor_startup(HERE, enabled)
+        return {**service, 'autostart': startup}
+
+    @route('POST /screens/startup')
+    def _screens_startup(self, body):
+        return screensctl.monitor_startup(HERE, switch_value(body, exact=True))
+
+    @route('GET /screens/docking')
+    def _screens_docking(self, _body):
+        return self._docking_report(screensctl.status())
+
+    @route('POST /screens/docking')
+    def _set_screens_docking(self, body):
+        return self._docking_report(
+            screensctl.request({'action': 'attachments', **screen_docking.validate_attachments(body)}))
+
+    @staticmethod
+    def _docking_report(report):
+        if not report.get('connected') or not isinstance(report.get('docking'), dict):
+            return {'available': False, 'snapshot': None, 'frame_attachment_ready': False,
+                    'reason': 'Monitor geometry is unavailable; the updated helper starts on the next SteamVR session'}
+        snapshot = screen_docking.validate_snapshot(report['docking'])
+        return {'available': bool(snapshot['targets']), 'snapshot': snapshot, 'frame_attachment_ready': False,
+                'framework_request': report.get('framework_request'), 'screen_ids': report.get('screen_ids'),
+                'input_clock_ms': report.get('controller_input', {}).get('clock_ms'),
+                'tracking': report.get('tracking'), 'features': report.get('features', {}),
+                'streaming': report.get('streaming', True),
+                'reason': 'PC-space geometry only; a session-bound PC-to-Frame mapping is required before Frame attachment'}
 
     def check_share_grants(self):
         """Re-check whenever Steam rewrites its config (a new token after each start)."""

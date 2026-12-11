@@ -38,25 +38,17 @@ class Results(QObject):
 
 
 class CompanionMixin:
-    def _set_keyboard_enabled(self, enabled):
-        self.keyboard_switch.begin_change(enabled)
-        def done(data, error):
-            self.keyboard_switch.finish_change(not enabled if error else enabled)
-            if error:
-                self._service_error(error)
-            else:
-                self.show_keyboard(data)
-        self.companion('POST', '/keyboard/settings', {'enabled': enabled}, done)
+    def _keyboard_switch_changed(self, switch, name, on):
+        """One of Keyboard to Frame's switches (`name` in its settings) was flipped."""
+        switch.begin_change(on)
 
-    def _set_keyboard_keep(self, keep):
-        self.keyboard_keep.begin_change(keep)
         def done(data, error):
-            self.keyboard_keep.finish_change(not keep if error else keep)
+            switch.finish_change(not on if error else on)
             if error:
                 self._service_error(error)
             else:
                 self.show_keyboard(data)
-        self.companion('POST', '/keyboard/settings', {'keep': keep}, done)
+        self.companion('POST', '/keyboard/settings', {name: on}, done)
 
     def _set_keyboard_hotkey(self):
         text = self.keyboard_hotkey.keySequence().toString(QKeySequence.SequenceFormat.PortableText)
@@ -219,13 +211,13 @@ class CompanionMixin:
         group = SettingsGroup('Keyboard to Frame')
         self.keyboard_switch = ThemedSwitch('', progress=True)
         self.keyboard_switch.setAccessibleName('Keyboard to Frame')
-        self.keyboard_switch.toggled.connect(self._set_keyboard_enabled)
+        self.keyboard_switch.toggled.connect(lambda on: self._keyboard_switch_changed(self.keyboard_switch, 'enabled', on))
         self.keyboard_note = QLabel('', objectName='rowHint')
         self.keyboard_note.setWordWrap(True)
         group.add(setting_row('Keyboard to Frame', self.keyboard_note, self.keyboard_switch))
         self.keyboard_keep = ThemedSwitch('', progress=True)
         self.keyboard_keep.setAccessibleName('Keep on Frame')
-        self.keyboard_keep.toggled.connect(self._set_keyboard_keep)
+        self.keyboard_keep.toggled.connect(lambda on: self._keyboard_switch_changed(self.keyboard_keep, 'keep', on))
         group.add(setting_row('Keep on Frame', 'Stays with the Frame when the headset sleeps or the stream pauses, '
                               'until you give it back. Off: it comes back to the PC after a few seconds.',
                               self.keyboard_keep))
