@@ -21,6 +21,8 @@ def content_folders(root):
     root = root.rstrip('/')
     return {kind: root + '/' + name if name else root
             for kind, name in CONTENT_SUBFOLDERS.items()}
+
+
 MAX_CLIPBOARD = 256 * 1024
 MAX_TRANSFER_FILE = 2 * 1024 * 1024 * 1024
 

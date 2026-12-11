@@ -569,6 +569,7 @@ def main(argv=None):
 def _activate(server, window):
     while server.hasPendingConnections():
         client = server.nextPendingConnection()
+
         def received(socket=client):
             message = bytes(socket.readAll())
             if message == b'quit':

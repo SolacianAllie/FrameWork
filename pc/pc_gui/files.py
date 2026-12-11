@@ -205,6 +205,7 @@ class FilesMixin:
 
     def receive_clipboard_from_frame(self):
         self.message.setText('Reading Frame clipboard…')
+
         def done(raw):
             if len(raw) > 256 * 1024:
                 raise ValueError('Frame clipboard text is too large')
@@ -299,6 +300,7 @@ class FilesMixin:
             self._refresh_pc_files()
             self._refresh_frame_files()
             self.message.setText('Content folders saved on both devices.')
+
         def failed(_exc):
             self._pc_folder_pending = None
             self._frame_folder_pending = None
@@ -433,6 +435,7 @@ class FilesMixin:
         self.frame_file_location.show()
         self.frame_file_tree.clear()
         self.frame_listing = None
+
         def failed(_exc):
             if asked == self.frame_browse:
                 self.frame_file_location.setText('Frame folder unavailable')
@@ -793,6 +796,7 @@ class FilesMixin:
 
     def pull_diagnostics(self):
         self.message.setText('Collecting Frame diagnostic logs…')
+
         def done(raw):
             if not zipfile.is_zipfile(io.BytesIO(raw)):
                 raise ValueError('Frame returned an invalid diagnostic archive')

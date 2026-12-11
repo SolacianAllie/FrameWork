@@ -38,6 +38,8 @@ def validate_strip_order(order, known):
             not set(order) <= set(known):
         raise ValueError('Choose each Command Bar item once')
     return order
+
+
 # The Panel's module pages, in their default rail order: the one list the service checks pages against
 # (rpc/common.PANEL_PAGES, overlay.WRIST_PAGES). The shared UI's is PANEL_MODULE_INFO (ui/04-requests.js).
 MODULE_PAGES = ('home', 'cooling', 'diagnostics', 'devices', 'controls', 'screens', 'customization', 'capture',
@@ -50,17 +52,18 @@ RETIRED_PAGES = {'tweaks'}
 
 
 def validate_module_order(order):
-    if (not isinstance(order,list) or any(not isinstance(p,str) for p in order) or len(set(order))!=len(order) or
-            not set(MODULE_PAGES)-set(LATER_PAGES)-RETIRED_PAGES<=set(order)<=set(MODULE_PAGES)):
+    if (not isinstance(order, list) or any(not isinstance(p, str) for p in order) or len(set(order)) != len(order) or
+            not set(MODULE_PAGES) - set(LATER_PAGES) - RETIRED_PAGES <= set(order) <= set(MODULE_PAGES)):
         raise ValueError('Choose each Panel module once')
     return order
 
 
 def complete_module_order(order):
     """A saved module order with the pages added since it was made, each before the page it precedes."""
-    order=list(order)
-    for page,before in LATER_PAGES.items():
-        if page not in order:order.insert(order.index(before) if before in order else len(order),page)
+    order = list(order)
+    for page, before in LATER_PAGES.items():
+        if page not in order:
+            order.insert(order.index(before) if before in order else len(order), page)
     return order
 
 
@@ -73,7 +76,7 @@ def validate_bracer_rail_order(order):
 
 def default():
     return {'schema': 1, 'modules': {'diagnostics': {'enabled': True}, 'tweaks': {'enabled': True},
-        'devices': {'enabled': True}, 'screens':{'enabled':True}, 'capture': {'enabled': True}, 'playspaces': playspaces.default(), 'customization': {'enabled': True, 'theme': 'classic', 'profiles': [],
+        'devices': {'enabled': True}, 'screens': {'enabled': True}, 'capture': {'enabled': True}, 'playspaces': playspaces.default(), 'customization': {'enabled': True, 'theme': 'classic', 'profiles': [],
         'movie_folder': DEFAULT_MOVIE_FOLDER, 'splash_folder': DEFAULT_SPLASH_FOLDER,
         'transfer_folder': DEFAULT_TRANSFER_FOLDER, 'logs_folder': DEFAULT_CONTENT_ROOT + '/Logs',
         'pc_transfer_folder': DEFAULT_PC_TRANSFER_FOLDER},
@@ -81,7 +84,7 @@ def default():
         'controls': controls.default(), 'cooling': {'enabled': True, 'profile': 'stock',
         'custom_curve': copy.deepcopy(DEFAULT_CUSTOM)}, 'dock_folders': {
         'enabled': True, 'hide_grouped_icons': False, 'sound_enabled': True, 'icon_size': 'medium',
-        'module_order':list(MODULE_PAGES), 'primary_bracer': 'left',
+        'module_order': list(MODULE_PAGES), 'primary_bracer': 'left',
         'ignored_apps': [],
         'root_members': [],
         'folders': [{'id': 'utilities', 'name': 'Utilities', 'members': []}]
@@ -129,10 +132,11 @@ def validate(data):
     devices = mods.get('devices', {'enabled': True})  # Older layouts predate Devices.
     if not isinstance(devices, dict) or not isinstance(devices.get('enabled'), bool):
         raise ValueError('Invalid Devices module toggle')
-    screens=mods.get('screens',{'enabled':True})
-    if not isinstance(screens,dict) or set(screens)-{'enabled','dock'} or type(screens.get('enabled')) is not bool:
+    screens = mods.get('screens', {'enabled': True})
+    if not isinstance(screens, dict) or set(screens) - {'enabled', 'dock'} or type(screens.get('enabled')) is not bool:
         raise ValueError('Invalid Screens module toggle')
-    if 'dock' in screens:validate_dock(screens['dock'])
+    if 'dock' in screens:
+        validate_dock(screens['dock'])
     validate_capture(mods.get('capture', {'enabled': True}))  # Older layouts predate Capture.
     playspaces.validate(playspaces.merged(mods.get('playspaces')))  # Older layouts predate Playspaces.
     customization = mods.get('customization', {'enabled': True, 'theme': 'classic'})
@@ -185,8 +189,10 @@ def validate(data):
         raise ValueError('Invalid Control Strip settings')
     if dock.get('dock_side', 'right') not in ('left', 'right') or dock.get('nav_side', 'right') not in ('left', 'right'):
         raise ValueError('Invalid panel side')
-    if 'module_order' in dock:validate_module_order(dock['module_order'])
-    if 'bracer_rail_order' in dock:validate_bracer_rail_order(dock['bracer_rail_order'])
+    if 'module_order' in dock:
+        validate_module_order(dock['module_order'])
+    if 'bracer_rail_order' in dock:
+        validate_bracer_rail_order(dock['bracer_rail_order'])
     if dock.get('primary_bracer', 'left') not in ('left', 'right'):
         raise ValueError('Choose the Left or Right Bracer as primary')
     for key in ('dock_gap', 'bar_gap'):  # centimetres between the window and the panel / the bar above
@@ -249,20 +255,23 @@ class Store:
                 value['modules']['dock_folders'].setdefault('icon_size', 'medium')
                 value['modules']['dock_folders'].setdefault('ignored_apps', [])
                 # Remote Steam and Library are one stable PC Library identity.
-                dock=value['modules']['dock_folders']
-                groups=[dock['root_members'],*[f['members'] for f in dock['folders']],dock['ignored_apps']]
-                already=any(m['key']=='stream:library' for group in groups for m in group)
+                dock = value['modules']['dock_folders']
+                groups = [dock['root_members'], *[f['members'] for f in dock['folders']], dock['ignored_apps']]
+                already = any(m['key'] == 'stream:library' for group in groups for m in group)
                 for group in groups:
                     for member in list(group):
-                        if member['key']!='stream:steam':continue
-                        if already:group.remove(member)
+                        if member['key'] != 'stream:steam':
+                            continue
+                        if already:
+                            group.remove(member)
                         else:
-                            member.update(key='stream:library',label='PC Library');already=True
+                            member.update(key='stream:library', label='PC Library')
+                            already = True
                 value['modules'].setdefault('cooling', {'enabled': True})
                 value['modules'].setdefault('diagnostics', {'enabled': True})
                 value['modules'].setdefault('tweaks', {'enabled': True})
                 value['modules'].setdefault('devices', {'enabled': True})
-                value['modules'].setdefault('screens', {'enabled':True})
+                value['modules'].setdefault('screens', {'enabled': True})
                 value['modules'].setdefault('capture', {'enabled': True})
                 value['modules']['playspaces'] = playspaces.merged(value['modules'].get('playspaces'))
                 recording = value['modules']['capture'].get('recording')
@@ -270,7 +279,7 @@ class Store:
                     for key in RETIRED_RECORDING:
                         recording.pop(key, None)
                 if 'module_order' in value['modules']['dock_folders']:
-                    dock['module_order']=complete_module_order(dock['module_order'])
+                    dock['module_order'] = complete_module_order(dock['module_order'])
                 value['modules'].setdefault('customization', {'enabled': True, 'theme': 'classic'})
                 value['modules']['customization'].setdefault('theme', 'classic')
                 value['modules']['customization'].setdefault('profiles', [])

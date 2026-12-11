@@ -335,7 +335,7 @@ class OfflineBridgeTests(unittest.TestCase):
         self.assertEqual(self.window.frame_config['modules']['customization']['theme'], 'hev')
         self.assertEqual(self.window._theme_from_state.call_args.args[0], self.answer(2)['value'])
         win = Mock(frame_host=HOST, _offline_frame=self.store, frame_version='1.0.1')
-        status = {'ok': True, 'value': {**state, 'version':'1.0.1',
+        status = {'ok': True, 'value': {**state, 'version': '1.0.1',
                                        'battery': {'percent': 80, 'charging': False, 'plugged': False}}}
         ThemeMixin._theme_finished(win, 0, status, HOST, self.store.revision)
         self.assertEqual(win.apply_theme.call_args.args[0], 'HEV')
@@ -519,7 +519,6 @@ class OfflineSyncTests(unittest.TestCase):
         self.assertIn('Choose a place on the arm', window.message.setText.call_args.args[0])
         for bridge in bridges:
             bridge.refresh.assert_called_once()
-
 
 
 class OfflinePlayspacesTest(unittest.TestCase):

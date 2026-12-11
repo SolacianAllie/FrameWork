@@ -346,7 +346,8 @@ class WatcherTest(unittest.TestCase):
         keyboard.set_docked(False)
         self.assertEqual(keyboard.wanted['layout_id'], '1800')
         same = {'theme': 'ember', 'keyboard': {'takeover': True, 'layout': '1800'}}
-        keyboard.configure(same, theme_colors(same)); keyboard.set_docked(True)
+        keyboard.configure(same, theme_colors(same))
+        keyboard.set_docked(True)
         self.assertEqual(keyboard.wanted['layout_id'], '1800', 'Same: the base layout on the arm too')
 
     def test_a_page_that_did_not_take_is_tried_again(self):

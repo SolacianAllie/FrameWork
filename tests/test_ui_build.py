@@ -152,7 +152,6 @@ class MainUiBuildTests(unittest.TestCase):
             self.assertIn(b'hex colour', invalid.stderr)
             self.assertEqual((root / 'icon.svg').read_bytes(), result)
 
-
     def test_replace_or_clear_an_older_face_without_changing_the_base(self):
         legacy = (
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'

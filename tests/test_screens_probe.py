@@ -113,6 +113,7 @@ class ReceiptTests(unittest.TestCase):
 
     def test_portal_exiting_during_check_cannot_be_reactivated(self):
         desktop = FakeDesktop()
+
         def run(argv):
             if 'org.freedesktop.DBus.GetNameOwner' in argv:
                 desktop.commands.append(argv)
@@ -142,6 +143,7 @@ class ReceiptTests(unittest.TestCase):
 
     def test_installed_pipewire_does_not_prove_running_core(self):
         desktop = FakeDesktop()
+
         def run(argv):
             if argv[0] == 'pw-cli':
                 return {'output': '\tversion: "1.6.11"', 'error': 'query timed out'}
@@ -153,6 +155,7 @@ class ReceiptTests(unittest.TestCase):
 
     def test_package_query_keeps_partial_results(self):
         desktop = FakeDesktop()
+
         def run(argv):
             if argv[0] == 'pacman':
                 return {'output': 'kwin 6.8.2-1\npipewire 1:1.6.11-1\n', 'error': 'query exited 1'}

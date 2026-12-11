@@ -54,7 +54,6 @@ class NativeLaserGateTest(unittest.TestCase):
         self.assertIn('ComputeOverlayIntersection', body)
 
 
-
 class BracerRetractTests(unittest.TestCase):
     def test_closing_a_module_leaves_the_arm_out(self):
         # Only the Bracer button retracts the arm, unless the wearer chose otherwise.

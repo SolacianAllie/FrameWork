@@ -85,7 +85,8 @@ class SettingsTest(unittest.TestCase):
 
 class ImportTest(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.aux = self.root / 'aux.json'
         self.knock = self.root / 'knockthru'
@@ -367,8 +368,10 @@ class WorkerTest(unittest.TestCase):
     def test_helper_polling_uses_three_seconds_independently_of_calibration(self):
         worker, _ = self.worker()
         timeouts = []
+
         async def exercise():
             stop = asyncio.Event()
+
             async def wait(awaitable, timeout):
                 timeouts.append(timeout)
                 stop.set()
@@ -384,6 +387,7 @@ class WorkerTest(unittest.TestCase):
     def test_startup_mailbox_retry_sets_the_same_state_without_toggling(self):
         worker, _ = self.worker()
         room = self.room(worker, follows=False)
+
         async def receiver(want):
             room['sent'].append(want)
             if len(room['sent']) == 2:
@@ -419,18 +423,19 @@ class WorkerTest(unittest.TestCase):
         self.assertFalse(room['on'])
 
     def test_knocks_toggle_the_visible_forced_camera_when_manual_room_view_is_off(self):
-        worker,app=self.worker()
-        app.room_view_ui=mock.Mock()
-        state={'showing':True,'enabled':False}
-        app.room_view_ui.state=mock.AsyncMock(side_effect=lambda:dict(state))
+        worker, app = self.worker()
+        app.room_view_ui = mock.Mock()
+        state = {'showing': True, 'enabled': False}
+        app.room_view_ui.state = mock.AsyncMock(side_effect=lambda: dict(state))
+
         async def set_state(want):
-            state['showing']=state['enabled']=want
+            state['showing'] = state['enabled'] = want
             return True
-        app.room_view_ui.set=mock.AsyncMock(side_effect=set_state)
-        room=self.room(worker,initial=False)
-        self.assertEqual(asyncio.run(worker.passthrough(None)),'off')
+        app.room_view_ui.set = mock.AsyncMock(side_effect=set_state)
+        room = self.room(worker, initial=False)
+        self.assertEqual(asyncio.run(worker.passthrough(None)), 'off')
         app.room_view_ui.set.assert_awaited_once_with(False)
-        self.assertEqual(room['sent'],[],'the old intent setting does not invert the explicit off gesture')
+        self.assertEqual(room['sent'], [], 'the old intent setting does not invert the explicit off gesture')
 
     def test_calibration_walkthrough(self):
         worker, app = self.worker()
@@ -503,6 +508,7 @@ class BracerRunTests(unittest.TestCase):
         from types import SimpleNamespace
         from framework.server import FrameWork
         ran = []
+
         async def run(name):
             ran.append(name)
             return 'shot saved' if name == 'screenshot' else None

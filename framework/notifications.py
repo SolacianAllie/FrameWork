@@ -64,6 +64,8 @@ TITLES = {
 KINDS = {2: 'gift', 3: 'comment', 4: 'item', 5: 'friend', 6: 'sale', 8: 'sale', 9: 'trade', 12: 'game',
          13: 'comment', 15: 'family', 16: 'family', 17: 'family', 18: 'family', 19: 'family', 20: 'family',
          21: 'family', 22: 'game', 24: 'clip', 28: 'game', 29: 'trade'}
+
+
 def _text(value, limit=120):
     return value.strip()[:limit] if isinstance(value, str) and value.strip() else ''
 

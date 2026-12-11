@@ -320,6 +320,7 @@ class InputWorker:
         """The Visor's actions: through the service's own requests, as the panel makes them."""
         app = self.app
         visor = visor_settings(app.store.state['modules'].get('visor'))
+
         def call(name, arg):
             return app.rpc('main', {'action': name, 'arg': arg})
         if action == 'visor_toggle':

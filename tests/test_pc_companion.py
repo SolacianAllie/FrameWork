@@ -73,7 +73,8 @@ class MonitorTests(unittest.TestCase):
                 stream.write(HANG[200:])
             follower.poll()
             self.assertEqual(m.state, 'stuck')
-            log.unlink(); log.write_text('')
+            log.unlink()
+            log.write_text('')
             follower.poll()
             self.assertEqual(m.state, 'idle')
 
@@ -85,6 +86,7 @@ class RuleTests(unittest.TestCase):
             rules.write_text('[General]\nOrder=other\n\n[other]\nwmclass=x\n')
             self.assertFalse(pc.rule_installed(rules))
             commands = []
+
             def run(cmd, **_):
                 commands.append(cmd)
                 if cmd[0] == 'kwriteconfig6' and cmd[-1] != '--delete':
@@ -112,7 +114,7 @@ class ApiTests(unittest.TestCase):
             result = self.client.call('POST', '/screens/transport', body)
             self.assertTrue(result['measured'])
             self.assertEqual(result['usable_mbps'], 200)
-            self.assertEqual(json.loads((self.tmp/'screens_transport.json').read_text()), result)
+            self.assertEqual(json.loads((self.tmp / 'screens_transport.json').read_text()), result)
             with self.assertRaisesRegex(ValueError, 'Invalid'):
                 self.client.call('POST', '/screens/transport', {'links': [{'connected': True, 'name': 'Adapter', 'ping_ms': -1}]})
             self.assertEqual(self.client.call('GET', '/screens/transport')['active_links'], 1)
@@ -138,27 +140,27 @@ class ApiTests(unittest.TestCase):
                         self.service.handle('POST', path, body)
 
     def test_screens_controls_are_validated_and_never_open_an_openvr_client(self):
-        receipt={'connected':True,'features':{'curvature':True}}
-        settings={'schema_version':1,'screens':[]}
-        with patch.object(pc.screensctl,'read_config',return_value=settings),patch.object(pc.screensctl,'status',return_value=receipt), \
-                patch.object(pc.screensctl,'configure',return_value=settings) as configure:
-            self.assertEqual(self.service.handle('GET','/screens/controls',{}),
-                             {'settings':settings,'status':{**receipt,'platform':'linux','steamvr_running':True},
-                              'budget':self.service.monitor_budget(),'links':[],'closed':None})
-            body={'action':'set','screen':'monitor-1','settings':{'curvature':0.15}}
-            self.assertEqual(self.service.handle('POST','/screens/control',body)['settings'],settings)
-            configure.assert_called_once_with('set',screen='monitor-1',value=None,settings={'curvature':0.15})
-            for action in ('pause','resume','link','unlink'):
-                self.service.handle('POST','/screens/control',{'action':action,'screen':'monitor-0'} if action in ('link','unlink') else {'action':action})
-            for action in ('enable','disable','register','launch','quit','arbitrary'):
-                with self.subTest(action=action),self.assertRaises(ValueError):
-                    self.service.handle('POST','/screens/control',{'action':action})
+        receipt = {'connected': True, 'features': {'curvature': True}}
+        settings = {'schema_version': 1, 'screens': []}
+        with patch.object(pc.screensctl, 'read_config', return_value=settings), patch.object(pc.screensctl, 'status', return_value=receipt), \
+                patch.object(pc.screensctl, 'configure', return_value=settings) as configure:
+            self.assertEqual(self.service.handle('GET', '/screens/controls', {}),
+                             {'settings': settings, 'status': {**receipt, 'platform': 'linux', 'steamvr_running': True},
+                              'budget': self.service.monitor_budget(), 'links': [], 'closed': None})
+            body = {'action': 'set', 'screen': 'monitor-1', 'settings': {'curvature': 0.15}}
+            self.assertEqual(self.service.handle('POST', '/screens/control', body)['settings'], settings)
+            configure.assert_called_once_with('set', screen='monitor-1', value=None, settings={'curvature': 0.15})
+            for action in ('pause', 'resume', 'link', 'unlink'):
+                self.service.handle('POST', '/screens/control', {'action': action, 'screen': 'monitor-0'} if action in ('link', 'unlink') else {'action': action})
+            for action in ('enable', 'disable', 'register', 'launch', 'quit', 'arbitrary'):
+                with self.subTest(action=action), self.assertRaises(ValueError):
+                    self.service.handle('POST', '/screens/control', {'action': action})
         # SteamVR closed: the list's data comes with the settings (screensctl.closed_workspace).
         self.vr['down'] = True
-        with patch.object(pc.screensctl,'read_config',return_value=settings),patch.object(pc.screensctl,'status',return_value={'connected':False}), \
-                patch.object(pc.screensctl,'closed_workspace',return_value={'displays':[]}) as away:
-            report = self.service.handle('GET','/screens/controls',{})
-            self.assertEqual(report['closed'],{'displays':[]})
+        with patch.object(pc.screensctl, 'read_config', return_value=settings), patch.object(pc.screensctl, 'status', return_value={'connected': False}), \
+                patch.object(pc.screensctl, 'closed_workspace', return_value={'displays': []}) as away:
+            report = self.service.handle('GET', '/screens/controls', {})
+            self.assertEqual(report['closed'], {'displays': []})
             self.assertFalse(report['status']['steamvr_running'])
             away.assert_called_once_with(settings)
 
@@ -172,7 +174,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.vr['calls'], [])
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         (self.tmp / 'log.txt').write_text(HANG)
         self.service = pc.Service('secret-token-0123456789abcdef', self.tmp / 'log.txt', self.tmp / 'rules', self.tmp)
@@ -183,12 +186,14 @@ class ApiTests(unittest.TestCase):
                    'saves': True}
         self.service.steam = self.tmp / 'Steam'
         (self.service.steam / 'config').mkdir(parents=True)
+
         def save():
             saved = {}
             for (section, key), value in self.vr['store'].items():
                 saved.setdefault(section, {})[key] = value
             (self.service.steam / 'config' / 'steamvr.vrsettings').write_text(json.dumps(saved))
         save()
+
         def fake_call(ops):
             self.vr['calls'].append(ops)
             if self.vr['down']:
@@ -335,6 +340,7 @@ class ApiTests(unittest.TestCase):
 
     def test_vr_devices_endpoint_is_cached_and_survives_steamvr_down(self):
         calls = []
+
         def tracked():
             calls.append(1)
             if len(calls) > 1:
@@ -352,7 +358,8 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(len(calls), 2, 'nothing is started while SteamVR is not running')
 
     def test_unreachable_is_connection_error(self):
-        self.server.shutdown(); self.server.server_close()
+        self.server.shutdown()
+        self.server.server_close()
         with self.assertRaises(ConnectionError):
             self.client.call('GET', '/status')
 
@@ -382,7 +389,8 @@ class EncryptedTransportTests(unittest.TestCase):
     """From the network the companion speaks TLS with a pinned certificate; the token never goes in the clear."""
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         self.cert, self.key = self.tmp / 'tls.crt', self.tmp / 'tls.key'
         context = pc.tls_context(self.cert, self.key)
@@ -509,7 +517,8 @@ class EncryptedTransportTests(unittest.TestCase):
 
 class AutoRepairTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / 'auto_repair.json'
         self.games = []
         self.auto = pc.AutoRepair(self.path, games=lambda: self.games)
@@ -578,14 +587,17 @@ class FakeSystem:
 
     def __init__(self, root):
         self.proc, self.home, self.now, self.commands = root / 'proc', root / 'home', 0.0, []
-        self.proc.mkdir(); (self.home / '.steam').mkdir(parents=True)
+        self.proc.mkdir()
+        (self.home / '.steam').mkdir(parents=True)
         self.steam = pc.STEAM_ROOT
         self.ignores_shutdown = True
         self.starts = True
         self.vr_starts = 1   # SteamVR appears after this many launch requests (0: never)
 
     def add(self, pid, exe, unit):
-        d = self.proc / str(pid); d.mkdir(); (d / 'fd').mkdir()
+        d = self.proc / str(pid)
+        d.mkdir()
+        (d / 'fd').mkdir()
         (d / 'exe').symlink_to(exe)
         (d / 'cgroup').write_text('0::/user.slice/user@1000.service/app.slice/%s\n' % unit)
         (d / 'cmdline').write_bytes(b'\0'.join([str(exe).encode(), b'-pipewire', b'-vrlinkforceenable']) + b'\0')
@@ -630,7 +642,8 @@ class FakeSystem:
 
 class RepairTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         self.sys = FakeSystem(Path(tmp.name))
         steam, client = self.sys.steam, 'app-steam@c1d1.service'
         self.sys.add(100, steam / 'steamrt64/steam', client)
@@ -642,7 +655,9 @@ class RepairTests(unittest.TestCase):
         self.sys.add(301, '/usr/lib/pressure-vessel/from-host/libexec/pv-adverb', 'app-steam-app620-4.scope')
         self.sys.add(400, '/usr/bin/zsh', 'app-org.kde.konsole-1.scope')
         self.args = Path(tempfile.mkdtemp(dir=tmp.name)) / 'args.json'
-        patcher = patch.object(pc, 'ARGS_FILE', self.args); patcher.start(); self.addCleanup(patcher.stop)
+        patcher = patch.object(pc, 'ARGS_FILE', self.args)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def alive(self):
         return sorted(int(d.name) for d in self.sys.proc.iterdir())
@@ -720,9 +735,11 @@ class RepairTests(unittest.TestCase):
 
 class ShareGrantTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         self.steam = Path(tmp.name)
-        config = self.steam / 'userdata/42/config'; config.mkdir(parents=True)
+        config = self.steam / 'userdata/42/config'
+        config.mkdir(parents=True)
         (config / 'localconfig.vdf').write_text('"streaming_v2"\n{\n\t\t"DesktopCaptureRestoreToken"\t\t"QJcs7r_knn3x8hJej08ShA"\n}\n')
         self.store = {'QJcs7r_knn3x8hJej08ShA': {'': 'yes'}}
         self.calls = []
@@ -789,8 +806,10 @@ class TweaksRpcTests(unittest.IsolatedAsyncioTestCase):
             app = FrameWork(Store(Path(tmp) / 'layout.json'))
             calls = []
             app.pc.call = lambda method, path, body=None: calls.append((method, path, body)) or {}
+
             async def pc_status():
                 return {'paired': True, 'status': {'games': []}}
+
             async def frame_vr_settings():
                 return {'values': None}
             app.pc_status = pc_status
@@ -808,9 +827,11 @@ class TweaksRpcTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             app = FrameWork(Store(Path(tmp) / 'layout.json'))
             app.publish = lambda: asyncio.sleep(0)
+
             def frame_down(ops):
                 raise RuntimeError('SteamVR is not running')
             app.frame_vr.call = frame_down
+
             async def not_streaming():
                 return {'active': False, 'links': 0}
             app.streaming_active = not_streaming
@@ -822,10 +843,11 @@ class TweaksRpcTests(unittest.IsolatedAsyncioTestCase):
             # Tweaks' settings are in Settings and Controls now: a saved Tweaks switch turns nothing off.
             await app.rpc('main', {'action': 'set_module_enabled', 'arg': {'module_id': 'tweaks', 'enabled': False}})
             self.assertEqual((await app.rpc('main', {'action': 'tweaks_status'}))['paired'], False)
-            self.assertEqual((await app.rpc('main', {'action': 'settings_status'}))['streaming'],{'active':False,'links':0})
-            writes=[];app.frame_vr.write=lambda name,value:writes.append((name,value))
-            await app.rpc('main',{'action':'set_vr_setting','arg':{'name':'eye_tracking','value':False}})
-            self.assertEqual(writes,[('eye_tracking',False)],'Settings remain usable when the Tweaks module is off')
+            self.assertEqual((await app.rpc('main', {'action': 'settings_status'}))['streaming'], {'active': False, 'links': 0})
+            writes = []
+            app.frame_vr.write = lambda name, value: writes.append((name, value))
+            await app.rpc('main', {'action': 'set_vr_setting', 'arg': {'name': 'eye_tracking', 'value': False}})
+            self.assertEqual(writes, [('eye_tracking', False)], 'Settings remain usable when the Tweaks module is off')
             self.assertFalse(app.state()['pc_desktop']['stuck'])
 
 

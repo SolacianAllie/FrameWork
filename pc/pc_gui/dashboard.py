@@ -474,6 +474,7 @@ class DashboardMixin:
                 if held is not None:
                     held['after'] = getattr(self, 'dashboard_requests', 0)
             self.refresh_dashboard_widgets()  # (after any reading already on its way)
+
         def failed(exc):
             self.message.setText('Frame: ' + str(exc)[:160])
             if hold:
@@ -530,6 +531,7 @@ class DashboardMixin:
         for name, item in self.dashboard_widget_cards.items():
             if name in self.fixed_cards or name == 'clipboard':
                 continue  # These widgets have their own update signals.
+
             def show(key, text, percent=None, card=item, tip=''):
                 value, bar = card.readings[key]
                 value.setText(text)
@@ -538,6 +540,7 @@ class DashboardMixin:
                     bar.setVisible(percent is not None)
                     if percent is not None:
                         bar.setValue(max(0, min(100, round(percent))))
+
             def turn(key, on, enabled=True, card=item):
                 held = card.holding.get(key)
                 if held is not None and held['after'] is not None and seen > held['after']:
@@ -546,6 +549,7 @@ class DashboardMixin:
                 with QSignalBlocker(card.switches[key]):
                     card.switches[key].setChecked(held['value'] if held is not None else on is True)
                 card.switches[key].setEnabled(enabled)
+
             def choose(picker, choices, selected):
                 with QSignalBlocker(picker):
                     current = [(picker.itemText(i), picker.itemData(i)) for i in range(picker.count())]
@@ -775,18 +779,22 @@ class DashboardMixin:
         self.dashboard_refreshing = True
         # Numbered, so a switch held after a change knows which readings came after it (_widget_rpc).
         self.dashboard_requests = number = getattr(self, 'dashboard_requests', 0) + 1
+
         def again():
             self.dashboard_refreshing = False
             if getattr(self, 'dashboard_refresh_again', False):
                 self.refresh_dashboard_widgets()
+
         def finished(value):
             if isinstance(value, dict):
                 self.dashboard_live = value
             self.dashboard_seen = number
             self._update_dashboard_widgets()
             again()
+
         def failed(error):
             again()
+
         def older(error):
             # A Frame from before Capture's (or Playspaces') widget: everything else it can answer.
             if any(n in requested for n in NEWER_WIDGETS) and 'Invalid dashboard widgets' in str(error):

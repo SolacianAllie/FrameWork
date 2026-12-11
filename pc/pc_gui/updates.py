@@ -27,6 +27,7 @@ class UpdatesMixin:
         page, layout = self._settings_column()
         group = SettingsGroup('FrameWork')
         repo = f'https://github.com/{REPO}'
+
         def link(label, url):
             widget = QLabel(f'<a href="{url}">{label}</a>')
             widget.setOpenExternalLinks(True)

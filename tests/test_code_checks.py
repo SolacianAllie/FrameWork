@@ -58,5 +58,21 @@ re.compile('x')
         self.assertEqual(set(check_code.unused_imports('x.py', source)), {'os', 'json'})
 
 
+    def test_one_statement_per_line(self):
+        source = """a = 1; b = 2
+if a: b = 3
+for x in (): pass
+try: a = 4
+except ValueError: pass
+else: a = 5
+if a:
+    b = 6
+else:
+    b = 7
+text = 'x; y: z'
+f = lambda v: v
+"""
+        self.assertEqual(check_code.crowded_lines('x.py', source), [1, 2, 3, 4, 5, 6])
+
 if __name__ == '__main__':
     unittest.main()

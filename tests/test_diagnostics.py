@@ -24,10 +24,14 @@ class CollectorTests(unittest.TestCase):
             sys_root = Path(tmp)
             gauge = sys_root / 'class/power_supply/max1720x_bat'
             charger = sys_root / 'class/power_supply/pm8550b-charger'
-            gauge.mkdir(parents=True); charger.mkdir(parents=True)
-            (gauge / 'type').write_text('Battery\n'); (charger / 'type').write_text('Unknown\n')
+            gauge.mkdir(parents=True)
+            charger.mkdir(parents=True)
+            (gauge / 'type').write_text('Battery\n')
+            (charger / 'type').write_text('Unknown\n')
+
             def reading(capacity, status, online):
-                (gauge / 'capacity').write_text(f'{capacity}\n'); (gauge / 'status').write_text(status + '\n')
+                (gauge / 'capacity').write_text(f'{capacity}\n')
+                (gauge / 'status').write_text(status + '\n')
                 (charger / 'online').write_text(online + '\n')
                 return _battery(sys_root)
             paused = reading(97, 'Discharging', '1')
@@ -64,6 +68,7 @@ class CollectorTests(unittest.TestCase):
             (gpu_debug / 'name').write_text('msm dev=ae01000.display-controller\n')
             (gpu_debug / 'load').write_text('37\n')
             Result = namedtuple('Result', 'returncode stdout')
+
             def runner(args, **kwargs):
                 self.assertEqual(args, ['iw', 'dev', 'wlan0', 'link'])
                 return Result(0, 'Connected to aa:bb\n freq: 5500.0\n signal: -41 dBm\n'
@@ -71,6 +76,7 @@ class CollectorTests(unittest.TestCase):
             Disk = namedtuple('Disk', 'total used free')
             storage_path = root / 'home'
             system_storage_path = root / 'system'
+
             def usage(path):
                 if path == storage_path:
                     return Disk(928 * 1024**3, 36 * 1024**3, 892 * 1024**3)
@@ -164,6 +170,7 @@ class DiagnosticRpcTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             app = FrameWork(Store(Path(tmp) / 'layout.json'))
             sent = []
+
             async def send(message):
                 sent.append(message)
             app.overlay.send = send
@@ -178,6 +185,7 @@ class DiagnosticRpcTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             app = FrameWork(Store(Path(tmp) / 'layout.json'))
             sent = []
+
             async def send(message):
                 sent.append(message)
             app.overlay.send = send
@@ -214,6 +222,7 @@ class DiagnosticRpcTests(unittest.IsolatedAsyncioTestCase):
     async def test_module_toggle_and_status_are_read_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = FrameWork(Store(Path(tmp) / 'layout.json'))
+
             async def no_publish():
                 return None
             app.publish = no_publish
@@ -286,10 +295,10 @@ class PcTabTests(unittest.TestCase):
         self.assertFalse(pc_tab_selected(1071600010, overlay))
 
     def test_stream_startup_identifies_the_headset_library_separately(self):
-        view=active_view({'keys':[],'selected':1071600011,'tabs':self.TABS,'visible':True})
+        view = active_view({'keys': [], 'selected': 1071600011, 'tabs': self.TABS, 'visible': True})
         self.assertTrue(view['pc_tab'])
-        self.assertEqual(view['headset_tab'],1071600003)
-        self.assertEqual(view['stream_session'],'1071600010,1071600011,1071600012')
+        self.assertEqual(view['headset_tab'], 1071600003)
+        self.assertEqual(view['stream_session'], '1071600010,1071600011,1071600012')
         self.assertTrue(view['visible'])
 
     def test_older_and_odd_answers(self):

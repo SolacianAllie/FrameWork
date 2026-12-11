@@ -507,6 +507,7 @@ class OfflineSync(QObject):
             # An older Frame may have created this profile before its connection dropped.
             # Confirm its saved contents before treating a duplicate-name refusal as success.
             self.sending = True
+
             def checked(status, state):
                 value = (state or {}).get('value') or {}
                 profiles = value.get('config', {}).get('modules', {}).get('customization', {}).get('profiles', [])

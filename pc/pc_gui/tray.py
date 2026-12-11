@@ -201,6 +201,7 @@ class Tray(QObject):
     def _connections(self):
         while self.server.hasPendingConnections():
             client = self.server.nextPendingConnection()
+
             def received(socket=client):
                 message = bytes(socket.readAll())
                 socket.disconnectFromServer()

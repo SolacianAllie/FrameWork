@@ -270,6 +270,7 @@ class VisorServiceTest(unittest.IsolatedAsyncioTestCase):
     async def test_bind_reads_overlapping_buttons_and_ignores_the_press_used_to_start(self):
         grip = MonitorGripInput()
         grip.connected = True
+
         def feed(hand, button, down):
             grip.ingest({'type': 'update_component_states', 'device': '/user/hand/' + hand,
                          'components': {'/input/' + button + '/click': down}})

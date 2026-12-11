@@ -78,6 +78,7 @@ NEFCON_LICENSE = ('NEFCON-LICENSE-1.21.1.txt', '6e07dc26b416c292d55516d33f0e6fbd
 SCREENS_DEFINES = ('NOMINMAX', 'UNICODE', '_UNICODE', 'WIN32_LEAN_AND_MEAN', 'QT_NO_KEYWORDS', '_WIN32_WINNT=0x0A00',
                    'WINVER=0x0A00')
 
+
 def app_files(manifest=None):
     """(source in this repository, name in the app's folder) for each line of pc/app-files.txt."""
     files = []

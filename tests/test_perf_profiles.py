@@ -37,7 +37,8 @@ def fake_sys(root):
 
 class PerfProfileTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         self.root = fake_sys(Path(tmp.name))
 
     def read(self, relative):

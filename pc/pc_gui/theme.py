@@ -16,7 +16,6 @@ from .widgets import (ACCENT_ICONS, ICON_COLOURS, OctagonButton, SeparatedTabBar
                       render_icon, themed_svg)
 
 
-
 def theme_palette(colors, palette):
     """`palette` with the system accent replaced by the theme's. KDE's Breeze style draws keyboard
     focus (a line under a focused tab's name), text selection and links in the desktop's accent
@@ -31,6 +30,7 @@ def theme_palette(colors, palette):
         palette.setColor(group, QPalette.ColorRole.Link, accent)
         palette.setColor(group, QPalette.ColorRole.Accent, accent)
     return palette
+
 
 CHEVRON = ('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">'
            '<path d="M6 9.5l6 6 6-6" fill="none" stroke="%s" stroke-width="2.6" stroke-linecap="round" '

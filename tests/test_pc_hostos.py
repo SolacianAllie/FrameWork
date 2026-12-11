@@ -75,6 +75,7 @@ class Certificate(Folder):
         client.check_hostname = False
         ours, theirs = socket.socketpair()
         done = []
+
         def accept():
             with server.wrap_socket(theirs, server_side=True) as stream:
                 done.append(stream.recv(5))
@@ -133,6 +134,7 @@ class SteamOnWindows(Folder):
                           21: apps / 'common/Great Game/bin/crash.exe', 30: self.home / 'Other/steam.exe',
                           31: self.home / 'SteamOther/x.exe'}
         saved = {name: sys.modules.pop(name, None) for name in ('winproc', 'steam_windows')}
+
         def restore():
             for name, module in saved.items():
                 sys.modules.pop(name, None)
@@ -186,6 +188,7 @@ class SteamOnWindows(Folder):
 
     def test_a_game_is_asked_to_close_before_it_is_ended(self):
         naps = []
+
         def sleep(seconds):
             naps.append(seconds)
             if len(naps) == 2:

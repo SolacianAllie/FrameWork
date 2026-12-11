@@ -15,6 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+
 def boxes(data, start=0, end=None):
     """(type, payload start, box end) for each box between start and end."""
     end = len(data) if end is None else end
@@ -60,7 +61,8 @@ def tracks(data, moov):
             if tag > 0:
                 at, length = tag + 1, 0
                 for _ in range(4):
-                    byte = data[at]; at += 1
+                    byte = data[at]
+                    at += 1
                     length = (length << 7) | (byte & 0x7f)
                     if not byte & 0x80:
                         break
@@ -92,14 +94,17 @@ def samples(data, moov):
             at = tfhd[0] + 8
             base = base_moof
             if flags & 0x1:
-                base = struct.unpack_from('>Q', data, at)[0]; at += 8
+                base = struct.unpack_from('>Q', data, at)[0]
+                at += 8
             if flags & 0x2:
                 at += 4
             duration, size = defaults.get(track_id, (0, 0))
             if flags & 0x8:
-                duration = struct.unpack_from('>I', data, at)[0]; at += 4
+                duration = struct.unpack_from('>I', data, at)[0]
+                at += 4
             if flags & 0x10:
-                size = struct.unpack_from('>I', data, at)[0]; at += 4
+                size = struct.unpack_from('>I', data, at)[0]
+                at += 4
             for run_kind, run, _run_end in boxes(data, start, end):
                 if run_kind != b'trun':
                     continue
@@ -108,16 +113,19 @@ def samples(data, moov):
                 at = run + 8
                 offset = 0
                 if run_flags & 0x1:
-                    offset = struct.unpack_from('>i', data, at)[0]; at += 4
+                    offset = struct.unpack_from('>i', data, at)[0]
+                    at += 4
                 if run_flags & 0x4:
                     at += 4
                 position = base + offset
                 for _ in range(count):
                     d, s = duration, size
                     if run_flags & 0x100:
-                        d = struct.unpack_from('>I', data, at)[0]; at += 4
+                        d = struct.unpack_from('>I', data, at)[0]
+                        at += 4
                     if run_flags & 0x200:
-                        s = struct.unpack_from('>I', data, at)[0]; at += 4
+                        s = struct.unpack_from('>I', data, at)[0]
+                        at += 4
                     if run_flags & 0x400:
                         at += 4
                     if run_flags & 0x800:

@@ -75,8 +75,10 @@ class ProfileRpcTests(unittest.IsolatedAsyncioTestCase):
     async def test_conflict_blocks_custom_cooling_but_allows_stock(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = FrameWork(Store(Path(tmp) / 'layout.json'))
+
             async def no_publish():
                 return None
+
             async def fan_conflict(fresh=False):
                 return {'fan_safe': False, 'issues': [{'name': 'Other fan override'}]}
             app.publish = no_publish
@@ -90,29 +92,33 @@ class ProfileRpcTests(unittest.IsolatedAsyncioTestCase):
     async def test_profile_and_curve_persist_and_disabling_restores_stock(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = FrameWork(Store(Path(tmp) / 'layout.json'))
+
             async def no_publish():
                 return None
+
             async def safe_conflicts(fresh=False):
                 return {'fan_safe': True, 'issues': []}
             app.publish = no_publish
             app.conflicts_status = safe_conflicts
-            await app.rpc('main', {'action':'set_cooling_profile','arg':{'profile':'quiet'}})
+            await app.rpc('main', {'action': 'set_cooling_profile', 'arg': {'profile': 'quiet'}})
             self.assertEqual(app.store.state['modules']['cooling']['profile'], 'quiet')
-            await app.rpc('main', {'action':'set_cooling_profile','arg':{'profile':'full'}})
+            await app.rpc('main', {'action': 'set_cooling_profile', 'arg': {'profile': 'full'}})
             self.assertEqual(app.store.state['modules']['cooling']['profile'], 'full')
-            await app.rpc('main', {'action':'set_cooling_curve','arg':{'points':DEFAULT_CUSTOM}})
+            await app.rpc('main', {'action': 'set_cooling_curve', 'arg': {'points': DEFAULT_CUSTOM}})
             self.assertEqual(app.store.state['modules']['cooling']['profile'], 'custom')
-            await app.rpc('main', {'action':'set_module_enabled','arg':{'module_id':'cooling','enabled':False}})
+            await app.rpc('main', {'action': 'set_module_enabled', 'arg': {'module_id': 'cooling', 'enabled': False}})
             self.assertEqual(app.store.state['modules']['cooling']['profile'], 'stock')
             with self.assertRaises(ValueError):
-                await app.rpc('main', {'action':'set_cooling_curve','arg':{'points':[[40,30]]}})
+                await app.rpc('main', {'action': 'set_cooling_curve', 'arg': {'points': [[40, 30]]}})
 
     async def test_named_fan_profiles_are_saved_chosen_and_removed(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'layout.json'
             app = FrameWork(Store(path))
+
             async def no_publish():
                 return None
+
             async def safe_conflicts(fresh=False):
                 return {'fan_safe': True, 'issues': []}
             app.publish = no_publish
@@ -151,6 +157,7 @@ class ProfileRpcTests(unittest.IsolatedAsyncioTestCase):
     async def test_panel_sides_are_saved_and_validated(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = FrameWork(Store(Path(tmp) / 'layout.json'))
+
             async def no_publish():
                 return None
             app.publish = no_publish
@@ -173,19 +180,20 @@ class ProfileRpcTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'layout.json'
             app = FrameWork(Store(path))
+
             async def no_publish():
                 return None
             app.publish = no_publish
-            app.candidates = [{'key':'stream:desktop','label':'Computer Desktop','icon':''}]
-            await app.rpc('main', {'action':'ignore_app','arg':{'key':'stream:desktop'}})
+            app.candidates = [{'key': 'stream:desktop', 'label': 'Computer Desktop', 'icon': ''}]
+            await app.rpc('main', {'action': 'ignore_app', 'arg': {'key': 'stream:desktop'}})
             self.assertEqual(Store(path).state['modules']['dock_folders']['ignored_apps'],
-                             [{'key':'stream:desktop','label':'Computer Desktop'}])
+                             [{'key': 'stream:desktop', 'label': 'Computer Desktop'}])
             with self.assertRaisesRegex(ValueError, 'Restore this app'):
-                await app.rpc('main', {'action':'add_member','arg':{
-                    'folder_id':'@panel','key':'stream:desktop'}})
-            await app.rpc('main', {'action':'restore_app','arg':{'key':'stream:desktop'}})
-            await app.rpc('main', {'action':'add_member','arg':{
-                'folder_id':'@panel','key':'stream:desktop'}})
+                await app.rpc('main', {'action': 'add_member', 'arg': {
+                    'folder_id': '@panel', 'key': 'stream:desktop'}})
+            await app.rpc('main', {'action': 'restore_app', 'arg': {'key': 'stream:desktop'}})
+            await app.rpc('main', {'action': 'add_member', 'arg': {
+                'folder_id': '@panel', 'key': 'stream:desktop'}})
             self.assertEqual(Store(path).state['modules']['dock_folders']['root_members'][0]['key'],
                              'stream:desktop')
 
@@ -208,7 +216,8 @@ class PerformanceControllerTests(unittest.TestCase):
 
     def tearDown(self):
         controller.perf_profiles = self.saved[0]
-        controller.PERFORMANCE.clear(); controller.PERFORMANCE.update(self.saved[1])
+        controller.PERFORMANCE.clear()
+        controller.PERFORMANCE.update(self.saved[1])
 
     def test_applies_once_per_change_and_retries_after_a_failure(self):
         controller.set_performance('stock')
@@ -238,6 +247,7 @@ class PerformanceRpcTests(unittest.IsolatedAsyncioTestCase):
     async def test_profile_is_validated_and_saved(self):
         with tempfile.TemporaryDirectory() as root:
             app = FrameWork(Store(Path(root) / 'layout.json'))
+
             async def send_js(*_args, **_kwargs):
                 return None
             app.send_js = send_js

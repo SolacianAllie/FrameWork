@@ -154,6 +154,7 @@ class CustomizationTest(unittest.TestCase):
     def test_custom_themes_survive_store_reload(self):
         with tempfile.TemporaryDirectory() as directory:
             store = Store(Path(directory) / 'layout.json')
+
             def update(config):
                 customization = config['modules']['customization']
                 customization['theme'] = save_theme(customization, 'Deep Blue', {'surface': '#001122'})
@@ -261,13 +262,13 @@ class CustomizationTest(unittest.TestCase):
                 remove_movie(filename, home)
 
 
-
 class RemoveMovieRPCTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name)
         self.app = FrameWork(Store(self.home / 'config.json'))
+
         async def send(which, expr, require_truthy=False):
             return True
         self.app.send_js = send
@@ -289,32 +290,40 @@ class RemoveMovieRPCTest(unittest.IsolatedAsyncioTestCase):
                 if not test.reachable:
                     raise RuntimeError('Steam account settings are unavailable')
                 return self
+
             async def __aexit__(self, *_):
                 pass
+
             async def read(self):
                 return dict(test.selected, local=[test.url])
+
             async def select(self, url, item_id='0'):
                 test.events.append(('select', url, item_id))
                 test.selected.update(path=url, id=item_id)
+
             async def owned(self):
                 if test.owned is None:
                     raise RuntimeError('Steam owned movies unavailable')
                 return [dict(item) for item in test.owned]
+
             async def download(self, item_id):
                 test.events.append(('download', item_id))
                 local = '/communityitemscache/startupmovies/%s_abc.webm' % item_id
                 next(item for item in test.owned if item['item_id'] == item_id)['local'] = local
                 return local
+
             async def remove_download(self, item_id):
                 test.events.append(('remove_download', item_id))
                 if test.selected['id'] == item_id:
                     test.selected.update(path='', id='0')
                 next(item for item in test.owned if item['item_id'] == item_id)['local'] = ''
         home = patch('framework.customization.Path.home', return_value=self.home)
-        home.start(); self.addCleanup(home.stop)
+        home.start()
+        self.addCleanup(home.stop)
         for where in ('framework.server', 'framework.rpc.appearance'):
             settings = patch(where + '.SteamMovieSettings', Settings)
-            settings.start(); self.addCleanup(settings.stop)
+            settings.start()
+            self.addCleanup(settings.stop)
 
     async def remove(self):
         return await self.app.rpc('main', {'action': 'remove_startup_movie',

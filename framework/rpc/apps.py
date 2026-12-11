@@ -121,6 +121,7 @@ class AppsActions:
                           if c['key'] == key), None)
         if candidate is None:
             raise ValueError('App is not available')
+
         def ignore(conf):
             ignored = conf['modules']['dock_folders'].setdefault('ignored_apps', [])
             if not any(item['key'] == key for item in ignored):
@@ -240,6 +241,7 @@ class AppsActions:
                 or not isinstance(path, str)):
             raise ValueError('Invalid member icon')
         icon = await asyncio.to_thread(self.icons.save, path) if path else None
+
         def set_icon(conf):
             member = next(m for m in edits.members(conf['modules'], folder_id) if m['key'] == key)
             if icon:

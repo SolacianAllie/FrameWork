@@ -162,6 +162,7 @@ class FrameLink(QObject):
         process = request.single = self._ssh(FRAME_RPC_COMMAND, SSH_SHARED)
         body = json.dumps(request.body).encode() + b'\n'
         process.started.connect(lambda: (process.write(body), process.closeWriteChannel()))
+
         def finished(code, status):
             if request.single is not process:
                 return

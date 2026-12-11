@@ -156,7 +156,8 @@ class MonitorBudgetTests(unittest.TestCase):
                 self.assertEqual(screensctl.configure('primary', screen='monitor-1')['primary_screen'], 'monitor-1')
                 self.assertEqual(screensctl.configure('set', screen='monitor-0', settings={'fps': 0})['screens'][0]['fps'], 0)
                 before = (Path(tmp) / 'screens.json').read_bytes()
-                with self.assertRaises(ValueError):screensctl.configure('set', screen='monitor-0', settings={'fps': 145})
+                with self.assertRaises(ValueError):
+                    screensctl.configure('set', screen='monitor-0', settings={'fps': 145})
                 self.assertEqual((Path(tmp) / 'screens.json').read_bytes(), before)
 
     @unittest.skipUnless(shutil.which('g++'), 'requires g++')
@@ -194,10 +195,12 @@ int main(){
 }
 '''
         with tempfile.TemporaryDirectory() as tmp:
-            cpp = Path(tmp) / 'test.cpp';cpp.write_text(source)
+            cpp = Path(tmp) / 'test.cpp'
+            cpp.write_text(source)
             binary = Path(tmp) / 'test'
-            subprocess.run(['g++', '-std=c++17', '-O2', '-I/tmp/framework-openvr-sdk', '-I'+str(ROOT/'pc/native'), str(cpp), '-o', str(binary)], check=True, capture_output=True)
+            subprocess.run(['g++', '-std=c++17', '-O2', '-I/tmp/framework-openvr-sdk', '-I' + str(ROOT / 'pc/native'), str(cpp), '-o', str(binary)], check=True, capture_output=True)
             subprocess.run([str(binary)], check=True)
 
 
-if __name__ == '__main__':unittest.main()
+if __name__ == '__main__':
+    unittest.main()

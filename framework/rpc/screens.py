@@ -1,11 +1,13 @@
 """Monitors: the PC monitor service, docking and controls, and the desktop keyboard."""
+
 import asyncio
-from ..screen_docking import validate_dock, validate_snapshot as validate_screen_docking
+from ..screen_docking import SCREEN_ACTIONS, validate_dock, validate_snapshot as validate_screen_docking
 from .common import rpc_action
 
 
 class ScreensActions:
     """FrameWork.rpc actions; see framework/rpc/__init__.py."""
+
     @rpc_action('screens_service_enabled', 'screens_service_status', which=('main',))
     async def _rpc_screens_service(self, action, arg, which):
         if action == 'screens_service_enabled':
@@ -16,16 +18,18 @@ class ScreensActions:
 
     @rpc_action('desktop_keyboard', which=('main',))
     async def _rpc_desktop_keyboard(self, action, arg, which):
-        if not isinstance(arg,dict) or set(arg)!={'on'} or type(arg['on']) is not bool:raise ValueError('Invalid keyboard request')
+        if not isinstance(arg, dict) or set(arg) != {'on'} or type(arg['on']) is not bool:
+            raise ValueError('Invalid keyboard request')
         if arg['on']:
-            live=await asyncio.to_thread(self.pc.call,'GET','/screens')
-            if not live.get('input',{}).get('desktop_keyboard'):raise ValueError('Restart SteamVR and approve desktop keyboard access in the sharing dialog')
-        await self.overlay.send({'type':'desktop_keyboard','on':arg['on']})
+            live = await asyncio.to_thread(self.pc.call, 'GET', '/screens')
+            if not live.get('input', {}).get('desktop_keyboard'):
+                raise ValueError('Restart SteamVR and approve desktop keyboard access in the sharing dialog')
+        await self.overlay.send({'type': 'desktop_keyboard', 'on': arg['on']})
         return None
 
     @rpc_action('desktop_key', which=('main',))
     async def _rpc_desktop_key(self, action, arg, which):
-        return await asyncio.to_thread(self.pc.call,'POST','/screens/keyboard',arg)
+        return await asyncio.to_thread(self.pc.call, 'POST', '/screens/keyboard', arg)
 
     @rpc_action('screens_docking', which=('main',))
     async def _rpc_screens_docking(self, action, arg, which):
@@ -37,47 +41,59 @@ class ScreensActions:
         snapshot = validate_screen_docking(reply['snapshot']) if reply.get('snapshot') is not None else None
         if reply['available'] and (snapshot is None or not snapshot['targets']):
             raise ValueError('Available PC monitors require valid geometry')
-        return {'available': reply['available'], 'snapshot': snapshot, 'frame_attachment_ready': False,
-                'reason': 'Choose a target in Monitors to establish a PC-to-Frame mapping.'}
+        return {
+            'available': reply['available'],
+            'snapshot': snapshot,
+            'frame_attachment_ready': False,
+            'reason': 'Choose a target in Monitors to establish a PC-to-Frame mapping.',
+        }
 
     @rpc_action('screens_action', 'screens_status', which=('main',))
     async def _rpc_screens(self, action, arg, which):
-        if not self.store.state['modules'].get('screens',{'enabled':True})['enabled']:
+        if not self.store.state['modules'].get('screens', {'enabled': True})['enabled']:
             raise ValueError('Monitors is turned off')
-        if action=='screens_status':
-            reply=await asyncio.to_thread(self.pc.call,'GET','/screens/controls')
-            grip=getattr(self,'monitor_grip',None)
-            return {**reply,'dock':validate_dock(self.store.state['modules'].get('screens',{}).get('dock',{})),
-                    'dock_status':self.monitor_dock_status,
-                    'headset_input':grip.status(self.overlay.monitor_tracking or {}) if grip else None}
-        if (not isinstance(arg,dict) or set(arg)-{'action','screen','value','settings'} or
-                arg.get('action') not in ('show','hide','lock','scale','set','select','virtual_add','link','unlink','pause','resume','resolution','vertical_curve','remove','primary','budget','center_view','restore','virtual_cancel')):
+        if action == 'screens_status':
+            reply = await asyncio.to_thread(self.pc.call, 'GET', '/screens/controls')
+            grip = getattr(self, 'monitor_grip', None)
+            return {
+                **reply,
+                'dock': validate_dock(self.store.state['modules'].get('screens', {}).get('dock', {})),
+                'dock_status': self.monitor_dock_status,
+                'headset_input': grip.status(self.overlay.monitor_tracking or {}) if grip else None,
+            }
+        if (
+            not isinstance(arg, dict)
+            or set(arg) - {'action', 'screen', 'value', 'settings'}
+            or arg.get('action') not in SCREEN_ACTIONS
+        ):
             raise ValueError('Invalid monitor control')
-        return await asyncio.to_thread(self.pc.call,'POST','/screens/control',arg)
+        return await asyncio.to_thread(self.pc.call, 'POST', '/screens/control', arg)
 
     @rpc_action('screens_snap', which=('main',))
     async def _rpc_screens_snap(self, action, arg, which):
-        dock=validate_dock(self.store.state['modules'].get('screens',{}).get('dock',{}))
+        dock = validate_dock(self.store.state['modules'].get('screens', {}).get('dock', {}))
         if arg.get('component') == 'panel':
-            if dock['bar_screen'] is None and dock['screen'] and dock['bar'] in ('left','center','right','across'):
-                dock['bar_screen']=dock['screen']
+            if dock['bar_screen'] is None and dock['screen'] and dock['bar'] in ('left', 'center', 'right', 'across'):
+                dock['bar_screen'] = dock['screen']
             elif dock['screen'] is None and dock['bar_screen'] is None and not dock['bar'].startswith('steam-'):
-                dock['bar']='free'
-            dock.update(screen=arg.get('screen'),side=arg.get('side',dock['side']))
+                dock['bar'] = 'free'
+            dock.update(screen=arg.get('screen'), side=arg.get('side', dock['side']))
         elif arg.get('component') == 'bar':
-            dock.update(bar_screen=arg.get('screen'),bar=arg.get('bar','free'))
-        else:raise ValueError('Invalid monitor attachment component')
-        return await self.rpc('main',{'action':'screens_dock','arg':dock})
+            dock.update(bar_screen=arg.get('screen'), bar=arg.get('bar', 'free'))
+        else:
+            raise ValueError('Invalid monitor attachment component')
+        return await self.rpc('main', {'action': 'screens_dock', 'arg': dock})
 
     @rpc_action('screens_dock', which=('main',))
     async def _rpc_screens_dock(self, action, arg, which):
-        if not self.store.state['modules'].get('screens',{'enabled':True})['enabled']:
+        if not self.store.state['modules'].get('screens', {'enabled': True})['enabled']:
             raise ValueError('Monitors is turned off')
-        dock=validate_dock(arg)
-        self.store.mutate(lambda conf:conf['modules'].setdefault('screens',{'enabled':True}).update(dock=dock))
+        dock = validate_dock(arg)
+        self.store.mutate(lambda conf: conf['modules'].setdefault('screens', {'enabled': True}).update(dock=dock))
         # A drag changes selection without invalidating the session's measured alignment.
-        self.monitor_dock_status={'ready':False,'reason':'Aligning monitors…' if dock['screen'] else ''}
+        self.monitor_dock_status = {'ready': False, 'reason': 'Aligning monitors…' if dock['screen'] else ''}
         # The watcher sends fresh, calibrated targets without blanking an existing attachment.
-        if dock['screen']:await self.overlay.scene(opened=True)
+        if dock['screen']:
+            await self.overlay.scene(opened=True)
         await self.publish()
-        return {'dock':dock,'dock_status':self.monitor_dock_status}
+        return {'dock': dock, 'dock_status': self.monitor_dock_status}

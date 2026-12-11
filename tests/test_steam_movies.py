@@ -17,16 +17,19 @@ class MovieSettingTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_select_requires_discovery_and_rolls_back_on_failure(self):
         url = '/uioverrides/movies/test.webm'
+
         class Fake(SteamMovieSettings):
             def __init__(self):
-                self.state = {'path':'', 'id':'0', 'shuffle':True, 'local':[url]}
+                self.state = {'path': '', 'id': '0', 'shuffle': True, 'local': [url]}
                 self.fail_path = False
+
             async def read(self):
                 return dict(self.state)
+
             async def write(self, field, value):
                 if field == SETTING_PATH and value == url and self.fail_path:
                     raise RuntimeError('failed')
-                self.state[{SETTING_ID:'id', SETTING_PATH:'path', SETTING_SHUFFLE:'shuffle'}[field]] = value
+                self.state[{SETTING_ID: 'id', SETTING_PATH: 'path', SETTING_SHUFFLE: 'shuffle'}[field]] = value
         settings = Fake()
         with self.assertRaises(ValueError):
             await settings.select('/uioverrides/movies/unknown.webm')
@@ -42,17 +45,20 @@ class MovieSettingTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_failed_restore_still_restores_other_fields_and_keeps_the_original_error(self):
         url = '/uioverrides/movies/test.webm'
+
         class Fake(SteamMovieSettings):
             def __init__(self):
-                self.state = {'path':'/uioverrides/movies/old.webm', 'id':'0', 'shuffle':False, 'local':[url]}
+                self.state = {'path': '/uioverrides/movies/old.webm', 'id': '0', 'shuffle': False, 'local': [url]}
                 self.writes = []
+
             async def read(self):
                 return dict(self.state, path='/uioverrides/movies/wrong.webm') if self.writes else dict(self.state)
+
             async def write(self, field, value):
                 self.writes.append((field, value))
                 if field == SETTING_ID and len(self.writes) > 3:
                     raise RuntimeError('restore id failed')
-                self.state[{SETTING_ID:'id', SETTING_PATH:'path', SETTING_SHUFFLE:'shuffle'}[field]] = value
+                self.state[{SETTING_ID: 'id', SETTING_PATH: 'path', SETTING_SHUFFLE: 'shuffle'}[field]] = value
         settings = Fake()
         with self.assertRaisesRegex(RuntimeError, 'did not retain'), self.assertLogs('framework', 'WARNING'):
             await settings.select(url)
@@ -83,11 +89,14 @@ class MovieSettingTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_owned_selection_requires_steams_download_and_writes_the_item_id(self):
         url = '/communityitemscache/startupmovies/26962494458_abc.webm'
+
         class Fake(SteamMovieSettings):
             def __init__(self):
                 self.state = {'path': '', 'id': '0', 'shuffle': True, 'local': [], 'downloaded': []}
+
             async def read(self):
                 return dict(self.state)
+
             async def write(self, field, value):
                 self.state[{SETTING_ID: 'id', SETTING_PATH: 'path', SETTING_SHUFFLE: 'shuffle'}[field]] = value
         settings = Fake()

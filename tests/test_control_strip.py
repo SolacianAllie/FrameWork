@@ -15,11 +15,13 @@ class ConfigTests(unittest.TestCase):
         data = config.default()
         self.assertEqual(data['modules']['control_strip'], {'enabled': True, 'collapsed': False, 'hide_tray': True})
         config.validate(data)
-        older = copy.deepcopy(data); del older['modules']['control_strip']
+        older = copy.deepcopy(data)
+        del older['modules']['control_strip']
         config.validate(older)
         for bad in ({'enabled': 'yes'}, {'enabled': True, 'collapsed': 1}, {'enabled': True, 'extra': 1},
                     {'enabled': True, 'hide_tray': 'no'}, []):
-            broken = copy.deepcopy(data); broken['modules']['control_strip'] = bad
+            broken = copy.deepcopy(data)
+            broken['modules']['control_strip'] = bad
             with self.assertRaisesRegex(ValueError, 'Control Strip'):
                 config.validate(broken)
 
@@ -32,11 +34,14 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
         self.app.steam_audio.evaluate = AsyncMock(return_value=None)
         self.app.publish = lambda: asyncio.sleep(0)
         self.reads = []
+
         async def frame_vr():
             self.reads.append('frame')
             return {'values': {'eye_tracking': True}}
+
         async def pc_status():
             return {'paired': True, 'status': {'vr': {'values': {'multilink': False}}}}
+
         async def devices_state(tracked=True):
             self.assertFalse(tracked, 'the strip never reads tracked devices')
             return {'available': True, 'enabled': True, 'paired': [{'connected': True}, {'connected': False}]}
@@ -44,14 +49,17 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
         self.app.pc_status = pc_status
         self.app.devices.state = devices_state
         self.radio_calls = []
+
         async def radio_state():
             self.reads.append('radios')
             return {'wifi': True, 'airplane': False}
+
         async def radio_set(name, enabled):
             self.radio_calls.append((name, enabled))
         self.app.radios.state = radio_state
         self.app.radios.set = radio_set
         self.js = []
+
         async def send_js(which, expression, require_truthy=False):
             self.js.append((which, expression))
             return True
@@ -63,19 +71,19 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
     async def test_current_steam_audio_channels_drive_the_matching_controls(self):
         from unittest.mock import AsyncMock, patch
         from framework.steam_audio import READ
-        values={'main':{'available':True,'muted':False,'volume':.71},
-                'mirror':{'available':True,'muted':False,'volume':.45},
-                'microphone':{'available':True,'muted':True,'volume':1}}
-        self.app.steam_audio.evaluate=AsyncMock(side_effect=lambda expression:values if expression==READ else True)
-        state=await self.app.rpc('main',{'action':'strip_status'})
-        self.assertEqual(state['audio'],{'available':True,'muted':False,'volume':71,'backend':'steam_vr'})
-        self.assertEqual(state['audio_mirror']['volume'],45)
+        values = {'main': {'available': True, 'muted': False, 'volume': .71},
+                'mirror': {'available': True, 'muted': False, 'volume': .45},
+                'microphone': {'available': True, 'muted': True, 'volume': 1}}
+        self.app.steam_audio.evaluate = AsyncMock(side_effect=lambda expression: values if expression == READ else True)
+        state = await self.app.rpc('main', {'action': 'strip_status'})
+        self.assertEqual(state['audio'], {'available': True, 'muted': False, 'volume': 71, 'backend': 'steam_vr'})
+        self.assertEqual(state['audio_mirror']['volume'], 45)
         self.assertTrue(state['microphone']['muted'])
         with patch('framework.server.audio.set_volume') as legacy:
-            for name,method in (('volume','SetMainVolumeSettings'),('mirror_volume','SetAudioMirrorVolumeSettings'),('mic_volume','SetMicrophoneVolumeSettings')):
-                reply=await self.app.rpc('main',{'action':'strip_action','arg':{'name':name,'value':42,'live':True}})
-                self.assertEqual(reply,{'volume':42})
-                self.assertIn(method,self.app.steam_audio.evaluate.call_args.args[0])
+            for name, method in (('volume', 'SetMainVolumeSettings'), ('mirror_volume', 'SetAudioMirrorVolumeSettings'), ('mic_volume', 'SetMicrophoneVolumeSettings')):
+                reply = await self.app.rpc('main', {'action': 'strip_action', 'arg': {'name': name, 'value': 42, 'live': True}})
+                self.assertEqual(reply, {'volume': 42})
+                self.assertIn(method, self.app.steam_audio.evaluate.call_args.args[0])
             legacy.assert_not_called()
 
     async def test_mirror_audio_switches_the_paired_pcs_loopback(self):
@@ -84,9 +92,11 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
             'main': {'available': True, 'muted': False, 'volume': .5}, 'mirror': {'available': False, 'muted': False, 'volume': 0},
             'microphone': {'available': True, 'muted': False, 'volume': 1}})
         calls = []
+
         class PC:
             def paired(self):
                 return True
+
             def call(self, method, path, body=None):
                 calls.append((method, path, body))
                 return {'on': body['enabled'], 'active': body['enabled'], 'speakers': 'FiiO K5 Pro', 'reason': ''}
@@ -105,9 +115,11 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_the_pc_keyboard_action_switches_keyboard_to_frame(self):
         calls = []
+
         class PC:
             def paired(self):
                 return True
+
             def call(self, method, path, body=None):
                 calls.append((method, path, body))
                 return {'on': body['on']}
@@ -173,6 +185,7 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, 'Confirm'):
             await self.app.rpc('main', {'action': 'strip_action', 'arg': {'name': 'stop_streaming'}})
         pressed = []
+
         async def fake_press(open_popup):
             await open_popup()
             pressed.append(True)
@@ -181,6 +194,7 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
             await self.app.rpc('main', {'action': 'strip_action', 'arg': {'name': 'stop_streaming', 'confirm': True}})
         self.assertEqual(pressed, [True])
         self.assertEqual(self.js[-1], ('bar', 'window.FrameWorkBar&&FrameWorkBar.pressTray("streaming")'))
+
         async def missing(open_popup):
             return False
         with patch('framework.rpc.strip.press_stop', missing):
@@ -197,6 +211,7 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
             {'name': 'Bad', 'id': '1; alert(1)', 'status': 'Connected', 'vr': True}]),
             [{'name': 'Desk-PC', 'id': '5780172204865573184', 'online': True},
              {'name': 'Laptop', 'id': '12', 'online': False}])
+
         async def hosts():
             return [{'name': 'Desk-PC', 'id': '57', 'online': True}]
         with patch('framework.server.read_hosts', hosts):
@@ -204,6 +219,7 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status['stream']['hosts'], [{'name': 'Desk-PC', 'id': '57', 'online': True}])
         self.assertFalse(status['stream']['active'])
         started = []
+
         async def start(client):
             started.append(client)
         with patch('framework.rpc.strip.start_stream', start):
@@ -217,12 +233,14 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import patch
         from framework import stream_indicator
         sent = []
+
         async def evaluate(tab, expression):
             sent.append(expression)
             if expression == stream_indicator.HOSTS_EXPRESSION:
                 return [{'name': 'Desk-PC', 'id': '57', 'status': 'Connected', 'vr': True},
                         {'name': 'Laptop', 'id': '12', 'status': 'Offline', 'vr': True}]
             return True
+
         async def shared():
             return {'webSocketDebuggerUrl': 'ws://x'}
         with patch.object(stream_indicator, '_evaluate', evaluate), patch.object(stream_indicator, '_shared', shared):
@@ -234,15 +252,18 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_volume_actions_are_validated(self):
         calls = []
+
         def runner(command, **_):
             calls.append(command)
+
             class Result:
                 returncode = 0
                 stdout = 'Volume: 0.40 [MUTED]\n'
             return Result()
         from framework import audio
         self.assertEqual(audio.status(runner), {'available': True, 'volume': 40, 'muted': True})
-        audio.set_volume(65, runner); audio.set_muted(False, runner)
+        audio.set_volume(65, runner)
+        audio.set_muted(False, runner)
         self.assertEqual(calls[1:], [['wpctl', 'set-volume', '@DEFAULT_AUDIO_SINK@', '0.65'],
                                      ['wpctl', 'set-mute', '@DEFAULT_AUDIO_SINK@', '0']])
         for bad in (-1, 101, '50', True):
@@ -300,7 +321,6 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
             await self.app.rpc('bar', {'action': 'strip_status'})
 
 
-
 @unittest.skipUnless(__import__('shutil').which('node'), 'node is required to run the Steam-side script')
 class RadioScriptTests(unittest.TestCase):
     def test_reads_and_sets_through_steam(self):
@@ -326,6 +346,7 @@ console.log(JSON.stringify({out, calls}));
     def test_validation(self):
         from framework.radios import Radios
         sent = []
+
         async def evaluate(expr):
             sent.append(expr)
             return 'ok'
@@ -362,9 +383,11 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import patch
         from framework import notifications
         sent = []
+
         async def evaluate(tab, expression):
             sent.append(expression)
             return True
+
         async def shared():
             return {'webSocketDebuggerUrl': 'ws://x'}
         with patch.object(notifications, '_evaluate', evaluate), patch.object(notifications, '_shared', shared):
@@ -388,9 +411,11 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
         from framework import notifications
         sent = []
         item = {'type': 5, 'body': '{"requestor_id":1}', 'steamid': '76561198000000001'}
+
         async def evaluate(tab, expression):
             sent.append(expression)
             return item if len(sent) == 1 else True
+
         async def shared():
             return {'webSocketDebuggerUrl': 'ws://x'}
         with patch.object(notifications, '_evaluate', evaluate), patch.object(notifications, '_shared', shared):
@@ -399,7 +424,8 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('store.MarkItemRead("42")', sent[1])
         self.assertIn('nav.SteamWeb(target.url)', sent[1])
         self.assertIn('"https://steamcommunity.com/profiles/76561198000000001/friends/pending"', sent[1])
-        sent.clear(); item = None
+        sent.clear()
+        item = None
         with patch.object(notifications, '_evaluate', evaluate), patch.object(notifications, '_shared', shared):
             with self.assertRaises(ValueError):
                 await notifications.act('view', '42')
@@ -425,14 +451,17 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
     def test_microphone_uses_the_default_source(self):
         from framework import audio
         calls = []
+
         def runner(command, **_):
             calls.append(command)
+
             class Result:
                 returncode = 0
                 stdout = 'Volume: 0.80\n'
             return Result()
         self.assertEqual(audio.status(runner, target=audio.SOURCE), {'available': True, 'volume': 80, 'muted': False})
-        audio.set_volume(30, runner, target=audio.SOURCE); audio.set_muted(True, runner, target=audio.SOURCE)
+        audio.set_volume(30, runner, target=audio.SOURCE)
+        audio.set_muted(True, runner, target=audio.SOURCE)
         self.assertEqual(calls, [['wpctl', 'get-volume', '@DEFAULT_AUDIO_SOURCE@'],
                                  ['wpctl', 'set-volume', '@DEFAULT_AUDIO_SOURCE@', '0.30'],
                                  ['wpctl', 'set-mute', '@DEFAULT_AUDIO_SOURCE@', '1']])
@@ -446,6 +475,7 @@ class ClockSizeTests(unittest.IsolatedAsyncioTestCase):
         from framework.server import FrameWork
         with tempfile.TemporaryDirectory() as tmp:
             app = FrameWork(Store(Path(tmp) / 'layout.json'))
+
             async def publish():
                 return None
             app.publish = publish

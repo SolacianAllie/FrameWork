@@ -168,6 +168,8 @@ def save_screenshot(name, data, root=None):
         raise ValueError('Too many screenshots of that name')
     storage.write_bytes(target, data, mode=0o644)  # the user's own pictures
     return {'saved': str(target), 'new': True}
+
+
 STEAM_ROOT = hostos.steam_root()
 LOG = STEAM_ROOT / 'logs/console-linux.txt'
 RULES = CONFIG / 'kwinrulesrc'
@@ -200,11 +202,6 @@ def switch_value(body, exact=False):
     if type(body.get('enabled')) is not bool or (exact and set(body) != {'enabled'}):
         raise ValueError('enabled must be true or false')
     return body['enabled']
-
-
-SCREEN_ACTIONS = ('show', 'hide', 'lock', 'scale', 'set', 'select', 'virtual_add', 'link', 'unlink', 'pause',
-                  'resume', 'resolution', 'vertical_curve', 'remove', 'primary', 'budget', 'center_view', 'restore',
-                  'virtual_cancel')
 
 
 def stamp(text):
@@ -323,6 +320,7 @@ def set_rule(enabled, path=RULES, run=subprocess.run):
     parser = read_rules(path)
     order = [x for x in parser.get('General', 'Order', fallback='').split(',') if x and x != RULE]
     name = Path(path).name
+
     def kwrite(group, key, value=None):
         cmd = ['kwriteconfig6', '--file', name, '--group', group, '--key', key]
         cmd += ['--delete'] if value is None else [value]
@@ -1083,7 +1081,7 @@ class Service:
 
     @route('POST /screens/control')
     def _screens_control(self, body):
-        if set(body) - {'action', 'screen', 'value', 'settings'} or body.get('action') not in SCREEN_ACTIONS:
+        if set(body) - {'action', 'screen', 'value', 'settings'} or body.get('action') not in screen_docking.SCREEN_ACTIONS:
             raise ValueError('Invalid monitor control')
         screensctl.configure(body['action'], screen=body.get('screen'), value=body.get('value'),
                              settings=body.get('settings'))

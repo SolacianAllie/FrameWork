@@ -50,9 +50,11 @@ class ServerProgramTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.tmp.cleanup)
         self.app = FrameWork(Store(Path(self.tmp.name) / 'config.json'))
         self.sent, self.evaluated = [], []
+
         async def send(which, expr, require_truthy=False):
             self.sent.append((which, expr))
             return True
+
         async def evaluate(expr):
             self.evaluated.append(expr)
             if 'ScanForInstalledNonSteamApps' in expr:

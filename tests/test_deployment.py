@@ -85,23 +85,24 @@ class RuntimeTargetTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             app = FrameWork(Store(Path(tmp) / 'layout.json'))
             sent = []
+
             class MainSession:
                 async def evaluate(self, expr):
                     sent.append(expr)
                     return True
             app.sessions['main'] = MainSession()
             with patch.object(FrameWork, 'refresh_active_frame', return_value=None):
-                result = await app.rpc('bar', {'action':'toggle_menu','arg':{}})
+                result = await app.rpc('bar', {'action': 'toggle_menu', 'arg': {}})
             self.assertEqual(result, {'ok': True, 'open': True})
             self.assertEqual(sent, ['window.FrameWorkUI ? FrameWorkUI.toggleMenu() : null'])
-            result = await app.rpc('main', {'action':'menu_state','arg':{'open':False}})
+            result = await app.rpc('main', {'action': 'menu_state', 'arg': {'open': False}})
             self.assertEqual(result, {'ok': True})
 
             async def send(which, expr, require_truthy=False):
                 sent.append((which, expr))
                 return True
             app.send_js = send
-            await app.rpc('main', {'action':'menu_state','arg':{'open':False}})
+            await app.rpc('main', {'action': 'menu_state', 'arg': {'open': False}})
             self.assertEqual(sent[-1], ('bar', 'window.FrameWorkBar&&FrameWorkBar.setMenuOpen(false)'))
 
     async def test_daemon_attaches_to_exact_bar(self):
@@ -111,6 +112,7 @@ class RuntimeTargetTests(unittest.IsolatedAsyncioTestCase):
             tabs = [PreflightTests.page('valve.steam.gamepadui.barpopup.57400001', 'popup1'),
                     bar,
                     PreflightTests.page('valve.steam.gamepadui.barpopup.57400006', 'popup2')]
+
             async def stop_after_attach():
                 app.stop.set()
             with patch('framework.server.pages', new=AsyncMock(return_value=tabs)), \

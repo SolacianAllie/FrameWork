@@ -65,6 +65,7 @@ def fan_percent(pwm, maximum=MAX_PWM):
     can never show: rounded up, that is 51% (75% and 80% show)."""
     return None if pwm is None else math.ceil(pwm * 100 / maximum - 1e-9)
 
+
 PROFILE_ID = re.compile(r'^[a-z0-9]{8,32}$')
 
 
@@ -83,7 +84,8 @@ def validate_saved_profiles(profiles):
         validate_curve(profile['curve'])
         if profile['id'] in seen or profile['name'].casefold() in names:
             raise ValueError('Fan profile names must be different')
-        seen.add(profile['id']); names.add(profile['name'].casefold())
+        seen.add(profile['id'])
+        names.add(profile['name'].casefold())
     return profiles
 
 

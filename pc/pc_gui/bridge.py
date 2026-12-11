@@ -172,6 +172,7 @@ class FrameBridge(QObject):
                 path, body = '/vr-setting', {'name': arg['name'], 'value': arg.get('value')}
         if path is None:
             return False
+
         def done(data, error):
             if error:
                 self._deliver(ident, {'ok': False, 'error': error})
@@ -208,6 +209,7 @@ class FrameBridge(QObject):
         host = self.window.frame_host
         store = offline_frame(self.window)
         revision = store.revision
+
         def done(code, reply):
             self.asked.discard(number)
             if host != self.window.frame_host:
@@ -397,6 +399,7 @@ class FrameBridge(QObject):
         if target.is_file() and target.stat().st_size == size:
             ready(QUrl.fromLocalFile(str(target)).toString())
             return
+
         def copied(problem):
             try:
                 if problem:
@@ -490,6 +493,7 @@ class FrameBridge(QObject):
                 target.stat().st_size == size if size else time.time() - target.stat().st_mtime < 3600):
             self._preview_ready(movie_id, QUrl.fromLocalFile(str(target)).toString(), '')
             return
+
         def copied(problem):
             try:
                 if problem:

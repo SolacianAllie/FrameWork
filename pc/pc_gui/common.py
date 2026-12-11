@@ -181,6 +181,8 @@ def tab_order(saved):
             before = [other for other in TAB_ORDER[:index] if other in order]
             order.insert(order.index(before[-1]) + 1 if before else 0, name)
     return order
+
+
 # Tabs that show the shared Frame page (and its Refresh button).
 SHARED_PAGE_TABS = (TAB_FRAME, TAB_SETTINGS, TAB_MODULES)
 

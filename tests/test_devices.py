@@ -150,6 +150,7 @@ class VrListTests(unittest.TestCase):
     def test_unreachable_sources_only_hide_their_devices(self):
         async def evaluate(expr):
             return json.dumps({'available': False})
+
         def broken():
             raise ConnectionError('PC asleep')
         frame = [self.tracked('frame', 'headset', 'H1', 'frame_hmd')]
@@ -161,6 +162,7 @@ class VrListTests(unittest.TestCase):
 class ActionTests(unittest.IsolatedAsyncioTestCase):
     async def test_validation_and_results(self):
         sent = []
+
         async def evaluate(expr):
             sent.append(expr)
             return 'ok'
@@ -174,6 +176,7 @@ class ActionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sent, [], 'nothing reaches Steam before validation passes')
         await d.act('disconnect', 12)
         self.assertIn('bt.service["Disconnect"]({device: 12})', sent[-1])
+
         async def failing(expr):
             return 'failed:2'
         with self.assertRaisesRegex(ValueError, 'could not complete'):
@@ -186,6 +189,7 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
             app = FrameWork(Store(Path(tmp) / 'layout.json'))
             app.publish = lambda: asyncio.sleep(0)
             calls = []
+
             async def evaluate(expr):
                 calls.append(expr)
                 return json.dumps({'available': True, 'enabled': True, 'devices': []}) if 'should_hide_hint' in expr else 'ok'

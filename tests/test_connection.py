@@ -74,7 +74,8 @@ class StreamTests(unittest.TestCase):
             self.clock.now += 2
         poor = [e for e in h.events if 'Poor' in e['text']]
         self.assertEqual(len(poor), 3, 'alternating events are not the same event twice in a row')
-        h.add('stream', 'warn', 'x'); h.add('stream', 'warn', 'x')
+        h.add('stream', 'warn', 'x')
+        h.add('stream', 'warn', 'x')
         self.assertEqual(h.events[-1]['count'], 2)
         self.clock.now += connection.REPEAT + 1
         h.add('stream', 'warn', 'x')
@@ -166,7 +167,8 @@ class StorageTests(unittest.TestCase):
             clock.now += connection.RETENTION - 1000
             again = Health(path, clock=clock)
             self.assertEqual(texts(again), ['new'], 'expired and malformed events are dropped on load')
-            again.clear(); again.save()
+            again.clear()
+            again.save()
             self.assertEqual(Health(path, clock=clock).events, [])
 
     def test_bounded(self):

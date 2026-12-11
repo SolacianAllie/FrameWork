@@ -285,7 +285,6 @@ class RecorderTest(unittest.TestCase):
             self.assertEqual(sent[0]['delay'], 12, 'frames wait 0.4 s, so a blank covers them too')
             self.assertEqual(FakeGuard.released, 1, "SteamVR's own switch given back")
 
-
     def test_room_that_will_not_go_off_is_blacked_out(self):
         """Block Passthrough when SteamVR keeps the room on: black frames until it is really gone."""
         with tempfile.TemporaryDirectory() as folder:

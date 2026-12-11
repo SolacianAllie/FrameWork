@@ -282,13 +282,15 @@ class SteamVRRunningTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             proc = Path(tmp)
             for pid, name in (('100', 'bash'), ('200', 'vrcompositor'), ('self', 'python3')):
-                (proc / pid).mkdir(); (proc / pid / 'comm').write_text(name + '\n')
+                (proc / pid).mkdir()
+                (proc / pid / 'comm').write_text(name + '\n')
             self.assertTrue(steamvr_running(proc))
             # Found again from its PID alone: the other processes are not read.
             with patch.object(Path, 'iterdir', side_effect=AssertionError('scanned every process')):
                 self.assertTrue(steamvr_running(proc))
             (proc / '200' / 'comm').write_text('bash\n')  # ended; its PID reused
             self.assertFalse(steamvr_running(proc))
-            (proc / '300').mkdir(); (proc / '300' / 'comm').write_text('vrcompositor\n')
+            (proc / '300').mkdir()
+            (proc / '300' / 'comm').write_text('vrcompositor\n')
             self.assertTrue(steamvr_running(proc))
 

@@ -216,9 +216,11 @@ class InstallLayoutTests(unittest.TestCase):
         system = FakeWindows()
         install = self.version('1.2.0')
         windows_setup.register(install, 'on', system)
-        native = install['app'] / 'native'; native.mkdir()
+        native = install['app'] / 'native'
+        native.mkdir()
         (native / 'framework_screens.exe').write_text('fake')
-        steam = self.root / 'Steam/config'; steam.mkdir(parents=True)
+        steam = self.root / 'Steam/config'
+        steam.mkdir(parents=True)
         (self.root / 'framework_screens.vrmanifest').write_text('{}')
         (steam / 'appconfig.json').write_text(json.dumps({'manifest_paths': [str(self.root / 'framework_screens.vrmanifest'), 'x']}))
         ran = []

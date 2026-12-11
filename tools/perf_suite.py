@@ -65,6 +65,7 @@ def processes():
 def classify(table, own):
     """pid -> group. A process inherits its parent's FrameWork group (the panel's web processes)."""
     groups = {}
+
     def group(pid, depth=0):
         if pid in groups:
             return groups[pid]
@@ -428,6 +429,7 @@ def report(paths):
 def checks(phases):
     """Provisional budgets: what 'no negative impact' means until the first runs refine it."""
     lines = []
+
     def check(ok, text):
         lines.append(('PASS  ' if ok else 'WARN  ') + text)
     closed = phases.get('closed')

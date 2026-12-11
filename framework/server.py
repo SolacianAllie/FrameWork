@@ -73,6 +73,8 @@ def owned_movie(item):
             'managed': False, 'bytes': 0, 'image': item['image'],
             'steam_url': local or item['preview'],
             'file_url': (STEAM_CONFIG / local.lstrip('/')).as_uri() if local else item['preview']}
+
+
 TARGETS = {
     'main': 'valve.steam.gamepadui.main',
     'bar': 'valve.steam.gamepadui.bar'
@@ -82,7 +84,6 @@ CLEAN = {
     'main': 'window.FrameWorkUI&&window.FrameWorkUI.dispose&&window.FrameWorkUI.dispose()',
     'bar': 'window.FrameWorkBar&&window.FrameWorkBar.dispose&&window.FrameWorkBar.dispose()'
 }
-
 
 
 class FrameWork(MonitorDockMixin, *MIXINS):
@@ -114,7 +115,7 @@ class FrameWork(MonitorDockMixin, *MIXINS):
         self.overlay = OverlayWorker(self)
         self.monitor_alignment = RuntimeAlignment()
         self.monitor_header_request = None
-        self.monitor_dock_status = {'ready':False,'reason':''}
+        self.monitor_dock_status = {'ready': False, 'reason': ''}
         self.controls = InputWorker(self)  # the aux button, knocks and headset taps (Controls)
         self.programs = Programs()
         self.steam_audio = SteamAudio(lambda expression: self.programs._evaluate(expression))
@@ -733,6 +734,7 @@ class FrameWork(MonitorDockMixin, *MIXINS):
         out['stream'] = {'links': [dict(link) for link in recent['links']] if recent else [],
                          'host': label[len('Streaming from '):] if label.startswith('Streaming from ') else '',
                          'active': self.health.streaming is True, 'hosts': []}
+
         def wifi_signal():
             interface, _gateway = wifi_route(Path('/proc'))
             link = wifi_link(interface, subprocess.run)
@@ -953,6 +955,7 @@ class FrameWork(MonitorDockMixin, *MIXINS):
                     plan[member['key']] = target
         if not plan:
             return False
+
         def convert(conf):
             dock = conf['modules']['dock_folders']
             for group in [dock['root_members'], *(f['members'] for f in dock['folders'])]:
@@ -1156,16 +1159,17 @@ class FrameWork(MonitorDockMixin, *MIXINS):
         except (OSError, ConnectionError, RuntimeError, TimeoutError, ValueError) as exc:
             LOG.debug('Steam active frame unavailable: %s', exc)
             view = {'keys': [], 'pc_tab': False}
-        session=view.get('stream_session')
+        session = view.get('stream_session')
         if session:
-            deadline=self._library_sessions.setdefault(session,time.monotonic()+12)
-            if time.monotonic()<deadline and view.get('pc_tab') and view.get('visible') and view.get('headset_tab') is not None:
-                selected=await self.send_js('bar','Boolean(window.FrameWorkBar&&FrameWorkBar.preferHeadsetLibrary('+
-                                            json.dumps(view['headset_tab'])+'))',True)
+            deadline = self._library_sessions.setdefault(session, time.monotonic() + 12)
+            if time.monotonic() < deadline and view.get('pc_tab') and view.get('visible') and view.get('headset_tab') is not None:
+                selected = await self.send_js('bar', 'Boolean(window.FrameWorkBar&&FrameWorkBar.preferHeadsetLibrary(' +
+                                            json.dumps(view['headset_tab']) + '))', True)
                 if selected:
-                    self._library_sessions[session]=0
+                    self._library_sessions[session] = 0
                     LOG.info('Selected the headset library for the new PC streaming session')
-            if len(self._library_sessions)>32:self._library_sessions={session:self._library_sessions[session]}
+            if len(self._library_sessions) > 32:
+                self._library_sessions = {session: self._library_sessions[session]}
         keys = view['keys']
         if keys != self.active_window_keys:
             self.active_window_keys = keys

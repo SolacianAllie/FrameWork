@@ -139,6 +139,7 @@ class PanelActions:
         collapsed = arg.get('collapsed')
         if not isinstance(collapsed, bool):
             raise ValueError('Invalid Control Strip setting')
+
         def collapse(conf):
             conf['modules'].setdefault('control_strip', {'enabled': True, 'collapsed': False})
             conf['modules']['control_strip']['collapsed'] = collapsed
@@ -163,11 +164,12 @@ class PanelActions:
         module_id, enabled = arg.get('module_id'), arg.get('enabled')
         if module_id not in BUILT_IN_MODULES or not isinstance(enabled, bool):
             raise ValueError('Invalid module toggle')
+
         def toggle_module(conf):
             conf['modules'].setdefault('diagnostics', {'enabled': True})
             conf['modules'].setdefault('tweaks', {'enabled': True})
             conf['modules'].setdefault('devices', {'enabled': True})
-            conf['modules'].setdefault('screens', {'enabled':True})
+            conf['modules'].setdefault('screens', {'enabled': True})
             conf['modules'].setdefault('capture', {'enabled': True})
             conf['modules']['playspaces'] = playspaces_settings.merged(conf['modules'].get('playspaces'))
             conf['modules'].setdefault('control_strip', {'enabled': True, 'collapsed': False})
@@ -186,8 +188,8 @@ class PanelActions:
 
     @rpc_action('set_module_order', which=('main',), locked=True)
     async def _rpc_set_module_order(self, action, arg, which):
-        order=validate_module_order(arg.get('order'))
-        self.store.mutate(lambda c:c['modules']['dock_folders'].update(module_order=list(order)))
+        order = validate_module_order(arg.get('order'))
+        self.store.mutate(lambda c: c['modules']['dock_folders'].update(module_order=list(order)))
 
     @rpc_action('set_bracer_rail_order', which=('main',), locked=True)
     async def _rpc_set_bracer_rail_order(self, action, arg, which):

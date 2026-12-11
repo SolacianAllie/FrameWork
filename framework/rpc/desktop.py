@@ -248,6 +248,7 @@ class DesktopActions:
         logs = self.store.state['modules'].get('customization', {}).get('logs_folder', '~/Documents/FrameWork/Logs')
         root = logs[:-len('/Logs')] if logs.endswith('/Logs') else '~/Documents/FrameWork'
         folder = transfer_folder(root + '/Backups')
+
         def status():
             files = backup.saved(folder)
             return {'folder': root + '/Backups', 'count': len(files),

@@ -18,6 +18,7 @@ from framework.server import FrameWork
 class CatalogTests(unittest.TestCase):
     def setUp(self):
         self.store, self.calls = {('steamvr', 'dominantEye'): 1}, []
+
         def call(ops):
             self.calls.append(ops)
             out = []
@@ -53,6 +54,7 @@ class HeldTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / 'held.json'
         self.written, self.up, self.reply, self.now = [], True, {}, 0.
+
         def call(ops):
             if isinstance(self.reply, Exception):
                 raise self.reply
@@ -158,7 +160,8 @@ class SessionTests(unittest.TestCase):
     """One held OpenVR connection: never one per request, and no reconnect loop after a fault."""
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         (self.tmp / 'helper.py').write_text(FAKE_HELPER)
         (self.tmp / 'devices.json').write_text(json.dumps(RAW_DEVICES))
@@ -166,6 +169,7 @@ class SessionTests(unittest.TestCase):
 
     def session(self, *modes, server=None):
         modes = list(modes)
+
         def spawn():
             mode = modes.pop(0) if len(modes) > 1 else modes[0]
             return subprocess.Popen([sys.executable, '-I', str(self.tmp / 'helper.py'), mode,
@@ -231,7 +235,8 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.starts(), 1)
 
     def test_after_steamvr_quits_reconnect_depends_on_whether_it_is_the_same_vrserver(self):
-        ended = subprocess.Popen([sys.executable, '-c', 'pass']); ended.wait()
+        ended = subprocess.Popen([sys.executable, '-c', 'pass'])
+        ended.wait()
         cases = ((ended.pid, 0.0, 2, 'that vrserver is gone: reconnect at once'),
                  (None, vrsettings.RETRY_SOON + 1, 2, 'unknown vrserver: after a short pause'),
                  (os.getpid(), vrsettings.RETRY_SOON + 1, 1, 'same vrserver still up: wait out RETRY_AFTER_FAULT'))
@@ -255,12 +260,14 @@ class SavedSettingsTests(unittest.TestCase):
     """read_saved answers like SteamVR does, from its files, without connecting."""
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         self.user, self.runtime = root / 'steamvr.vrsettings', root / 'SteamVR'
         common = self.runtime / 'resources' / 'settings'
         driver = self.runtime / 'drivers' / 'vrlink' / 'resources' / 'settings'
-        common.mkdir(parents=True); driver.mkdir(parents=True)
+        common.mkdir(parents=True)
+        driver.mkdir(parents=True)
         (common / 'default.vrsettings').write_text(json.dumps({'steamvr': {'preferredFoveatedAngle': 0.0}}))
         (driver / 'default.vrsettings').write_text(json.dumps(
             {'driver_vrlink': {'useSharpening': False, 'sharpeningStrength': 0.2, 'allowMultipleLinks': True}}))
@@ -304,11 +311,13 @@ class RoutingTests(unittest.IsolatedAsyncioTestCase):
             local, remote = [], []
             app.frame_vr.call = lambda ops: (local.append(ops), [{'value': op[3]} for op in ops])[1]
             app.pc.paired = lambda: True
+
             def pc_call(method, path, body=None):
                 remote.append((method, path, body))
                 return {'vr': {'values': {}}}
             app.pc.call = pc_call
             streaming = {'active': False, 'links': 0}
+
             async def streaming_active():
                 return dict(streaming)
             app.streaming_active = streaming_active
@@ -334,6 +343,7 @@ class RoutingTests(unittest.IsolatedAsyncioTestCase):
             app.publish = lambda: asyncio.sleep(0)
             app.frame_vr.call = lambda ops: [{'value': op[3]} for op in ops]
             app.pc.paired = lambda: True
+
             async def streaming_active():
                 return {'active': False, 'links': 0}
             app.streaming_active = streaming_active
@@ -341,6 +351,7 @@ class RoutingTests(unittest.IsolatedAsyncioTestCase):
             app.pc.call = lambda method, path, body=None: {'capture': {'state': 'idle'}, 'vr': {'values': dict(online)}}
             status = await app.rpc('main', {'action': 'tweaks_status', 'arg': {}})
             self.assertNotIn('pc_vr_saved', status, 'live values need no saved copy')
+
             def offline(method, path, body=None):
                 raise ConnectionError('PC companion unreachable')
             app.pc.call = offline
@@ -359,11 +370,13 @@ class RoutingTests(unittest.IsolatedAsyncioTestCase):
             writes = []
             app.frame_vr.call = lambda ops: (writes.append(ops[0][1:]), [{'value': op[3]} for op in ops])[1]
             app.frame_vr.read = lambda: {'foveated_sharpening': True, 'eye_tracking': True}
+
             async def streaming_active():
                 return {'active': False, 'links': 0}
             app.streaming_active = streaming_active
             up = [True]
             app.frame_vr_held.up = lambda: up[0]
+
             async def change(value, **more):
                 return await app.rpc('main', {'action': 'set_vr_setting', 'arg': {
                     'name': 'foveated_sharpening', 'value': value, **more}})
@@ -394,6 +407,7 @@ class RoutingTests(unittest.IsolatedAsyncioTestCase):
             with patch('framework.server.asyncio.to_thread', inline):
                 self.assertEqual((await app.frame_vr_settings())['values'], values)
             reloaded = FrameWork(Store(path))
+
             def unavailable():
                 raise RuntimeError('SteamVR is not running')
             reloaded.frame_vr.read = unavailable

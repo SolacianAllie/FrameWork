@@ -52,7 +52,8 @@ class FakeGit:
                     self.tag = args[-1].removeprefix('refs/tags/')
                 return out(TAGS if '--tags' in args else b'')
             if 'init' in args:
-                Path(args[-1]).mkdir(parents=True, exist_ok=True); (Path(args[-1]) / 'HEAD').write_text('ref')
+                Path(args[-1]).mkdir(parents=True, exist_ok=True)
+                (Path(args[-1]) / 'HEAD').write_text('ref')
                 return out()
             if 'show' in args:
                 if args[-1].endswith('release.json'):

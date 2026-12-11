@@ -2,18 +2,20 @@
 """Static checks with the standard library only, run by tests/test_code_checks.py (and CI).
 
 Python: names a module reads but never defines (from its bytecode, so every function and lambda is
-covered), and imports it never uses. An import kept on purpose (a re-export) is marked on its
-line with `# noqa: F401`, as for ruff. JavaScript: every script parses (`node --check`). Shell:
-every script parses (`bash -n`).
+covered), imports it never uses, and lines holding more than one statement (`a; b`, `if x: y`). An
+import kept on purpose (a re-export) is marked on its line with `# noqa: F401`, as for ruff.
+JavaScript: every script parses (`node --check`). Shell: every script parses (`bash -n`).
 
 Usage: tools/check_code.py [paths...]   (default: every tracked .py, .js, .mjs and .sh file)
 """
 import ast
 import builtins
 import dis
+import io
 import shutil
 import subprocess
 import sys
+import tokenize
 import types
 from pathlib import Path
 
@@ -117,6 +119,32 @@ def unused_imports(path, source):
     return unused
 
 
+COMPOUND = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try, ast.FunctionDef,
+            ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler)
+
+
+def crowded_lines(path, source):
+    """Lines holding more than one statement: `a; b`, or a block's body on its header's line."""
+    tree = ast.parse(source, path)
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, COMPOUND) and node.body and node.body[0].lineno == node.lineno:
+            found.add(node.lineno)
+        for field in ('body', 'orelse', 'finalbody'):
+            block = getattr(node, field, None)
+            if isinstance(block, list):
+                found |= {b.lineno for a, b in zip(block, block[1:])
+                          if isinstance(a, ast.stmt) and isinstance(b, ast.stmt) and a.end_lineno == b.lineno}
+    # `else:`, `try:` and `finally:` have no node of their own: their tokens are read instead.
+    tokens = [t for t in tokenize.generate_tokens(io.StringIO(source).readline)
+              if t.type not in (tokenize.COMMENT, tokenize.NL, tokenize.INDENT, tokenize.DEDENT)]
+    for keyword, colon, after in zip(tokens, tokens[1:], tokens[2:]):
+        if keyword.type == tokenize.NAME and keyword.string in ('else', 'try', 'finally') and \
+                colon.string == ':' and after.type != tokenize.NEWLINE:
+            found.add(keyword.start[0])
+    return sorted(found)
+
+
 def check_python(paths):
     problems = []
     for path in paths:
@@ -124,11 +152,13 @@ def check_python(paths):
         try:
             undefined = undefined_names(path, source)
             unused = unused_imports(path, source)
+            crowded = crowded_lines(path, source)
         except SyntaxError as exc:
             problems.append(f'{path}:{exc.lineno}: syntax error: {exc.msg}')
             continue
         problems += [f'{path}:{line}: undefined name {name!r}' for name, line in sorted(undefined.items(), key=lambda i: i[1])]
         problems += [f'{path}:{line}: unused import {name!r}' for name, line in sorted(unused.items(), key=lambda i: i[1])]
+        problems += [f'{path}:{line}: more than one statement on the line' for line in crowded]
     return problems
 
 

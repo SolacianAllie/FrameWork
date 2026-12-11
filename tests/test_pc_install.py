@@ -85,7 +85,6 @@ class PCInstallTests(unittest.TestCase):
             self.assertIn('--user enable framework-pc.service', log.read_text())
             self.assertNotIn('--user enable framework-pc-gui.service', log.read_text())
 
-
     def test_a_failed_update_restores_the_installed_version(self):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)
@@ -191,6 +190,7 @@ class PCInstallTests(unittest.TestCase):
             self.assertIn('could not be built; the installed one stays in use', failed.stderr)
             self.assertEqual(helper.read_text(), 'built\n')
             self.assertFalse(key.exists())
+
 
 if __name__ == '__main__':
     unittest.main()

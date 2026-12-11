@@ -23,6 +23,7 @@ VR = {'type': 'page', 'id': 'systemui', 'webSocketDebuggerUrl': 'ws://x/devtools
 class Recorder(SystemTheme):
     def __init__(self, tabs):
         self.tabs = tabs
+
         async def list_pages(port):
             if isinstance(self.tabs.get(port), Exception):
                 raise self.tabs[port]
@@ -117,6 +118,7 @@ class SystemWideConfigTest(unittest.IsolatedAsyncioTestCase):
     async def test_rpc_follows_toggle_theme_and_module(self):
         with tempfile.TemporaryDirectory() as directory:
             app = FrameWork(Store(Path(directory) / 'layout.json'))
+
             async def send(which, expr, require_truthy=False):
                 return True
             app.send_js = send

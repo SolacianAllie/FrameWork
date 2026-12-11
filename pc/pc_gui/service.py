@@ -53,6 +53,7 @@ class ServiceMixin:
         output = bytes(process.readAllStandardOutput())
         error = bytes(process.readAllStandardError()).decode('utf-8', errors='replace')[-500:]
         process.deleteLater()
+
         def answer():
             if code != 0:
                 raise RuntimeError(error.strip() or failure)
@@ -98,6 +99,7 @@ class ServiceMixin:
         request.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, 'application/json')
         request.setTransferTimeout(5000 if method == 'GET' else 19000)  # SteamVR may take a while to take a setting
         reply = self.network.get(request) if method == 'GET' else self.network.post(request, json.dumps(payload).encode())
+
         def finished():
             try:
                 data = json.loads(bytes(reply.readAll()))

@@ -200,6 +200,7 @@ def collect(previous_cpu=None, *, sys_root=Path('/sys'), proc_root=Path('/proc')
     interface, gateway = _route(proc_root)
     link = _read(sys_root / 'class/net' / interface / 'operstate') if interface else None
     wifi = _wifi(interface, runner) if interface else _wifi(None, runner)
+
     def space(path):
         try:
             disk = disk_usage(path)

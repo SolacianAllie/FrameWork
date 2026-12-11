@@ -128,6 +128,7 @@ class DesktopRpcTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as root:
             stop, app = asyncio.Event(), FakeApp()
             big = 'x' * 1500000
+
             async def rpc(which, request):
                 return {'ok': True, 'big': big}
             app.rpc = rpc
@@ -141,6 +142,7 @@ class DesktopRpcTests(unittest.IsolatedAsyncioTestCase):
             try:
                 ours.sendall(b''.join(json.dumps({'seq': n, 'request': {'action': 'get_state'}}).encode() + b'\n'
                                       for n in (1, 2)))
+
                 def read():
                     file = ours.makefile('rb')
                     first = json.loads(file.readline())

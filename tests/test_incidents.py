@@ -22,7 +22,8 @@ class Clock:
 
 class IncidentTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name) / 'incidents'
         self.clock = Clock()
         self.recorder = incidents.Recorder(self.folder, clock=self.clock, mono=lambda: 5.0,

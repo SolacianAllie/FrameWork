@@ -89,6 +89,7 @@ def owned_entries(raw):
                 not ITEM_ASSET.fullmatch(webm) or not isinstance(local, str) or
                 local and not OWNED_URL.fullmatch(local)):
             continue
+
         def remote(path):
             return path if path.startswith('https://') else (cdn + 'images/' + path if cdn else '')
         entries.append({'item_id': item_id, 'title': title.strip()[:100] or 'Startup movie',

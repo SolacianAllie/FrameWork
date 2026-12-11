@@ -54,6 +54,7 @@ class CompanionMixin:
         text = self.keyboard_hotkey.keySequence().toString(QKeySequence.SequenceFormat.PortableText)
         if not text or text == self.keyboard_hotkey.property('saved'):
             return
+
         def done(data, error):
             if error:
                 self._service_error(error)
@@ -517,6 +518,7 @@ class CompanionMixin:
                 if current_frame is None:
                     self.message.setText(note + '; the Frame settings were restored.' + kept)
                     return
+
                 def put_back(value):
                     if isinstance(value, dict) and 'config' in value:
                         self.frame_config = value['config']

@@ -66,14 +66,14 @@ def active_view(value):
         return {'keys': valid_keys(value), 'pc_tab': False}
     if not isinstance(value, dict):
         return {'keys': [], 'pc_tab': False}
-    result={'keys': valid_keys(value.get('keys')),
+    result = {'keys': valid_keys(value.get('keys')),
             'pc_tab': pc_tab_selected(value.get('selected'), value.get('tabs'))}
     if 'visible' in value:
-        tabs=value.get('tabs') if isinstance(value.get('tabs'),list) else []
-        remote=[t['tabId'] for t in tabs if isinstance(t,dict) and pc_tab_selected(t.get('tabId'),tabs)]
-        local=next((t['tabId'] for t in tabs if isinstance(t,dict) and t.get('name') in ('Steam','Library') and
-                    not t.get('overlay') and _whole(t.get('tabId')) and t['tabId'] not in remote),None)
-        result.update(stream_session=','.join(map(str,sorted(remote))),headset_tab=local,visible=value['visible'] is True)
+        tabs = value.get('tabs') if isinstance(value.get('tabs'), list) else []
+        remote = [t['tabId'] for t in tabs if isinstance(t, dict) and pc_tab_selected(t.get('tabId'), tabs)]
+        local = next((t['tabId'] for t in tabs if isinstance(t, dict) and t.get('name') in ('Steam', 'Library') and
+                    not t.get('overlay') and _whole(t.get('tabId')) and t['tabId'] not in remote), None)
+        result.update(stream_session=','.join(map(str, sorted(remote))), headset_tab=local, visible=value['visible'] is True)
     return result
 
 

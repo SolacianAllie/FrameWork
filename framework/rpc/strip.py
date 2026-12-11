@@ -51,6 +51,7 @@ class StripActions:
             elif name == 'stop_streaming':
                 if arg.get('confirm') is not True:
                     raise ValueError('Confirm before stopping the stream')
+
                 async def open_popup():
                     await self.send_js('bar', 'window.FrameWorkBar&&FrameWorkBar.pressTray("streaming")')
                 if not await press_stop(open_popup):
@@ -101,6 +102,7 @@ class StripActions:
         hide = arg.get('enabled')
         if not isinstance(hide, bool):
             raise ValueError('Invalid Control Strip setting')
+
         def set_hide(conf):
             conf['modules'].setdefault('control_strip', {'enabled': True, 'collapsed': False})
             conf['modules']['control_strip']['hide_tray'] = hide
@@ -136,6 +138,7 @@ class StripActions:
         item, shown = arg.get('item'), arg.get('enabled')
         if item not in STRIP_ITEMS or not isinstance(item, str) or not isinstance(shown, bool):
             raise ValueError('Invalid Command Bar item')
+
         def set_item(conf):
             strip = conf['modules'].setdefault('control_strip', {'enabled': True, 'collapsed': False})
             strip.setdefault('items', {})[item] = shown

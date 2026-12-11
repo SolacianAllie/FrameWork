@@ -105,13 +105,14 @@ class MonitorGripInput:
                 if '/' not in name and len(name) <= 24:
                     (held.add if value else held.discard)(name)
         for axis in ('x', 'y'):
-            path='/input/thumbstick/' + axis
-            if path not in components:continue
-            value=components[path]
-            if type(value) not in (int,float) or not -1<=value<=1:
-                self.hands.pop(role,None)
+            path = '/input/thumbstick/' + axis
+            if path not in components:
+                continue
+            value = components[path]
+            if type(value) not in (int, float) or not -1 <= value <= 1:
+                self.hands.pop(role, None)
                 return
-            hand['stick_' + axis]=value
+            hand['stick_' + axis] = value
 
         if self.chord_listener:
             self.chord_listener(pressed_buttons(self.hands))
@@ -167,8 +168,8 @@ class MonitorGripInput:
                 hands[role].update(trigger_known=trigger_known, trigger=bool(trigger_known and state.get('trigger')),
                                    stick=[state['stick_x'], state['stick_y']] if live and role in tracked and 'stick_x' in state and 'stick_y' in state else None)
             if pointer and distances is not None:
-                distance=distances.get(role)
-                hands[role]['ui_distance']=distance if live and role in tracked and type(distance) in (int,float) and 0<distance<=6 else None
+                distance = distances.get(role)
+                hands[role]['ui_distance'] = distance if live and role in tracked and type(distance) in (int, float) and 0 < distance <= 6 else None
         return {'sample_id': self.sequence, 'hands': hands}
 
     def status(self, tracked=()):

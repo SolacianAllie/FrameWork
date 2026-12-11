@@ -27,13 +27,13 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
 
     def test_legacy_pc_steam_uses_the_existing_library_identity(self):
-        store=Store(self.path)
-        store.mutate(lambda c:c['modules']['dock_folders']['root_members'].append({'key':'stream:steam','label':'Computer Steam'}))
-        self.assertEqual(Store(self.path).state['modules']['dock_folders']['root_members'],[{'key':'stream:library','label':'PC Library'}])
-        store.mutate(lambda c:c['modules']['dock_folders']['folders'][0]['members'].append({'key':'stream:library','label':'PC Library'}))
-        saved=Store(self.path).state['modules']['dock_folders']
-        self.assertEqual(saved['root_members'],[])
-        self.assertEqual(saved['folders'][0]['members'][0]['key'],'stream:library')
+        store = Store(self.path)
+        store.mutate(lambda c: c['modules']['dock_folders']['root_members'].append({'key': 'stream:steam', 'label': 'Computer Steam'}))
+        self.assertEqual(Store(self.path).state['modules']['dock_folders']['root_members'], [{'key': 'stream:library', 'label': 'PC Library'}])
+        store.mutate(lambda c: c['modules']['dock_folders']['folders'][0]['members'].append({'key': 'stream:library', 'label': 'PC Library'}))
+        saved = Store(self.path).state['modules']['dock_folders']
+        self.assertEqual(saved['root_members'], [])
+        self.assertEqual(saved['folders'][0]['members'][0]['key'], 'stream:library')
 
     def test_reject_invalid_and_atomic(self):
         store = Store(self.path)
@@ -55,9 +55,10 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(self.path.read_text(), '{corrupted')
 
     def test_invalid_members(self):
-        base=default()
-        base['modules']['dock_folders']['folders'][0]['members']=[{'key': '', 'label': 'a'}]
-        with self.assertRaises(ValueError): validate(base)
+        base = default()
+        base['modules']['dock_folders']['folders'][0]['members'] = [{'key': '', 'label': 'a'}]
+        with self.assertRaises(ValueError):
+            validate(base)
 
     def test_existing_layout_gains_empty_panel_without_losing_folders(self):
         legacy = default()
@@ -100,7 +101,8 @@ class ConfigTests(unittest.TestCase):
         member = {'key': 'overlay:aux', 'label': 'Aux'}
         base['modules']['dock_folders']['root_members'] = [member]
         base['modules']['dock_folders']['folders'][0]['members'] = [member]
-        with self.assertRaises(ValueError): validate(base)
+        with self.assertRaises(ValueError):
+            validate(base)
 
     def test_saved_consolidation_survives_restart_but_waits_for_the_menu(self):
         store = Store(self.path)
@@ -121,18 +123,20 @@ class RPCTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.tmp.cleanup)
         self.app = FrameWork(Store(Path(self.tmp.name) / 'config.json'))
         self.sent = []
+
         async def send(which, expr, require_truthy=False):
             self.sent.append((which, expr))
             return True
         self.app.send_js = send
-        await self.app.rpc('bar', {'action':'report','arg':{'candidates':[
-            {'key':'label:knockthrough','label':'Knockthrough'},
-            {'key':'label:aux','label':'Auxiliary Button'}]}})
+        await self.app.rpc('bar', {'action': 'report', 'arg': {'candidates': [
+            {'key': 'label:knockthrough', 'label': 'Knockthrough'},
+            {'key': 'label:aux', 'label': 'Auxiliary Button'}]}})
 
     def fake_steamvr(self):
         """SteamVR's settings as a dict, behind the real allowlist."""
         from framework import vrsettings
         stored = {}
+
         def call(requests):
             out = []
             for section, key, _kind, value in requests:
@@ -173,22 +177,22 @@ class RPCTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(stored[hue], 0.5)
 
     async def test_monitor_passthrough_mode_is_validated_and_preserves_theme(self):
-        stored=self.fake_steamvr()
-        await self.app.rpc('main',{'action':'set_appearance','arg':{'changes':{'passthrough_style':4}}})
-        self.assertEqual(stored[('camera','roomViewStyle')],4)
-        for value in (-1,5,True,'opaque'):
+        stored = self.fake_steamvr()
+        await self.app.rpc('main', {'action': 'set_appearance', 'arg': {'changes': {'passthrough_style': 4}}})
+        self.assertEqual(stored[('camera', 'roomViewStyle')], 4)
+        for value in (-1, 5, True, 'opaque'):
             with self.assertRaises(ValueError):
-                await self.app.rpc('main',{'action':'set_appearance','arg':{'changes':{'passthrough_style':value}}})
-        self.assertEqual(stored[('camera','roomViewStyle')],4)
+                await self.app.rpc('main', {'action': 'set_appearance', 'arg': {'changes': {'passthrough_style': value}}})
+        self.assertEqual(stored[('camera', 'roomViewStyle')], 4)
         # Monitors in passthrough: the camera at the room's edge (drawn over monitors past it) off,
         # and on again; it is SteamVR's own setting, read back as it is.
-        reply=await self.app.rpc('main',{'action':'set_appearance','arg':{'changes':{'passthrough_style':4,'passthrough_room_edge':False}}})
-        self.assertIs(stored[('camera','enableCameraForCollisionBounds')],False)
-        self.assertIs(reply['values']['passthrough_room_edge'],False)
-        await self.app.rpc('main',{'action':'set_appearance','arg':{'changes':{'passthrough_room_edge':True}}})
-        self.assertIs(stored[('camera','enableCameraForCollisionBounds')],True)
+        reply = await self.app.rpc('main', {'action': 'set_appearance', 'arg': {'changes': {'passthrough_style': 4, 'passthrough_room_edge': False}}})
+        self.assertIs(stored[('camera', 'enableCameraForCollisionBounds')], False)
+        self.assertIs(reply['values']['passthrough_room_edge'], False)
+        await self.app.rpc('main', {'action': 'set_appearance', 'arg': {'changes': {'passthrough_room_edge': True}}})
+        self.assertIs(stored[('camera', 'enableCameraForCollisionBounds')], True)
         with self.assertRaises(ValueError):
-            await self.app.rpc('main',{'action':'set_appearance','arg':{'changes':{'passthrough_room_edge':1}}})
+            await self.app.rpc('main', {'action': 'set_appearance', 'arg': {'changes': {'passthrough_room_edge': 1}}})
 
     async def test_match_tint_to_theme_needs_steamvr(self):
         def closed(_requests):
@@ -201,9 +205,9 @@ class RPCTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_exit_requires_main_panel_and_stops_service(self):
         with self.assertRaises(PermissionError):
-            await self.app.rpc('bar', {'action':'exit_framework','arg':{}})
+            await self.app.rpc('bar', {'action': 'exit_framework', 'arg': {}})
         self.assertFalse(self.app.stop.is_set())
-        self.assertEqual(await self.app.rpc('main', {'action':'exit_framework','arg':{}}), {'ok':True})
+        self.assertEqual(await self.app.rpc('main', {'action': 'exit_framework', 'arg': {}}), {'ok': True})
         await asyncio.wait_for(self.app.stop.wait(), timeout=1)
 
     async def test_about_reads_the_installed_license_and_notices(self):
@@ -361,8 +365,10 @@ class RPCTests(unittest.IsolatedAsyncioTestCase):
     async def test_running_helper_applies_pc_panel_settings_and_reports_back(self):
         overlay = self.app.overlay
         overlay.process = type('Process', (), {'returncode': None})()
-        overlay.ready = asyncio.get_running_loop().create_future(); overlay.ready.set_result(True)
+        overlay.ready = asyncio.get_running_loop().create_future()
+        overlay.ready.set_result(True)
         sent = []
+
         async def send(message):
             sent.append(message)
             # The helper answers with its saved placement.
@@ -472,19 +478,19 @@ class RPCTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(dock()['open_folders'], [])
 
     async def test_cooling_status_and_optional_module_toggle(self):
-        reading = {'stock_service':'active','stock_control':True,'rpm_estimate':3300}
+        reading = {'stock_service': 'active', 'stock_control': True, 'rpm_estimate': 3300}
         with patch.object(FrameWork, 'cooling_status', return_value=reading):
-            self.assertEqual(await self.app.rpc('main', {'action':'cooling_status','arg':{}}), reading)
+            self.assertEqual(await self.app.rpc('main', {'action': 'cooling_status', 'arg': {}}), reading)
         with self.assertRaises(PermissionError):
-            await self.app.rpc('bar', {'action':'cooling_status','arg':{}})
+            await self.app.rpc('bar', {'action': 'cooling_status', 'arg': {}})
         with self.assertRaises(PermissionError):
-            await self.app.rpc('bar', {'action':'set_module_enabled','arg':{
-                'module_id':'cooling','enabled':False}})
+            await self.app.rpc('bar', {'action': 'set_module_enabled', 'arg': {
+                'module_id': 'cooling', 'enabled': False}})
         with self.assertRaises(ValueError):
-            await self.app.rpc('main', {'action':'set_module_enabled','arg':{
-                'module_id':'cooling','enabled':'off'}})
-        await self.app.rpc('main', {'action':'set_module_enabled','arg':{
-            'module_id':'cooling','enabled':False}})
+            await self.app.rpc('main', {'action': 'set_module_enabled', 'arg': {
+                'module_id': 'cooling', 'enabled': 'off'}})
+        await self.app.rpc('main', {'action': 'set_module_enabled', 'arg': {
+            'module_id': 'cooling', 'enabled': False}})
         self.assertFalse(Store(self.app.store.path).state['modules']['cooling']['enabled'])
         module = next(item for item in self.app.state()['modules'] if item['id'] == 'cooling')
         self.assertEqual(module['icon'], 'fan')
@@ -505,230 +511,231 @@ class RPCTests(unittest.IsolatedAsyncioTestCase):
             reading = await FrameWork.cooling_status()
         self.assertTrue(reading['stock_control'])
         self.assertEqual(reading['rpm_estimate'], 3325)
-        self.assertEqual(reading['hottest'], {'sensor':'cpu7_middle_thermal','celsius':55.7})
+        self.assertEqual(reading['hottest'], {'sensor': 'cpu7_middle_thermal', 'celsius': 55.7})
 
     async def test_panel_module_order_persists_and_rejects_missing_duplicate_or_foreign_pages(self):
-        order=list(reversed(MODULE_PAGES))
-        await self.app.rpc('main',{'action':'set_module_order','arg':{'order':order}})
-        self.assertEqual(Store(self.app.store.path).state['modules']['dock_folders']['module_order'],order)
-        before=self.app.store.path.read_bytes()
-        for bad in (order[:-1],order[:-1]+[order[0]],order[:-1]+['manage'],None,'screens'):
-            with self.subTest(bad=bad),self.assertRaises(ValueError):
-                await self.app.rpc('main',{'action':'set_module_order','arg':{'order':bad}})
-            self.assertEqual(self.app.store.path.read_bytes(),before)
+        order = list(reversed(MODULE_PAGES))
+        await self.app.rpc('main', {'action': 'set_module_order', 'arg': {'order': order}})
+        self.assertEqual(Store(self.app.store.path).state['modules']['dock_folders']['module_order'], order)
+        before = self.app.store.path.read_bytes()
+        for bad in (order[:-1], order[:-1] + [order[0]], order[:-1] + ['manage'], None, 'screens'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                await self.app.rpc('main', {'action': 'set_module_order', 'arg': {'order': bad}})
+            self.assertEqual(self.app.store.path.read_bytes(), before)
         with self.assertRaises(PermissionError):
-            await self.app.rpc('bar',{'action':'set_module_order','arg':{'order':order}})
+            await self.app.rpc('bar', {'action': 'set_module_order', 'arg': {'order': order}})
 
     async def test_create_add_move_persist(self):
-        await self.app.rpc('main',{'action':'create_folder','arg':{'name':'Apps'}})
+        await self.app.rpc('main', {'action': 'create_folder', 'arg': {'name': 'Apps'}})
         folders = self.app.store.state['modules']['dock_folders']['folders']
         new_id = folders[-1]['id']
-        await self.app.rpc('main',{'action':'add_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
-        await self.app.rpc('main',{'action':'add_member','arg':{
-            'folder_id':new_id,'key':'label:knockthrough'}})
+        await self.app.rpc('main', {'action': 'add_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
+        await self.app.rpc('main', {'action': 'add_member', 'arg': {
+            'folder_id': new_id, 'key': 'label:knockthrough'}})
         folders = self.app.store.state['modules']['dock_folders']['folders']
-        self.assertEqual(len(folders[0]['members']),0)
-        self.assertEqual(folders[1]['members'][0]['label'],'Knockthrough')
+        self.assertEqual(len(folders[0]['members']), 0)
+        self.assertEqual(folders[1]['members'][0]['label'], 'Knockthrough')
         self.assertEqual(Store(self.app.store.path).state, self.app.store.state)
 
     async def test_folder_order_persists_and_rejects_invalid_target(self):
         for name in ('Games', 'Tools'):
-            await self.app.rpc('main', {'action':'create_folder','arg':{'name':name}})
+            await self.app.rpc('main', {'action': 'create_folder', 'arg': {'name': name}})
         folders = self.app.store.state['modules']['dock_folders']['folders']
         games_id, tools_id = folders[1]['id'], folders[2]['id']
-        await self.app.rpc('main', {'action':'reorder_folder','arg':{
-            'folder_id':tools_id,'before_folder_id':'utilities'}})
+        await self.app.rpc('main', {'action': 'reorder_folder', 'arg': {
+            'folder_id': tools_id, 'before_folder_id': 'utilities'}})
         self.assertEqual([f['name'] for f in self.app.store.state['modules']['dock_folders']['folders']],
-                         ['Tools','Utilities','Games'])
-        await self.app.rpc('main', {'action':'reorder_folder','arg':{
-            'folder_id':tools_id,'before_folder_id':None}})
+                         ['Tools', 'Utilities', 'Games'])
+        await self.app.rpc('main', {'action': 'reorder_folder', 'arg': {
+            'folder_id': tools_id, 'before_folder_id': None}})
         self.assertEqual([f['name'] for f in Store(self.app.store.path).state['modules']['dock_folders']['folders']],
-                         ['Utilities','Games','Tools'])
+                         ['Utilities', 'Games', 'Tools'])
         with self.assertRaises(ValueError):
-            await self.app.rpc('main', {'action':'reorder_folder','arg':{
-                'folder_id':games_id,'before_folder_id':games_id}})
+            await self.app.rpc('main', {'action': 'reorder_folder', 'arg': {
+                'folder_id': games_id, 'before_folder_id': games_id}})
 
     async def test_reorder_panel_and_folder_members(self):
         for key in ('label:aux', 'label:knockthrough'):
-            await self.app.rpc('main', {'action':'add_member','arg':{'folder_id':'@panel','key':key}})
-        await self.app.rpc('main', {'action':'reorder_member','arg':{
-            'folder_id':'@panel','key':'label:knockthrough','direction':-1}})
+            await self.app.rpc('main', {'action': 'add_member', 'arg': {'folder_id': '@panel', 'key': key}})
+        await self.app.rpc('main', {'action': 'reorder_member', 'arg': {
+            'folder_id': '@panel', 'key': 'label:knockthrough', 'direction': -1}})
         self.assertEqual([m['key'] for m in self.app._members('@panel')],
                          ['label:knockthrough', 'label:aux'])
-        await self.app.rpc('main', {'action':'add_member','arg':{
-            'folder_id':'utilities','key':'label:aux'}})
+        await self.app.rpc('main', {'action': 'add_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:aux'}})
         self.assertEqual([m['key'] for m in self.app._members('@panel')], ['label:knockthrough'])
         self.assertEqual([m['key'] for m in self.app._members('utilities')], ['label:aux'])
         with self.assertRaisesRegex(ValueError, 'edge'):
-            await self.app.rpc('main', {'action':'reorder_member','arg':{
-                'folder_id':'@panel','key':'label:knockthrough','direction':-1}})
+            await self.app.rpc('main', {'action': 'reorder_member', 'arg': {
+                'folder_id': '@panel', 'key': 'label:knockthrough', 'direction': -1}})
 
     async def test_named_add_and_drag_placement(self):
         for key, name in (('label:aux', 'Aux'), ('label:knockthrough', 'Knock')):
-            await self.app.rpc('main', {'action':'add_member','arg':{
-                'folder_id':'@panel','key':key,'name':name}})
+            await self.app.rpc('main', {'action': 'add_member', 'arg': {
+                'folder_id': '@panel', 'key': key, 'name': name}})
         self.assertEqual([m['label'] for m in self.app._members('@panel')], ['Aux', 'Knock'])
-        await self.app.rpc('main', {'action':'place_member','arg':{
-            'folder_id':'@panel','key':'label:knockthrough','before_key':'label:aux'}})
+        await self.app.rpc('main', {'action': 'place_member', 'arg': {
+            'folder_id': '@panel', 'key': 'label:knockthrough', 'before_key': 'label:aux'}})
         self.assertEqual([m['label'] for m in self.app._members('@panel')], ['Knock', 'Aux'])
-        await self.app.rpc('main', {'action':'place_member','arg':{
-            'folder_id':'utilities','key':'label:aux','before_key':None}})
+        await self.app.rpc('main', {'action': 'place_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:aux', 'before_key': None}})
         self.assertEqual([m['label'] for m in self.app._members('@panel')], ['Knock'])
         self.assertEqual([m['label'] for m in self.app._members('utilities')], ['Aux'])
         self.assertEqual(Store(self.app.store.path).state, self.app.store.state)
         with self.assertRaisesRegex(ValueError, 'Invalid drop target'):
-            await self.app.rpc('main', {'action':'place_member','arg':{
-                'folder_id':'utilities','key':'label:aux','before_key':'label:aux'}})
+            await self.app.rpc('main', {'action': 'place_member', 'arg': {
+                'folder_id': 'utilities', 'key': 'label:aux', 'before_key': 'label:aux'}})
         with self.assertRaisesRegex(ValueError, 'Name must'):
-            await self.app.rpc('main', {'action':'add_member','arg':{
-                'folder_id':'@panel','key':'label:aux','name':'  '}})
+            await self.app.rpc('main', {'action': 'add_member', 'arg': {
+                'folder_id': '@panel', 'key': 'label:aux', 'name': '  '}})
 
     async def test_candidate_icon_is_same_origin_only(self):
-        await self.app.rpc('bar', {'action':'report','arg':{'candidates':[
-            {'key':'overlay:aux','label':'Aux','icon':'/overlays/thumbnail?key=aux'},
-            {'key':'overlay:perf','label':'Perf','icon':'https://remote.example/icon.png'}]}})
+        await self.app.rpc('bar', {'action': 'report', 'arg': {'candidates': [
+            {'key': 'overlay:aux', 'label': 'Aux', 'icon': '/overlays/thumbnail?key=aux'},
+            {'key': 'overlay:perf', 'label': 'Perf', 'icon': 'https://remote.example/icon.png'}]}})
         self.assertEqual(self.app.candidates[0]['icon'], '/overlays/thumbnail?key=aux')
         self.assertEqual(self.app.candidates[1]['icon'], '')
 
     async def test_panel_member_opens_and_moves_when_unavailable(self):
-        await self.app.rpc('main', {'action':'add_member','arg':{
-            'folder_id':'@panel','key':'label:aux'}})
+        await self.app.rpc('main', {'action': 'add_member', 'arg': {
+            'folder_id': '@panel', 'key': 'label:aux'}})
         panel = self.app.store.state['modules']['dock_folders']['root_members']
         self.assertEqual(panel[0]['label'], 'Auxiliary Button')
-        await self.app.rpc('main', {'action':'rename_member','arg':{
-            'folder_id':'@panel','key':'label:aux','name':'Aux'}})
-        await self.app.rpc('main', {'action':'activate_member','arg':{
-            'folder_id':'@panel','key':'label:aux'}})
+        await self.app.rpc('main', {'action': 'rename_member', 'arg': {
+            'folder_id': '@panel', 'key': 'label:aux', 'name': 'Aux'}})
+        await self.app.rpc('main', {'action': 'activate_member', 'arg': {
+            'folder_id': '@panel', 'key': 'label:aux'}})
         self.assertEqual(self.app.state()['verified_keys'], ['label:aux'])
-        await self.app.rpc('bar', {'action':'report','arg':{'candidates':[]}})
-        await self.app.rpc('main', {'action':'add_member','arg':{
-            'folder_id':'utilities','key':'label:aux'}})
+        await self.app.rpc('bar', {'action': 'report', 'arg': {'candidates': []}})
+        await self.app.rpc('main', {'action': 'add_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:aux'}})
         self.assertEqual(self.app.store.state['modules']['dock_folders']['root_members'], [])
         self.assertEqual(self.app.store.state['modules']['dock_folders']['folders'][0]['members'][0]['label'],
                          'Aux')
 
     async def test_running_overlay_can_keep_a_user_label(self):
         key = 'overlay:example.utility.123'
-        await self.app.rpc('bar', {'action':'report','arg':{'candidates':[
-            {'key':key,'label':'utility 123'}]}})
-        await self.app.rpc('main', {'action':'add_member','arg':{
-            'folder_id':'utilities','key':key}})
-        await self.app.rpc('main', {'action':'rename_member','arg':{
-            'folder_id':'utilities','key':key,'name':'Aux Button'}})
+        await self.app.rpc('bar', {'action': 'report', 'arg': {'candidates': [
+            {'key': key, 'label': 'utility 123'}]}})
+        await self.app.rpc('main', {'action': 'add_member', 'arg': {
+            'folder_id': 'utilities', 'key': key}})
+        await self.app.rpc('main', {'action': 'rename_member', 'arg': {
+            'folder_id': 'utilities', 'key': key, 'name': 'Aux Button'}})
         member = Store(self.app.store.path).state['modules']['dock_folders']['folders'][0]['members'][0]
-        self.assertEqual(member, {'key':key,'label':'Aux Button'})
+        self.assertEqual(member, {'key': key, 'label': 'Aux Button'})
         with self.assertRaisesRegex(ValueError, 'Invalid member name'):
-            await self.app.rpc('main', {'action':'rename_member','arg':{
-                'folder_id':'utilities','key':'overlay:other','name':'Wrong'}})
+            await self.app.rpc('main', {'action': 'rename_member', 'arg': {
+                'folder_id': 'utilities', 'key': 'overlay:other', 'name': 'Wrong'}})
 
     async def test_hide_toggle_restores_via_publish(self):
-        await self.app.rpc('main',{'action':'set_consolidation','arg':{'enabled':True}})
+        await self.app.rpc('main', {'action': 'set_consolidation', 'arg': {'enabled': True}})
         self.assertTrue(self.app.store.state['modules']['dock_folders']['hide_grouped_icons'])
         self.assertEqual(self.app.state()['verified_keys'], [])
-        await self.app.rpc('main',{'action':'add_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
-        await self.app.rpc('main',{'action':'activate_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
+        await self.app.rpc('main', {'action': 'add_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
+        await self.app.rpc('main', {'action': 'activate_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
         self.assertEqual(self.app.state()['verified_keys'], ['label:knockthrough'])
         self.assertTrue(self.app.store.state['modules']['dock_folders']['hide_grouped_icons'])
-        self.assertTrue(any('FrameWorkBar.setState' in expr for _,expr in self.sent))
-        await self.app.rpc('main',{'action':'set_consolidation','arg':{'enabled':False}})
+        self.assertTrue(any('FrameWorkBar.setState' in expr for _, expr in self.sent))
+        await self.app.rpc('main', {'action': 'set_consolidation', 'arg': {'enabled': False}})
         self.assertFalse(self.app.store.state['modules']['dock_folders']['hide_grouped_icons'])
 
     async def test_sound_toggle_is_saved_and_requires_main_panel(self):
         with self.assertRaises(PermissionError):
-            await self.app.rpc('bar', {'action':'set_sounds','arg':{'enabled':False}})
+            await self.app.rpc('bar', {'action': 'set_sounds', 'arg': {'enabled': False}})
         with self.assertRaises(ValueError):
-            await self.app.rpc('main', {'action':'set_sounds','arg':{'enabled':'off'}})
-        await self.app.rpc('main', {'action':'set_sounds','arg':{'enabled':False}})
+            await self.app.rpc('main', {'action': 'set_sounds', 'arg': {'enabled': 'off'}})
+        await self.app.rpc('main', {'action': 'set_sounds', 'arg': {'enabled': False}})
         self.assertFalse(Store(self.app.store.path).state['modules']['dock_folders']['sound_enabled'])
 
     async def test_icon_size_requires_main_panel_and_valid_choice(self):
         with self.assertRaises(PermissionError):
-            await self.app.rpc('bar', {'action':'set_icon_size','arg':{'size':'small'}})
+            await self.app.rpc('bar', {'action': 'set_icon_size', 'arg': {'size': 'small'}})
         with self.assertRaises(ValueError):
-            await self.app.rpc('main', {'action':'set_icon_size','arg':{'size':'tiny'}})
-        await self.app.rpc('main', {'action':'set_icon_size','arg':{'size':'large'}})
+            await self.app.rpc('main', {'action': 'set_icon_size', 'arg': {'size': 'tiny'}})
+        await self.app.rpc('main', {'action': 'set_icon_size', 'arg': {'size': 'large'}})
         self.assertEqual(Store(self.app.store.path).state['modules']['dock_folders']['icon_size'], 'large')
 
     async def test_role_and_available_member_validation(self):
         with self.assertRaises(PermissionError):
-            await self.app.rpc('bar', {'action':'create_folder','arg':{'name':'test'}})
+            await self.app.rpc('bar', {'action': 'create_folder', 'arg': {'name': 'test'}})
         with self.assertRaises(ValueError):
-            await self.app.rpc('main',{'action':'add_member','arg':{
-                'folder_id':'utilities','key':'unknown'}})
+            await self.app.rpc('main', {'action': 'add_member', 'arg': {
+                'folder_id': 'utilities', 'key': 'unknown'}})
         with self.assertRaises(ValueError):
-            await self.app.rpc('bar',{'action':'report','arg':{'candidates':'not a list'}})
+            await self.app.rpc('bar', {'action': 'report', 'arg': {'candidates': 'not a list'}})
 
     async def test_activate_only_assigned(self):
         with self.assertRaises(ValueError):
-            await self.app.rpc('main', {'action':'activate_member','arg':{
-                'folder_id':'utilities','key':'label:knockthrough'}})
-        await self.app.rpc('main', {'action':'add_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
-        out=await self.app.rpc('main',{'action':'activate_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
+            await self.app.rpc('main', {'action': 'activate_member', 'arg': {
+                'folder_id': 'utilities', 'key': 'label:knockthrough'}})
+        await self.app.rpc('main', {'action': 'add_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
+        out = await self.app.rpc('main', {'action': 'activate_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
         self.assertIn('label:knockthrough', out['activation_attempts'])
-        self.assertTrue(any('FrameWorkBar.activate' in expr for _,expr in self.sent))
+        self.assertTrue(any('FrameWorkBar.activate' in expr for _, expr in self.sent))
 
     async def test_failed_native_click_does_not_enable_hiding(self):
-        await self.app.rpc('main',{'action':'add_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
+        await self.app.rpc('main', {'action': 'add_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
+
         async def failed_send(which, expr, require_truthy=False):
             return False if 'FrameWorkBar.activate' in expr else True
         self.app.send_js = failed_send
         with self.assertRaisesRegex(ValueError, 'native dashboard click'):
-            await self.app.rpc('main',{'action':'activate_member','arg':{
-                'folder_id':'utilities','key':'label:knockthrough'}})
+            await self.app.rpc('main', {'action': 'activate_member', 'arg': {
+                'folder_id': 'utilities', 'key': 'label:knockthrough'}})
         self.assertEqual(self.app.state()['verified_keys'], [])
 
     async def test_candidate_change_clears_verification(self):
-        await self.app.rpc('main',{'action':'add_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
-        await self.app.rpc('main',{'action':'activate_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
-        await self.app.rpc('bar',{'action':'report','arg':{'candidates':[]}})
+        await self.app.rpc('main', {'action': 'add_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
+        await self.app.rpc('main', {'action': 'activate_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
+        await self.app.rpc('bar', {'action': 'report', 'arg': {'candidates': []}})
         self.assertEqual(self.app.state()['verified_keys'], [])
 
     async def test_unrelated_candidate_change_keeps_activation_and_consolidation(self):
-        await self.app.rpc('main',{'action':'add_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
-        await self.app.rpc('main',{'action':'activate_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
-        await self.app.rpc('main',{'action':'set_consolidation','arg':{'enabled':True}})
-        await self.app.rpc('bar',{'action':'report','arg':{'candidates':[
-            {'key':'label:knockthrough','label':'Knockthrough'},
-            {'key':'label:aux','label':'Auxiliary Button'},
-            {'key':'label:perf','label':'Perf'}]}})
+        await self.app.rpc('main', {'action': 'add_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
+        await self.app.rpc('main', {'action': 'activate_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
+        await self.app.rpc('main', {'action': 'set_consolidation', 'arg': {'enabled': True}})
+        await self.app.rpc('bar', {'action': 'report', 'arg': {'candidates': [
+            {'key': 'label:knockthrough', 'label': 'Knockthrough'},
+            {'key': 'label:aux', 'label': 'Auxiliary Button'},
+            {'key': 'label:perf', 'label': 'Perf'}]}})
         self.assertEqual(self.app.state()['verified_keys'], ['label:knockthrough'])
         self.assertTrue(self.app.store.state['modules']['dock_folders']['hide_grouped_icons'])
 
     async def test_removing_member_clears_its_activation(self):
-        await self.app.rpc('main',{'action':'add_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
-        await self.app.rpc('main',{'action':'activate_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
-        await self.app.rpc('main',{'action':'remove_member','arg':{
-            'folder_id':'utilities','key':'label:knockthrough'}})
+        await self.app.rpc('main', {'action': 'add_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
+        await self.app.rpc('main', {'action': 'activate_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
+        await self.app.rpc('main', {'action': 'remove_member', 'arg': {
+            'folder_id': 'utilities', 'key': 'label:knockthrough'}})
         self.assertEqual(self.app.state()['verified_keys'], [])
-        await self.app.rpc('main',{'action':'set_consolidation','arg':{'enabled':True}})
+        await self.app.rpc('main', {'action': 'set_consolidation', 'arg': {'enabled': True}})
         self.assertTrue(self.app.store.state['modules']['dock_folders']['hide_grouped_icons'])
 
     async def test_capture_only_from_bar(self):
         with self.assertRaises(PermissionError):
-            await self.app.rpc('main', {'action':'capture','arg':{'folder_id':'utilities','key':'label:aux'}})
-        await self.app.rpc('bar',{'action':'capture','arg':{'folder_id':'utilities','key':'label:aux'}})
+            await self.app.rpc('main', {'action': 'capture', 'arg': {'folder_id': 'utilities', 'key': 'label:aux'}})
+        await self.app.rpc('bar', {'action': 'capture', 'arg': {'folder_id': 'utilities', 'key': 'label:aux'}})
         self.assertEqual(self.app.store.state['modules']['dock_folders']['folders'][0]['members'][0]['label'],
                          'Auxiliary Button')
 
     async def test_create_limit_and_bad_name(self):
         with self.assertRaises(ValueError):
-            await self.app.rpc('main',{'action':'create_folder','arg':{'name':''}})
+            await self.app.rpc('main', {'action': 'create_folder', 'arg': {'name': ''}})
         for n in range(15):
-            await self.app.rpc('main',{'action':'create_folder','arg':{'name':f'Folder {n}'}})
+            await self.app.rpc('main', {'action': 'create_folder', 'arg': {'name': f'Folder {n}'}})
         with self.assertRaises(ValueError):
-            await self.app.rpc('main',{'action':'create_folder','arg':{'name':'Too many'}})
+            await self.app.rpc('main', {'action': 'create_folder', 'arg': {'name': 'Too many'}})
 
 
 class CDPSecurityTests(unittest.TestCase):

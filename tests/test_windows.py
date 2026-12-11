@@ -17,7 +17,8 @@ PROGRAMS = [
 
 class ProcessTreeTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
         self.proc = Path(tmp.name)
         # steam(10) -> reaper(20) -> sh steamos-nested-desktop(30) -> kwin_wayland_wrapper(40) -> kwin_wayland(50)
         self.add(10, 1, ['/home/steamos/.local/share/Steam/ubuntu12_64/steam'])
@@ -30,7 +31,8 @@ class ProcessTreeTests(unittest.TestCase):
         self.add(80, 20, ['/usr/bin/unknown-tool'])
 
     def add(self, pid, ppid, argv, cgroup='0::/user.slice'):
-        d = self.proc / str(pid); d.mkdir()
+        d = self.proc / str(pid)
+        d.mkdir()
         (d / 'cmdline').write_bytes(b'\0'.join(a.encode() for a in argv) + b'\0')
         (d / 'stat').write_text('%d (%s) S %d 0 0' % (pid, Path(argv[0]).name[:15], ppid))
         (d / 'cgroup').write_text(cgroup + '\n')
@@ -53,6 +55,7 @@ class ProcessTreeTests(unittest.TestCase):
             '0x4200014': '_NET_WM_PID(CARDINAL) = 60\n_NET_WM_NAME(UTF8_STRING) = "Home \\342\\200\\224 Discover"\n',
             '0x4200099': '_NET_WM_PID(CARDINAL) = 60\n_NET_WM_NAME(UTF8_STRING) = "KDE Wayland Compositor"\n',
         }
+
         def run(cmd, **_):
             return SimpleNamespace(stdout=tree if cmd[0] == 'xwininfo' else props[cmd[2]])
         found = windows.owners([{'key': 'w129', 'label': 'KDE Wayland Compositor'},

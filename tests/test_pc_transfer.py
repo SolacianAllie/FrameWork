@@ -82,6 +82,7 @@ class TransferTests(unittest.TestCase):
             (source / 'x').write_bytes(self.data)
             (target / 'x').write_bytes(b'the old one')
             first = []
+
             def stop_soon(done, size, rate):
                 first.append(done)
                 transfer.stop()

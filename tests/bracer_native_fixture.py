@@ -1,18 +1,32 @@
 from pathlib import Path
-import json,re,shlex,subprocess
-import os,tempfile
-root=Path(__file__).resolve().parents[1]
-workspace=tempfile.TemporaryDirectory(prefix='framework-bracer-native-');dest=Path(workspace.name)
-headers=Path(os.environ.get('FRAMEWORK_OPENVR_HEADERS','/tmp/framework-openvr-sdk'))
-lib=Path(os.environ.get('FRAMEWORK_OPENVR_LIB',str(Path.home()/'.local/share/Steam/steamapps/common/SteamVR/bin/linux64')))
-import sys;sys.path.insert(0,str(root/'tests'));from native_source import overlay_source
-source=overlay_source();a=source.index('class WristMenu {');b=source.index('\n};',a)+4
-source=source[:a]+source[a:b].replace(' private:',' public:')+source[b:]
-(dest/'overlay_fixture.cpp').write_text(source)
-header=(headers/'openvr.h').read_text();a=header.index('class IVROverlay\n');b=header.index('\n};',a)
-methods=re.findall(r'virtual\s+(.+?)=\s*0;',header[a:b],re.S)
-names=[re.search(r'(\w+)\s*\(',m).group(1) for m in methods];create=names.index('CreateOverlay')
-fixture=r'''
+import json, re, shlex, subprocess
+import os, tempfile
+
+root = Path(__file__).resolve().parents[1]
+workspace = tempfile.TemporaryDirectory(prefix='framework-bracer-native-')
+dest = Path(workspace.name)
+headers = Path(os.environ.get('FRAMEWORK_OPENVR_HEADERS', '/tmp/framework-openvr-sdk'))
+lib = Path(
+    os.environ.get('FRAMEWORK_OPENVR_LIB', str(Path.home() / '.local/share/Steam/steamapps/common/SteamVR/bin/linux64'))
+)
+import sys
+
+sys.path.insert(0, str(root / 'tests'))
+from native_source import overlay_source
+
+source = overlay_source()
+a = source.index('class WristMenu {')
+b = source.index('\n};', a) + 4
+source = source[:a] + source[a:b].replace(' private:', ' public:') + source[b:]
+(dest / 'overlay_fixture.cpp').write_text(source)
+header = (headers / 'openvr.h').read_text()
+a = header.index('class IVROverlay\n')
+b = header.index('\n};', a)
+methods = re.findall(r'virtual\s+(.+?)=\s*0;', header[a:b], re.S)
+names = [re.search(r'(\w+)\s*\(', m).group(1) for m in methods]
+create = names.index('CreateOverlay')
+fixture = (
+    r'''
 #define main framework_unused_main
 #include "overlay_fixture.cpp"
 #undef main
@@ -258,11 +272,41 @@ int main(){
   geometry.write(QJsonDocument(previewGeometry).toJson(QJsonDocument::Compact));geometry.close();
   std::cout<<"native dual Bracer settings, namespaces and transformed touch geometry passed\n";
 }
-'''.replace('ICON_PATH',json.dumps(str(root/'native/framework.svg'))).replace('CREATE_SLOT',str(create)).replace('DESTROY_SLOT',str(names.index('DestroyOverlay'))).replace('TRANSFORM_SLOT',str(names.index('SetOverlayTransformTrackedDeviceRelative'))).replace('SHOW_SLOT',str(names.index('ShowOverlay'))).replace('WIDTH_SLOT',str(names.index('SetOverlayWidthInMeters'))).replace('RAW_SLOT',str(names.index('SetOverlayRaw'))).replace('/mnt/Data/FrameWork/native/framework.svg',str(root/'native/framework.svg'))
-(dest/'main.cpp').write_text(fixture)
-flags=shlex.split(subprocess.check_output(['pkg-config','--cflags','--libs','Qt6WebEngineWidgets','Qt6Svg','vulkan'],text=True))
-subprocess.run(['g++','-std=c++17','-O0','-Wno-subobject-linkage','-fPIC','-pthread','-I'+str(headers),'-I'+str(root/'native'),str(dest/'main.cpp'),*flags,
- '-L'+str(lib),'-lopenvr_api','-Wl,-rpath,'+str(lib),'-o',str(dest/'test')],check=True)
-geometry=dest/'geometry.json'
-subprocess.run([str(dest/'test')],check=True,env={**os.environ,'FRAMEWORK_TEST_BRACER_PREVIEW_DUMP':str(geometry)})
-subprocess.run(['node',str(root/'tests/fixtures/bracer_preview_geometry.mjs'),str(geometry)],check=True)
+'''.replace('ICON_PATH', json.dumps(str(root / 'native/framework.svg')))
+    .replace('CREATE_SLOT', str(create))
+    .replace('DESTROY_SLOT', str(names.index('DestroyOverlay')))
+    .replace('TRANSFORM_SLOT', str(names.index('SetOverlayTransformTrackedDeviceRelative')))
+    .replace('SHOW_SLOT', str(names.index('ShowOverlay')))
+    .replace('WIDTH_SLOT', str(names.index('SetOverlayWidthInMeters')))
+    .replace('RAW_SLOT', str(names.index('SetOverlayRaw')))
+    .replace('/mnt/Data/FrameWork/native/framework.svg', str(root / 'native/framework.svg'))
+)
+(dest / 'main.cpp').write_text(fixture)
+flags = shlex.split(
+    subprocess.check_output(['pkg-config', '--cflags', '--libs', 'Qt6WebEngineWidgets', 'Qt6Svg', 'vulkan'], text=True)
+)
+subprocess.run(
+    [
+        'g++',
+        '-std=c++17',
+        '-O0',
+        '-Wno-subobject-linkage',
+        '-fPIC',
+        '-pthread',
+        '-I' + str(headers),
+        '-I' + str(root / 'native'),
+        str(dest / 'main.cpp'),
+        *flags,
+        '-L' + str(lib),
+        '-lopenvr_api',
+        '-Wl,-rpath,' + str(lib),
+        '-o',
+        str(dest / 'test'),
+    ],
+    check=True,
+)
+geometry = dest / 'geometry.json'
+subprocess.run(
+    [str(dest / 'test')], check=True, env={**os.environ, 'FRAMEWORK_TEST_BRACER_PREVIEW_DUMP': str(geometry)}
+)
+subprocess.run(['node', str(root / 'tests/fixtures/bracer_preview_geometry.mjs'), str(geometry)], check=True)

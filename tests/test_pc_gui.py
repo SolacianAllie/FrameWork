@@ -28,61 +28,69 @@ class PcGuiTests(unittest.TestCase):
     def offline(self):
         """A remembered Frame state and queue in a scratch folder, never the user's own."""
         from pc_gui.offline import OfflineFrame
-        folder=tempfile.TemporaryDirectory();self.addCleanup(folder.cleanup)
-        return OfflineFrame(Path(folder.name)/'frame_offline.json')
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        return OfflineFrame(Path(folder.name) / 'frame_offline.json')
 
     def test_frame_reply_before_javascript_load_does_not_prevent_recovery(self):
         from unittest.mock import Mock
-        page=Mock();view=Mock();view.page.return_value=page
-        window=SimpleNamespace(frame_view=view,preview_view=None,_set_frame_status=Mock(),_battery=None,_theme_from_state=Mock(),
-                               frame_host='steamos@frame',_offline_frame=self.offline())
-        bridge=SimpleNamespace(window=window,view=view,_state_loaded=False,_run=Mock())
-        reply={'ok':True,'value':{'config':{'modules':{}}}}
-        FrameBridge._deliver(bridge,2147483647,reply)
-        callback=page.runJavaScript.call_args.args[1]
-        callback(False);self.assertFalse(bridge._state_loaded)
-        callback(True);self.assertTrue(bridge._state_loaded)
-        self.assertIn('FrameWorkUI.receiveState(',page.runJavaScript.call_args.args[0])
+        page = Mock()
+        view = Mock()
+        view.page.return_value = page
+        window = SimpleNamespace(frame_view=view, preview_view=None, _set_frame_status=Mock(), _battery=None, _theme_from_state=Mock(),
+                               frame_host='steamos@frame', _offline_frame=self.offline())
+        bridge = SimpleNamespace(window=window, view=view, _state_loaded=False, _run=Mock())
+        reply = {'ok': True, 'value': {'config': {'modules': {}}}}
+        FrameBridge._deliver(bridge, 2147483647, reply)
+        callback = page.runJavaScript.call_args.args[1]
+        callback(False)
+        self.assertFalse(bridge._state_loaded)
+        callback(True)
+        self.assertTrue(bridge._state_loaded)
+        self.assertIn('FrameWorkUI.receiveState(', page.runJavaScript.call_args.args[0])
 
     def test_frame_controls_views_load_again_when_their_render_process_ends(self):
         from unittest.mock import Mock, patch
         from pc_gui.frame_view import FrameViewMixin
-        controls,preview=Mock(),Mock()
-        fake=SimpleNamespace(frame_view=controls,preview_view=preview,_frame_view_ready=True,message=Mock(),
-                             WEB_VIEW_RETRIES=FrameViewMixin.WEB_VIEW_RETRIES,_frame_html=lambda role:'<'+role+'>')
-        fake._reload_web_view=lambda view,role:FrameViewMixin._reload_web_view(fake,view,role)
-        status=SimpleNamespace(name='CrashedTerminationStatus')
-        with patch('pc_gui.frame_view.QTimer.singleShot',side_effect=lambda delay,call:call()):
-            FrameViewMixin._web_view_ended(fake,preview,'preview',status,11)
-            self.assertEqual(preview.setHtml.call_args.args[0],'<preview>')
-            self.assertTrue(fake._frame_view_ready,'the controls view is unaffected')
-            FrameViewMixin._web_view_ended(fake,controls,'controls',status,11)
-            self.assertFalse(fake._frame_view_ready);self.assertEqual(controls.setHtml.call_args.args[0],'<controls>')
+        controls, preview = Mock(), Mock()
+        fake = SimpleNamespace(frame_view=controls, preview_view=preview, _frame_view_ready=True, message=Mock(),
+                             WEB_VIEW_RETRIES=FrameViewMixin.WEB_VIEW_RETRIES, _frame_html=lambda role: '<' + role + '>')
+        fake._reload_web_view = lambda view, role: FrameViewMixin._reload_web_view(fake, view, role)
+        status = SimpleNamespace(name='CrashedTerminationStatus')
+        with patch('pc_gui.frame_view.QTimer.singleShot', side_effect=lambda delay, call: call()):
+            FrameViewMixin._web_view_ended(fake, preview, 'preview', status, 11)
+            self.assertEqual(preview.setHtml.call_args.args[0], '<preview>')
+            self.assertTrue(fake._frame_view_ready, 'the controls view is unaffected')
+            FrameViewMixin._web_view_ended(fake, controls, 'controls', status, 11)
+            self.assertFalse(fake._frame_view_ready)
+            self.assertEqual(controls.setHtml.call_args.args[0], '<controls>')
             # A view closed on purpose is left alone; repeated ends stop and say so.
-            FrameViewMixin._web_view_ended(fake,Mock(),'preview',status,0)
-            for _ in range(4):FrameViewMixin._web_view_ended(fake,preview,'preview',status,11)
-        self.assertEqual(preview.setHtml.call_count,4)
-        self.assertIn('Select Refresh',fake.message.setText.call_args.args[0])
+            FrameViewMixin._web_view_ended(fake, Mock(), 'preview', status, 0)
+            for _ in range(4):
+                FrameViewMixin._web_view_ended(fake, preview, 'preview', status, 11)
+        self.assertEqual(preview.setHtml.call_count, 4)
+        self.assertIn('Select Refresh', fake.message.setText.call_args.args[0])
 
     def test_initial_frame_state_retries_until_loaded_without_overlapping_refreshes(self):
         from unittest.mock import Mock
-        bridge=SimpleNamespace(_state_loaded=False,_refresh_pending=False,_run=Mock())
-        bridge.refresh=lambda:FrameBridge.refresh(bridge)
-        fake=SimpleNamespace(_frame_online=True,_pairing_checked='steamos@frame',frame_host='steamos@frame',
-                             frame_view=Mock(),preview_view=None,_frame_view_ready=True,_frame_serial=7,frame_bridge=bridge,
+        bridge = SimpleNamespace(_state_loaded=False, _refresh_pending=False, _run=Mock())
+        bridge.refresh = lambda: FrameBridge.refresh(bridge)
+        fake = SimpleNamespace(_frame_online=True, _pairing_checked='steamos@frame', frame_host='steamos@frame',
+                             frame_view=Mock(), preview_view=None, _frame_view_ready=True, _frame_serial=7, frame_bridge=bridge,
                              _offline_frame=self.offline())
-        Window._frame_state_changed(fake,7)
-        Window._frame_state_changed(fake,7)
-        self.assertEqual(bridge._run.call_count,1)
+        Window._frame_state_changed(fake, 7)
+        Window._frame_state_changed(fake, 7)
+        self.assertEqual(bridge._run.call_count, 1)
         # A failed refresh clears the in-flight guard; unchanged status can retry.
-        bridge._refresh_pending=False
-        Window._frame_state_changed(fake,7)
-        self.assertEqual(bridge._run.call_count,2)
-        bridge._state_loaded=True;bridge._refresh_pending=False
-        Window._frame_state_changed(fake,7)
-        self.assertEqual(bridge._run.call_count,2)
-        Window._frame_state_changed(fake,8)
-        self.assertEqual(bridge._run.call_count,3)
+        bridge._refresh_pending = False
+        Window._frame_state_changed(fake, 7)
+        self.assertEqual(bridge._run.call_count, 2)
+        bridge._state_loaded = True
+        bridge._refresh_pending = False
+        Window._frame_state_changed(fake, 7)
+        self.assertEqual(bridge._run.call_count, 2)
+        Window._frame_state_changed(fake, 8)
+        self.assertEqual(bridge._run.call_count, 3)
 
     def test_monitor_setup_is_answered_on_this_pc(self):
         """Systems → Monitors' setup group (12-monitors.js), through FrameBridge to this PC."""
@@ -201,9 +209,12 @@ class PcGuiTests(unittest.TestCase):
         from pc_gui.theme import ComboListGap, chevrons, polish_popup
         os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
         app = QApplication.instance() or QApplication([])
-        holder = QWidget(); holder.resize(300, 200)
+        holder = QWidget()
+        holder.resize(300, 200)
         holder.setStyleSheet('QComboBox { combobox-popup: 0; }')  # as the window's stylesheet has it
-        combo = QComboBox(holder); combo.addItems(['Stable', 'Beta']); combo.move(20, 20)
+        combo = QComboBox(holder)
+        combo.addItems(['Stable', 'Beta'])
+        combo.move(20, 20)
         self.assertIs(polish_popup(combo), combo)
         container = combo.view().parentWidget()
         # A frameless, see-through list window: the stylesheet's rounded corners are what shows.
@@ -214,10 +225,13 @@ class PcGuiTests(unittest.TestCase):
         menu = polish_popup(QMenu(holder))
         self.assertTrue(menu.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground))
         # The list opens a few pixels below its button, never over it.
-        holder.show(); combo.showPopup(); app.processEvents()
+        holder.show()
+        combo.showPopup()
+        app.processEvents()
         below = combo.mapToGlobal(combo.rect().bottomLeft()).y()
         self.assertGreaterEqual(container.mapToGlobal(QPoint()).y(), below + 1)
-        combo.hidePopup(); holder.close()
+        combo.hidePopup()
+        holder.close()
         # The chevrons are files in the theme's text colour (the stylesheet takes no inline SVG).
         with tempfile.TemporaryDirectory() as folder:
             down, up = chevrons('#F4F8FF', folder)
@@ -321,6 +335,7 @@ class PcGuiTests(unittest.TestCase):
         fake._card_icon = lambda name, box: None
         cards = {name: Window._dashboard_card(fake, name)
                  for name in ('customization', 'controls', 'capture', 'cooling', 'devices', 'clipboard')}
+
         def place(card, widget):
             for layout in card.column.findChildren(QHBoxLayout):
                 for index in range(layout.count()):
@@ -558,7 +573,8 @@ class PcGuiTests(unittest.TestCase):
             item = QTreeWidgetItem([name])
             item.setData(0, Qt.ItemDataRole.UserRole, {'kind': kind, 'name': name})
             tree.addTopLevelItem(item)
-        tree.resize(300, 200); tree.show()
+        tree.resize(300, 200)
+        tree.show()
         fake = SimpleNamespace(frame_file_tree=tree, frame_browse='/home/steamos/Documents', pc_browse='/tmp',
                                _send_selected_to_pc=lambda: None, _send_selected_to_frame=lambda: None)
         texts = lambda menu: [action.text() for action in menu.actions() if action.text()]
@@ -585,7 +601,8 @@ class PcGuiTests(unittest.TestCase):
                                       QPushButton('View License'), QPushButton('Third-Party Notices'))),
                 group.add(setting_row('GitHub', 'Source code and releases', QLabel('<a href="x">ZoliSoft/FrameWork</a>')))]
         layout.addWidget(group)
-        page.resize(1260, 700); page.show()
+        page.resize(1260, 700)
+        page.show()
         QApplication.processEvents()
         self.assertEqual([row.height() for row in rows],
                          [max(row.minimumHeight(), row.minimumSizeHint().height()) for row in rows])
@@ -1044,7 +1061,9 @@ class PcGuiTests(unittest.TestCase):
             self.assertEqual(dialog.progress.value(), 5)
             calls[-1][2]()                       # installed; pairing follows
             self.assertEqual(dialog.progress.value(), 6)
-            calls[-1][2](); calls[-1][2](); calls[-1][2]()   # pairing: folder, copy, permissions
+            calls[-1][2]()
+            calls[-1][2]()
+            calls[-1][2]()   # pairing: folder, copy, permissions
             self.assertTrue(dialog.frame_done)
             self.assertEqual(calls[-1][0], 'bash', 'the PC companion follows the Frame')
             self.assertEqual(dialog.progress.value(), 7)
@@ -1237,6 +1256,7 @@ class PcGuiTests(unittest.TestCase):
             rules = Path(root) / 'kwinrulesrc'
             rules.write_text('[General]\nOrder=other-rule\n\n[other-rule]\nwmclass=x\n')
             calls = []
+
             def run(command, **kwargs):
                 calls.append(command)
                 if command[0] == 'kwriteconfig6':  # what kwriteconfig6 does, enough for this
@@ -1639,7 +1659,6 @@ os._exit(0)
         self.assertEqual(json.loads((done.stdout.strip().splitlines() or ['null'])[-1]),
                          [True, True, False, True, True, True, False, True, True, False, True, True], done.stderr[-2000:])
 
-
     def test_licence_windows_close_with_the_octagon_button_and_read_as_paragraphs(self):
         """License, Third-Party Notices and What's New: the octagon close button at the top right (no
         Close button box), and the licence's hard-wrapped lines joined into paragraphs."""
@@ -1773,6 +1792,7 @@ class OctagonButtonTests(unittest.TestCase):
                     ('close', colors, '#000000"/><x')):
             with self.assertRaises(ValueError):
                 octagon_svg(*bad)
+
 
 class BackupRestoreTests(unittest.TestCase):
     """Restoring a backup saves both devices' current settings first, restores the Frame, then the PC."""
