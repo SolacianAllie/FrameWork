@@ -8,9 +8,9 @@ same RPC as before (the Frame validates them as usual), and its state is fetched
 """
 import copy
 import json
-import os
 import uuid
 from pathlib import Path
+import storage
 from PySide6.QtCore import QObject
 import controls
 import cooling
@@ -250,11 +250,8 @@ class OfflineFrame:
 
     def __init__(self, path=OFFLINE_FILE):
         self.path = Path(path)
-        try:
-            saved = json.loads(self.path.read_text('utf-8'))
-            if not isinstance(saved, dict) or not isinstance(saved.get('pending'), list):
-                raise ValueError
-        except (OSError, ValueError, UnicodeError):
+        saved = storage.read_json(self.path, {}, dict)
+        if not isinstance(saved.get('pending'), list):
             saved = {}
         self.host = saved.get('host') if isinstance(saved.get('host'), str) else ''
         self.state = saved.get('state') if isinstance(saved.get('state'), dict) else None
@@ -273,13 +270,8 @@ class OfflineFrame:
                            'statuses': self.statuses, 'pending': self.pending}, ensure_ascii=True, separators=(',', ':'))
         if len(data) > STATE_LIMIT + 1024 * 1024:
             return False
-        part = self.path.with_suffix('.part')
         try:
-            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, 'w', encoding='utf-8') as handle:
-                handle.write(data)
-            part.replace(self.path)
+            storage.write_text(self.path, data)
             return True
         except OSError:
             return False

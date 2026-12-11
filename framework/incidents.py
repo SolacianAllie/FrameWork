@@ -183,11 +183,8 @@ class Recorder:
             return list(self.cache)
         out = []
         for path in self._files():
-            try:
-                record = json.loads(path.read_text('utf-8'))
-            except (OSError, ValueError):
-                continue
-            if isinstance(record, dict) and record.get('kind') == 'framework-incident':
+            record = storage.read_json(path, {}, dict)
+            if record.get('kind') == 'framework-incident':
                 out.append({'id': record.get('id'), 'at': record.get('wall') or 0, 'severity': record.get('severity'),
                             'source': record.get('source'), 'trigger': record.get('trigger'),
                             'size': path.stat().st_size, 'file': path.name})
@@ -237,10 +234,9 @@ class Recorder:
             lines = []
             for path in paths:
                 archive.write(path, 'incidents/' + path.name)
-                try:
-                    lines += timeline(json.loads(path.read_text('utf-8')))
-                except (OSError, ValueError):
-                    continue
+                record = storage.read_json(path, kind=dict)
+                if record is not None:
+                    lines += timeline(record)
             archive.writestr('incidents/timeline.txt', '\n'.join(sorted(lines)) + '\n')
         return out.getvalue()
 

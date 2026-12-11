@@ -9,7 +9,6 @@ for a day. Access point hardware addresses are never stored, only a one-way toke
 tells FrameWork the access point changed.
 """
 import hashlib
-import json
 import time
 from pathlib import Path
 from . import storage
@@ -55,12 +54,9 @@ class Health:
     def load(self):
         if not self.path:
             return
-        try:
-            data = json.loads(self.path.read_text('utf-8'))
-        except (OSError, ValueError):
-            return
+        events = storage.read_json(self.path, {}, dict).get('events')
         cutoff = self.clock() - RETENTION
-        for item in data.get('events', []) if isinstance(data, dict) else []:
+        for item in events if isinstance(events, list) else []:
             if (isinstance(item, dict) and isinstance(item.get('at'), (int, float)) and item['at'] >= cutoff
                     and item.get('level') in LEVELS and isinstance(item.get('text'), str)
                     and item.get('source') in ('stream', 'wifi', 'pc')):

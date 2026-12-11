@@ -22,6 +22,7 @@ STATE_DIR = hostos.state_dir()
 
 
 TOKEN_FILE = STATE_DIR / 'token'
+PAIRING_FILE = STATE_DIR / 'pairing.json'
 
 
 GUI_FILE = STATE_DIR / 'gui.json'
@@ -371,7 +372,7 @@ def pc_timeline(text):
 def pairing_summary(path=None):
     """One line on how the Frame reaches this PC's companion."""
     try:
-        pairing = json.loads(Path(path or STATE_DIR / 'pairing.json').read_text('utf-8'))
+        pairing = json.loads(Path(path or PAIRING_FILE).read_text('utf-8'))
     except (OSError, ValueError):
         return 'Not paired yet: install FrameWork on the Frame from here to pair it.'
     pin = pairing.get('fingerprint') if isinstance(pairing, dict) else None

@@ -22,13 +22,16 @@ too: it ships this file alone (pc/install-pc.sh, tools/build_windows.py), which 
 side imports steam_playspace and room_backup only where it uses them. Home is SteamVR's own
 Recenter. The room data itself (maps, homes, boundaries) is backed up by framework/room_backup.py."""
 import asyncio
-import json
 import logging
 import math
 import re
 import time
 import uuid
 from pathlib import Path
+try:
+    from . import storage
+except ImportError:  # installed on its own beside the PC app (pc/app-files.txt)
+    import storage
 
 LOG = logging.getLogger('framework.playspaces')
 
@@ -524,11 +527,8 @@ class Playspaces:
 
     def _bounds_saved(self):
         """The wearer's own boundary look, kept while FrameWork hides it."""
-        try:
-            saved = json.loads(self.bounds_file.read_text())
-        except (OSError, ValueError):
-            return None
-        if not isinstance(saved, dict) or type(saved.get('alpha')) is not int or not 0 <= saved['alpha'] <= 255:
+        saved = storage.read_json(self.bounds_file, kind=dict)
+        if saved is None or type(saved.get('alpha')) is not int or not 0 <= saved['alpha'] <= 255:
             return None
         look = {'alpha': saved['alpha'], 'perimeter': saved.get('perimeter', True)}
         if type(saved.get('room_view')) is int and 0 <= saved['room_view'] <= 255:
@@ -538,10 +538,7 @@ class Playspaces:
         return look if type(look['perimeter']) is bool and look != HIDDEN else None
 
     def _keep_look(self, look):
-        self.bounds_file.parent.mkdir(parents=True, exist_ok=True)
-        temp = self.bounds_file.with_suffix('.tmp')
-        temp.write_text(json.dumps(look))
-        temp.replace(self.bounds_file)
+        storage.write_json(self.bounds_file, look)
 
     def bounds_relevant(self):
         """Whether sync_bounds has anything to do: a boundary hidden, or one that may need hiding."""

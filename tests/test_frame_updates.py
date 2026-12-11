@@ -42,7 +42,6 @@ class FakeGit:
 
     def __call__(self, args, **kwargs):
         self.calls.append((args, kwargs))
-        ssh = 'GIT_SSH_COMMAND' in (kwargs.get('env') or {})
         out = lambda stdout=b'', code=0, stderr=b'': SimpleNamespace(returncode=code, stdout=stdout, stderr=stderr)
         if args[0] == 'git':
             if 'ls-remote' in args or 'fetch' in args:

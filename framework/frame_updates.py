@@ -57,10 +57,7 @@ class FrameUpdates:
 
     # ---- settings -----------------------------------------------------------------------------
     def _load_channel(self):
-        try:
-            channel = json.loads(self.settings_path.read_text('utf-8')).get('channel')
-        except (OSError, ValueError, AttributeError):
-            channel = None
+        channel = storage.read_json(self.settings_path, {}, dict).get('channel')
         return channel if channel in CHANNELS else 'stable'
 
     def set_channel(self, channel):
@@ -202,11 +199,8 @@ class FrameUpdates:
 
     def last_install(self):
         """The last install started from here: running, installed or failed (with its log's end)."""
-        try:
-            record = json.loads(self.result_path.read_text('utf-8'))
-        except (OSError, ValueError):
-            return None
-        if not isinstance(record, dict) or not version_tuple(record.get('tag')):
+        record = storage.read_json(self.result_path, kind=dict)
+        if record is None or not version_tuple(record.get('tag')):
             return None
         status = self.cache / 'update-install.status'
         try:

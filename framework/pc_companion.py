@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 from .config import ROOT
+from . import storage
 
 PAIRING = ROOT / 'pc_companion.json'
 STEAM_PORTS = (27036, 27037)  # Steam's streaming ports; newer clients connect on 27037
@@ -31,9 +32,8 @@ KEPT = 4
 
 
 def load_pairing(path=PAIRING):
-    try:
-        data = json.loads(Path(path).read_text('utf-8'))
-    except (OSError, ValueError):
+    data = storage.read_json(path, kind=dict)
+    if data is None:
         return None
     token, port = data.get('token'), data.get('port', 47621)
     if not isinstance(token, str) or not 20 <= len(token) <= 200 or not isinstance(port, int):

@@ -251,7 +251,7 @@ class PcGuiTests(unittest.TestCase):
         from unittest.mock import Mock
         from PySide6.QtWidgets import QApplication, QPushButton
         os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-        app = QApplication.instance() or QApplication([])
+        _app = QApplication.instance() or QApplication([])
         fake = SimpleNamespace(fixed_cards={}, dashboard_widget_cards={}, overview_board=Mock(isVisible=lambda: True),
                                _remove_widget_button=lambda _name: QPushButton("Remove"),
                                _widget_rpc=Mock(), _choose_fan_profile=lambda *_args: None,
@@ -297,7 +297,7 @@ class PcGuiTests(unittest.TestCase):
         from pc_gui.widgets import ModuleIcon, module_icon_svgs
         from customization import CLASSIC_COLORS
         os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-        app = QApplication.instance() or QApplication([])
+        _app = QApplication.instance() or QApplication([])
         self.assertNotIn('apps', DASHBOARD_MODULES)
         # Every widget has its module's icon, and each one draws.
         for name in DASHBOARD_MODULES:
@@ -1935,7 +1935,7 @@ class PairingRefreshTests(unittest.TestCase):
         fake = SimpleNamespace(frame_host='steamos@frame', message=message)
         fake._ssh = lambda command, callback, data=b'', on_error=None, **_: calls.append((command, data)) or \
             callback(json.dumps(remote).encode() if 'cat ~' in command else b'')
-        with tempfile.TemporaryDirectory() as root, patch('pc_gui.common.STATE_DIR', Path(root)):
+        with tempfile.TemporaryDirectory() as root, patch('pc_gui.common.PAIRING_FILE', Path(root) / 'pairing.json'):
             (Path(root) / 'pairing.json').write_text(json.dumps(local))
             W._refresh_pairing(fake)
         return calls, fake
@@ -2011,7 +2011,8 @@ class RenewPairingTests(unittest.TestCase):
     def test_new_token_and_certificate_reach_the_frame(self):
         W, fake, calls = self._fake()
         with tempfile.TemporaryDirectory() as root, patch('pc_gui.common.STATE_DIR', Path(root)), \
-                patch('pc_gui.common.TOKEN_FILE', Path(root) / 'token'):
+                patch('pc_gui.common.TOKEN_FILE', Path(root) / 'token'), \
+                patch('pc_gui.common.PAIRING_FILE', Path(root) / 'pairing.json'):
             (Path(root) / 'token').write_text('old-token\n')
             (Path(root) / 'tls.crt').write_text('old')
             (Path(root) / 'tls.key').write_text('old')
@@ -2038,7 +2039,8 @@ class RenewPairingTests(unittest.TestCase):
     def test_unreachable_frame_changes_nothing(self):
         W, fake, calls = self._fake(reachable=False)
         with tempfile.TemporaryDirectory() as root, patch('pc_gui.common.STATE_DIR', Path(root)), \
-                patch('pc_gui.common.TOKEN_FILE', Path(root) / 'token'):
+                patch('pc_gui.common.TOKEN_FILE', Path(root) / 'token'), \
+                patch('pc_gui.common.PAIRING_FILE', Path(root) / 'pairing.json'):
             (Path(root) / 'token').write_text('old-token\n')
             with patch('subprocess.run') as run:
                 W.renew_pairing(fake)

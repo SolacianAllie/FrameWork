@@ -33,6 +33,7 @@ from .overlay import OverlayWorker
 from . import controls as controls_settings
 from .input_worker import InputWorker
 from . import room_backup
+from . import storage
 from .programs import PREFIX as PROGRAM, Programs
 from .devices import Devices
 from .radios import Radios
@@ -780,56 +781,41 @@ class FrameWork(*MIXINS):
     def devices_enabled(self):
         return self.store.state['modules'].get('devices', {}).get('enabled', True)
 
-    def load_pc_vr_saved(self):
+    # The streaming settings last read from the PC and the Frame, kept so Tweaks can show them
+    # while the PC is away or SteamVR is not running: {'values', 'saved_at'}.
+    @staticmethod
+    def _kept_vr_values(values, names):
+        return {k: v for k, v in values.items() if k in names and isinstance(v, (bool, int, float))}
+
+    def _load_kept_vr(self, path, names):
+        saved = storage.read_json(path, {}, dict)
+        if not isinstance(saved.get('values'), dict) or not isinstance(saved.get('saved_at'), int):
+            return None
+        return {'values': self._kept_vr_values(saved['values'], names), 'saved_at': saved['saved_at']}
+
+    def _keep_vr(self, path, kept, values, names):
+        """The new record, or `kept` when nothing changed."""
+        values = self._kept_vr_values(values, names)
+        if not values or values == (kept or {}).get('values'):
+            return kept
+        kept = {'values': values, 'saved_at': int(time.time())}
         try:
-            saved = json.loads(self.pc_vr_path.read_text('utf-8'))
-        except (OSError, ValueError):
-            return None
-        if (not isinstance(saved, dict) or not isinstance(saved.get('values'), dict) or
-                not isinstance(saved.get('saved_at'), int)):
-            return None
-        values = {k: v for k, v in saved['values'].items()
-                  if k in vrsettings.PC_SETTING_NAMES and isinstance(v, (bool, int, float))}
-        return {'values': values, 'saved_at': saved['saved_at']}
+            storage.write_json(path, kept)
+        except OSError as exc:
+            LOG.debug('Could not save %s: %s', path.name, exc)
+        return kept
+
+    def load_pc_vr_saved(self):
+        return self._load_kept_vr(self.pc_vr_path, vrsettings.PC_SETTING_NAMES)
 
     def remember_pc_vr(self, values):
-        """Keep the PC's last-read streaming settings so Tweaks can show them when it is offline."""
-        values = {k: v for k, v in values.items()
-                  if k in vrsettings.PC_SETTING_NAMES and isinstance(v, (bool, int, float))}
-        if not values or values == (self.pc_vr_saved or {}).get('values'):
-            return
-        self.pc_vr_saved = {'values': values, 'saved_at': int(time.time())}
-        try:
-            temp = self.pc_vr_path.with_suffix('.tmp')
-            temp.write_text(json.dumps(self.pc_vr_saved), 'utf-8')
-            temp.replace(self.pc_vr_path)
-        except OSError as exc:
-            LOG.debug('Could not save PC streaming settings: %s', exc)
+        self.pc_vr_saved = self._keep_vr(self.pc_vr_path, self.pc_vr_saved, values, vrsettings.PC_SETTING_NAMES)
 
     def load_frame_vr_saved(self):
-        try:
-            saved = json.loads(self.frame_vr_path.read_text('utf-8'))
-        except (OSError, ValueError):
-            return None
-        if (not isinstance(saved, dict) or not isinstance(saved.get('values'), dict) or
-                not isinstance(saved.get('saved_at'), int)):
-            return None
-        values = {k: v for k, v in saved['values'].items()
-                  if k in vrsettings.FRAME_SETTINGS and isinstance(v, (bool, int, float))}
-        return {'values': values, 'saved_at': saved['saved_at']}
+        return self._load_kept_vr(self.frame_vr_path, vrsettings.FRAME_SETTINGS)
 
     def remember_frame_vr(self, values):
-        values = {k: v for k, v in values.items()
-                  if k in vrsettings.FRAME_SETTINGS and isinstance(v, (bool, int, float))}
-        if not values or values == (self.frame_vr_saved or {}).get('values'):
-            return
-        self.frame_vr_saved = {'values': values, 'saved_at': int(time.time())}
-        try:
-            temp = self.frame_vr_path.with_suffix('.tmp')
-            temp.write_text(json.dumps(self.frame_vr_saved), 'utf-8')
-            temp.replace(self.frame_vr_path)
-        except OSError as exc:
-            LOG.debug('Could not save Frame SteamVR settings: %s', exc)
+        self.frame_vr_saved = self._keep_vr(self.frame_vr_path, self.frame_vr_saved, values, vrsettings.FRAME_SETTINGS)
 
     async def streaming_active(self):
         """Whether a PC stream is running now, from Steam's own stream indicator."""

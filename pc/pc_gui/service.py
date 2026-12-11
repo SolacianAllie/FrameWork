@@ -312,7 +312,7 @@ class ServiceMixin:
     def send_pairing(self, done, failed):
         """Gives the Frame this PC's pairing (its token and certificate fingerprint)."""
         try:
-            data = (common.STATE_DIR / 'pairing.json').read_bytes()
+            data = common.PAIRING_FILE.read_bytes()
         except OSError as exc:
             failed(exc)
             return
@@ -326,11 +326,8 @@ class ServiceMixin:
         fingerprint that encrypts the Frame's requests). Only a pairing that already holds this PC's
         token is updated, so a Frame paired with another PC is left alone."""
         self._pairing_checked = self.frame_host
-        try:
-            local = json.loads((common.STATE_DIR / 'pairing.json').read_text('utf-8'))
-        except (OSError, ValueError):
-            return
-        if not isinstance(local, dict) or not local.get('fingerprint') or not local.get('token'):
+        local = storage.read_json(common.PAIRING_FILE, {}, dict)
+        if not local.get('fingerprint') or not local.get('token'):
             return
 
         def check(raw):

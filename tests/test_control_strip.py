@@ -449,7 +449,7 @@ class ClockSizeTests(unittest.IsolatedAsyncioTestCase):
             async def publish():
                 return None
             app.publish = publish
-            state = await app.rpc('main', {'action': 'set_clock_size', 'arg': {'size': 'large'}})
+            await app.rpc('main', {'action': 'set_clock_size', 'arg': {'size': 'large'}})
             self.assertEqual(app.store.state['modules']['control_strip']['clock_size'], 'large')
             for bad in ('huge', None, ['small'], 3):
                 with self.assertRaises(ValueError):

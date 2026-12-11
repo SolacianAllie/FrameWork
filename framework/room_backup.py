@@ -67,10 +67,7 @@ def rooms_in(vrchap_bytes):
 
 
 def _reference(openvr=OPENVR):
-    try:
-        value = json.loads((openvr / SETTINGS).read_text('utf-8')).get(REFERENCE)
-    except (OSError, ValueError, UnicodeError, AttributeError):
-        return None
+    value = storage.read_json(openvr / SETTINGS, {}, dict).get(REFERENCE)
     return value if isinstance(value, dict) else None
 
 
@@ -230,10 +227,7 @@ def restore_from(name, stage=STAGE):
 
 def pending(stage=STAGE):
     """The manifest of a restore waiting for SteamVR to stop, or None."""
-    try:
-        return json.loads((stage / 'pending' / 'manifest.json').read_text('utf-8'))
-    except (OSError, ValueError, UnicodeError):
-        return None
+    return storage.read_json(stage / 'pending' / 'manifest.json')
 
 
 def cancel(stage=STAGE):

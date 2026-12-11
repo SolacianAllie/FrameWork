@@ -1,11 +1,11 @@
 """ConnectDialog: connecting this PC to a Frame for the first time (the steps are first_contact.py's)."""
-import json
 import threading
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtNetwork import QAbstractSocket, QNetworkInterface
 from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton,
                                QVBoxLayout)
 from . import common, first_contact
+import storage
 from .common import DEFAULT_HOST, HOST
 from .first_contact import ContactError
 
@@ -265,9 +265,8 @@ class ConnectDialog(QDialog):
 
     @staticmethod
     def _paired_here(remote):
-        try:
-            local = json.loads((common.STATE_DIR / 'pairing.json').read_text('utf-8'))
-        except (OSError, ValueError):
+        local = storage.read_json(common.PAIRING_FILE, kind=dict)
+        if local is None:
             return True    # (no companion service here to pair with)
         return bool(remote) and remote.get('token') == local.get('token')
 

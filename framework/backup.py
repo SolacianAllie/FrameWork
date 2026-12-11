@@ -23,10 +23,10 @@ def collect(directory, version=''):
         try:
             if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
                 continue
-            value = json.loads(path.read_text('utf-8'))
-        except (OSError, ValueError, UnicodeError):
+        except OSError:
             continue
-        if isinstance(value, dict):
+        value = storage.read_json(path, kind=dict)
+        if value is not None:
             files[name] = value
     return {'kind': KIND, 'schema': 1, 'device': 'frame', 'version': version,
             'created_at': int(time.time()), 'files': files}

@@ -433,7 +433,7 @@ class FrameInstallDialog(QDialog):
         self._pair_companion()
 
     def _pair_companion(self):
-        if not (common.STATE_DIR / 'pairing.json').is_file():
+        if not common.PAIRING_FILE.is_file():
             self._done('FrameWork installed, but PC pairing data is missing. Reinstall the PC app.')
             self.check_button.show()
             self.check_button.setEnabled(True)
@@ -446,7 +446,7 @@ class FrameInstallDialog(QDialog):
 
     def _upload_pairing(self):
         self._run('scp', ['-q', *SSH_SHARED, '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
-                          '-o', 'ConnectTimeout=5', str(common.STATE_DIR / 'pairing.json'),
+                          '-o', 'ConnectTimeout=5', str(common.PAIRING_FILE),
                           self.window.frame_host + ':.config/framework/pc_companion.json'],
                   self._secure_pairing)
 
