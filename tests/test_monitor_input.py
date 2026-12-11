@@ -383,9 +383,9 @@ class MonitorRequestWaitTest(unittest.TestCase):
         # Python logs a shielded task's failure after its waiter timed out as an unhandled
         # traceback (seen on the Frame whenever the PC was unreachable): the monitor watcher waits
         # with asyncio.wait and reads the result itself.
-        source = (Path(__file__).resolve().parents[1] / 'framework' / 'server.py').read_text()
-        body = source[source.index('    async def watch_monitors(self):'):]
-        body = body[:body.index('\n    async def ', 10)]
-        self.assertNotIn('asyncio.shield(', body)
-        self.assertIn('done,_=await asyncio.wait({pending},timeout=0.5)', body)
-        self.assertIn('reply=pending.result()', body)
+        source = (Path(__file__).resolve().parents[1] / 'framework' / 'monitor_dock.py').read_text()
+        self.assertNotIn('asyncio.shield(', source)
+        body = source[source.index('    async def _monitor_answer(self'):]
+        body = body[:body.index('\n    def ', 10)]
+        self.assertIn('done, _ = await asyncio.wait({poll.pending}, timeout=ANSWER_WAIT)', body)
+        self.assertIn('return poll.pending.result()', body)
