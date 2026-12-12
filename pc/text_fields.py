@@ -11,8 +11,10 @@ browsers report as soon as it is on.
 
 Chromium-based apps (Steam's own windows, VS Code and other Electron apps, Chrome) decide at launch:
 they join the bus only when started with ACCESSIBILITY_ENABLED=1, so while Keyboard to Frame is allowed
-(the PC App's switch) a login environment file (~/.config/environment.d) gives every app that from the
-next login on; switched off, the file goes. Even joined, they describe their pages only once a client
+(the PC App's switch) a login environment file (~/.config/environment.d) and the running user manager's
+environment (a lingering manager outlives logouts and does not read the file again; Plasma takes its
+environment from it at login) give every app that from the next login on; switched off, both go. Until
+the desktop shell itself has it, the status says to log in again once. Even joined, they describe their pages only once a client
 reads them, so the listener touches the first page of each Chromium app it finds (a few dozen reads;
 they keep describing it until they quit). VS Code stays in its normal editor mode: it does not follow
 the bus into its screen reader mode on Linux.
@@ -40,16 +42,18 @@ ENVIRONMENT_TEXT = '''# FrameWork PC: Chromium-based apps (Steam, VS Code, other
 ACCESSIBILITY_ENABLED=1
 '''
 LOGIN_NOTE = 'Log out and back in once so Steam, VS Code and other Chromium apps open the keyboard too'
+SHELLS = ('plasmashell', 'gnome-shell')   # the desktop shell: what apps launched from it start with
+VARIABLE = 'ACCESSIBILITY_ENABLED'
 WAKE_SECONDS = 5        # how often the listener looks for Chromium apps to wake
 WAKE_READS = 600        # at most this many reads looking for an app's first page
 
 
 class TextFields:
     def __init__(self, state, on_field, run=subprocess.run, popen=subprocess.Popen, python=SYSTEM_PYTHON,
-                 environment=ENVIRONMENT, login=os.environ):
+                 environment=ENVIRONMENT, login=None):
         self.marker = Path(state) / MARKER
         self.on_field, self.run, self.popen, self.python = on_field, run, popen, python
-        self.environment, self.login = Path(environment), login
+        self.environment, self.login = Path(environment), login or desktop_environment
         self.lock = threading.Lock()
         self.proc = None
         self.reason = ''
@@ -57,7 +61,7 @@ class TextFields:
             self._restore()
 
     def public(self):
-        waiting = self.environment.exists() and self.login.get('ACCESSIBILITY_ENABLED') != '1'
+        waiting = self.environment.exists() and self.login().get(VARIABLE) != '1'
         return {'watching': self.proc is not None, 'reason': self.reason or (LOGIN_NOTE if waiting else '')}
 
     def chromium_apps(self, allowed):
@@ -70,7 +74,13 @@ class TextFields:
             elif not allowed:
                 self.environment.unlink(missing_ok=True)
         except OSError:
-            pass  # tried again at the next start or switch
+            return  # tried again at the next start or switch
+        try:
+            self.run(['systemctl', '--user', *(('set-environment', f'{VARIABLE}=1') if allowed else
+                                                 ('unset-environment', VARIABLE))],
+                     capture_output=True, text=True, timeout=3)
+        except (OSError, subprocess.SubprocessError):
+            pass  # no systemd user manager: the file alone, read at login
 
     def want(self, on):
         """Watches while `on` (the keyboard is the Frame's and the Frame listens)."""
@@ -140,6 +150,19 @@ class TextFields:
         if result.returncode:
             raise RuntimeError((result.stderr or '').strip()[:200] or 'the accessibility bus did not answer')
         return result.stdout
+
+
+def desktop_environment(proc=Path('/proc')):
+    """The desktop shell's environment (apps launched from it start with it), else this process's."""
+    uid = os.getuid()
+    for entry in proc.iterdir():
+        try:
+            if entry.name.isdigit() and entry.stat().st_uid == uid and (entry / 'comm').read_text().strip() in SHELLS:
+                pairs = (item.partition('=') for item in (entry / 'environ').read_text(errors='replace').split('\0'))
+                return {key: value for key, _, value in pairs if key}
+        except OSError:
+            continue
+    return dict(os.environ)
 
 
 def is_text_field(states, state_type):

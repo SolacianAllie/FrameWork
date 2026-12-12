@@ -50,10 +50,14 @@ class FakeListener:
 
 class FakeBus:
     def __init__(self, enabled=False):
-        self.enabled, self.calls = enabled, []
+        self.enabled, self.calls, self.manager = enabled, [], None
 
     def __call__(self, args, **kwargs):
-        assert args[:2] == ['busctl', '--user'] and kwargs.get('timeout')
+        assert args[1] == '--user' and kwargs.get('timeout')
+        if args[0] == 'systemctl':  # the user manager's environment
+            self.manager = args[2:]
+            return subprocess.CompletedProcess(args, 0, '', '')
+        assert args[0] == 'busctl'
         self.calls.append(args[2])
         if args[2] == 'set-property':
             self.enabled = args[-1] == 'true'
@@ -76,7 +80,7 @@ class TextFieldsTests(unittest.TestCase):
     def watcher(self, login=None):
         return text_fields.TextFields(self.state, self.fields.release, run=self.bus, popen=self.popen,
                                       environment=self.state / 'environment.d/60-framework-accessibility.conf',
-                                      login={} if login is None else login)
+                                      login=lambda: {} if login is None else login)
 
     def settle(self, watch):
         for _ in range(200):  # the reader thread
@@ -142,14 +146,28 @@ class TextFieldsTests(unittest.TestCase):
         conf = self.state / 'environment.d/60-framework-accessibility.conf'
         watch.chromium_apps(True)
         self.assertIn('ACCESSIBILITY_ENABLED=1\n', conf.read_text())
+        self.assertEqual(self.bus.manager, ['set-environment', 'ACCESSIBILITY_ENABLED=1'], 'a lingering manager too')
         # Written this session: Steam and VS Code started before it, so they wait for the next login.
         self.assertEqual(watch.public()['reason'], text_fields.LOGIN_NOTE)
         self.assertEqual(self.watcher(login={'ACCESSIBILITY_ENABLED': '1'}).public()['reason'], '')
         watch.chromium_apps(True)  # kept as it is
         watch.chromium_apps(False)  # Keyboard to Frame switched off in the PC App: the file goes
         self.assertFalse(conf.exists())
+        self.assertEqual(self.bus.manager, ['unset-environment', 'ACCESSIBILITY_ENABLED'])
         self.assertEqual(watch.public()['reason'], '')
         watch.chromium_apps(False)
+
+    def test_the_desktop_shells_environment_is_what_apps_start_with(self):
+        import os
+        proc = self.state / 'proc'
+        for pid, comm, environ in (('12', 'kwin_wayland', 'A=1\0'), ('40', 'plasmashell', 'ACCESSIBILITY_ENABLED=1\0B=x=y\0')):
+            (proc / pid).mkdir(parents=True)
+            (proc / pid / 'comm').write_text(comm + '\n')
+            (proc / pid / 'environ').write_text(environ)
+        (proc / 'self').mkdir()
+        self.assertEqual(text_fields.desktop_environment(proc), {'ACCESSIBILITY_ENABLED': '1', 'B': 'x=y'})
+        (proc / '40' / 'comm').write_text('other\n')
+        self.assertEqual(text_fields.desktop_environment(proc), dict(os.environ), 'no shell: this process\'s own')
 
     def test_a_text_field_is_editable_and_not_read_only(self):
         class States:
