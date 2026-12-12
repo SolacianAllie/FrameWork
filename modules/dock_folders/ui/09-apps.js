@@ -53,27 +53,10 @@
     return wrap;
   }
   function locationSelect(value, onChange) {
-    const items = [{id:PANEL,name:'Apps'}, ...folders()];
-    const selected = items.find(item => item.id === value) || items[0];
-    const wrap = node('div', null, 'fw-picker');
-    wrap.setAttribute('aria-label', 'Location');
-    const toggle = action(null, () => { locationOpen = !locationOpen; appPickerOpen = false; render(); }, 'fw-picker-toggle');
-    toggle.setAttribute('aria-label', 'Choose destination');
-    toggle.setAttribute('aria-expanded', String(locationOpen));
-    append(toggle, node('span', selected.name, 'fw-picker-name'), chevron(locationOpen));
-    wrap.appendChild(toggle);
-    if (locationOpen) {
-      const list = node('div', null, 'fw-picker-list');
-      list.setAttribute('role', 'listbox');
-      for (const item of items) {
-        const option = action(item.name, () => { locationOpen = false; onChange(item.id); }, 'fw-picker-option');
-        option.dataset.fwChoice = item.id;
-        option.setAttribute('role', 'option'); option.setAttribute('aria-selected', String(item.id === value));
-        list.appendChild(option);
-      }
-      wrap.appendChild(list);
-    }
-    return wrap;
+    const items = [{id:PANEL, name:'Apps'}, ...folders()];
+    return listPicker({label:'Location', toggleLabel:'Choose destination', items, value, onChange,
+      placeholder:items[0].name, open:locationOpen,
+      setOpen:open => { locationOpen = open; appPickerOpen = false; render(); }});
   }
   function iconFrame(label, icon) {
     const shell = node('span', null, 'fw-app-icon-shell');

@@ -104,13 +104,16 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
                 calls.append((method, path, body))
                 if path == '/status':
                     return {'audio_mirror': dict(self.mirror)}
-                self.mirror = {**self.mirror, 'on': body['enabled'], 'active': body['enabled']}
+                if 'device' in body:
+                    self.mirror = {**self.mirror, 'device': body['device']}
+                else:
+                    self.mirror = {**self.mirror, 'on': body['enabled'], 'active': body['enabled']}
                 return dict(self.mirror)
         self.app.pc = PC()
         del self.app.pc_status  # the real one, asking the PC above
         self.app.pc_status_last = {'audio_mirror': {'on': False, 'active': False, 'speakers': 'FiiO K5 Pro'}}
         state = await self.app.rpc('main', {'action': 'strip_status', 'arg': {'fresh': True}})
-        self.assertEqual(state['pc_audio_mirror'], {'on': False, 'active': False, 'speakers': 'FiiO K5 Pro'})
+        self.assertEqual(state['pc_audio_mirror'], {'on': False, 'active': False, 'speakers': 'FiiO K5 Pro', 'reason': ''})
         state = await self.app.rpc('main', {'action': 'strip_action', 'arg': {'name': 'pc_audio_mirror', 'enabled': True}})
         self.assertEqual(calls, [('POST', '/audio-mirror', {'enabled': True})])
         self.assertTrue(state['pc_audio_mirror']['on'])
@@ -121,6 +124,22 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls[-2:], [('GET', '/status', None), ('POST', '/audio-mirror', {'enabled': False})])
         with self.assertRaises(ValueError):
             await self.app.set_pc_audio_mirror('on')
+        # A Linux PC lists its outputs: the Audio card chooses the Mirror Device from them.
+        self.app.pc.mirror['devices'] = [{'name': 'alsa_output.fiio', 'label': 'FiiO K5 Pro'}, {'name': 7, 'label': 'bad'}]
+        state = await self.app.rpc('main', {'action': 'strip_action',
+                                            'arg': {'name': 'pc_audio_mirror_device', 'device': 'alsa_output.fiio'}})
+        self.assertEqual(calls[-1], ('POST', '/audio-mirror', {'device': 'alsa_output.fiio'}))
+        self.assertEqual((state['pc_audio_mirror']['device'], state['pc_audio_mirror']['devices']),
+                         ('alsa_output.fiio', [{'name': 'alsa_output.fiio', 'label': 'FiiO K5 Pro'}]))
+        for bad in (None, 7, 'x' * 300):
+            with self.assertRaises(ValueError):
+                await self.app.set_pc_audio_mirror_device(bad)
+        # Settings → General switches it too, and the bar rereads.
+        serial = self.app.strip_serial
+        status = await self.app.rpc('main', {'action': 'set_pc_audio_mirror', 'arg': {'device': ''}})
+        self.assertEqual(calls[-2], ('POST', '/audio-mirror', {'device': ''}))
+        self.assertEqual(status['status']['audio_mirror']['device'], '')
+        self.assertEqual(self.app.strip_serial, serial + 1)
 
     async def test_a_status_poll_from_before_a_mirror_switch_does_not_undo_it(self):
         """The PC's status poll runs every few seconds: one asked before the switch answers with the

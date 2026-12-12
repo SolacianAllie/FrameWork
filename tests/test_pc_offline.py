@@ -373,6 +373,11 @@ class OfflineBridgeTests(unittest.TestCase):
             self.ask(5, action, **arg)
             self.assertEqual(self.window.companion.call_args.args[:3], ('POST', path, arg))
         self.window.refresh_status.assert_called_once()
+        # Mirror Audio answers with itself alone: the settings are read from this PC again.
+        self.ask(9, 'set_pc_audio_mirror', device='alsa_output.fiio')
+        self.assertEqual([call.args[:3] for call in self.window.companion.call_args_list[-2:]],
+                         [('POST', '/audio-mirror', {'device': 'alsa_output.fiio'}), ('GET', '/status', None)])
+        self.assertEqual(self.answer(9)['value']['status'], self.companion)
         self.bridge._run.assert_not_called()
         # The Frame's are sent to it, to take at any time.
         self.ask(6, 'set_vr_setting', name='foveated_sharpening', value=False)

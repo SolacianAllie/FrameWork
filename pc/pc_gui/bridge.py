@@ -19,7 +19,8 @@ from vrsettings import FRAME_SETTINGS, PC_SETTING_NAMES
 # What this PC's own companion service answers: asked here rather than through the Frame, which can
 # only reach this PC while it streams.
 TWEAKS = ('settings_status', 'tweaks_status')
-COMPANION = {'set_desktop_fix': '/prevention', 'repair_pc_desktop': '/repair', 'stop_pc_game': '/stop-game'}
+COMPANION = {'set_desktop_fix': '/prevention', 'repair_pc_desktop': '/repair', 'stop_pc_game': '/stop-game',
+             'set_pc_audio_mirror': '/audio-mirror'}
 REFRESH_ID, TWEAKS_ID = 2147483647, 2147483646
 # Modules' readings that only the Frame has, right now: nothing to show while it is away.
 LIVE_ONLY = ('diagnostics_status', 'devices_status', 'incidents_status', 'appearance_status', 'splash_status')
@@ -176,6 +177,9 @@ class FrameBridge(QObject):
         def done(data, error):
             if error:
                 self._deliver(ident, {'ok': False, 'error': error})
+                return
+            if action == 'set_pc_audio_mirror':  # answers with Mirror Audio alone: the settings are read again
+                self._deliver_tweaks(ident)
                 return
             self._deliver(ident, {'ok': True, 'value': self._tweaks({'paired': True, 'status': data})})
             if action == 'set_desktop_fix':

@@ -183,14 +183,16 @@ test('PC app: streaming and eye tracking settings are set at any time', async ()
   const pc = {multilink:true, foveated_angle:0, encode_sharpening:true, encode_sharpening_strength:.45,
     share_eye_tracking:false, osc:false, osc_face:false, floor_reflections:true};
   // As the PC app's bridge puts it together, not streaming.
-  const tweaks = {paired:true, status:{vr:{values:pc, held:[]}}, desktop:true, frame_away:false,
+  const tweaks = {paired:true, status:{vr:{values:pc, held:[]}, audio_mirror:{on:false, active:false, speakers:'FiiO K5 Pro',
+    reason:'', device:'', devices:[{name:'alsa_output.fiio', label:'FiiO K5 Pro'}, {name:'alsa_output.spdif', label:'S/PDIF'}]}},
+    desktop:true, frame_away:false,
     streaming:{active:false, links:0}, frame_vr:{values:{foveated_sharpening:true, highlight_foveated:0, eye_tracking:true,
       dominant_eye:1, dominant_eye_only:false}}};
   const calls = [];
   const window = {FrameWorkDesktop:true, FrameWorkDesktopRole:'controls', frameworkCall(payload) {
     const req = JSON.parse(payload); calls.push([req.action, req.arg]);
     queueMicrotask(() => window.FrameWorkUI?.receive(req.id, {ok:true, value:
-      ['settings_status','tweaks_status','set_vr_setting'].includes(req.action) ? {...tweaks} : state}));
+      ['settings_status','tweaks_status','set_vr_setting','set_pc_audio_mirror'].includes(req.action) ? {...tweaks} : state}));
   }};
   vm.runInNewContext(source, {window, document, setInterval:() => 1, clearInterval() {}, setTimeout:() => 1, clearTimeout() {}, Date, Math, JSON, Promise});
   await flush();
@@ -208,6 +210,14 @@ test('PC app: streaming and eye tracking settings are set at any time', async ()
   assert.doesNotMatch(panel.textContent, /Start streaming|unreachable/);
   const multi = byLabel('Multi-Link streaming'); multi.checked = false; multi.fire('change'); await flush();
   assert.deepEqual(calls.findLast(c => c[0] === 'set_vr_setting')[1], {name:'multilink', value:false});
+  // Mirror Audio: the Audio card's switch and Mirror Device, in a group of their own.
+  assert.ok(find(panel, el => el.dataset?.fwGroup === 'Mirror Audio'));
+  const mirror = byLabel('Mirror Audio'); mirror.checked = true; mirror.fire('change'); await flush();
+  assert.deepEqual(calls.at(-1), ['set_pc_audio_mirror', {enabled:true}]);
+  assert.match(byLabel('Choose the Mirror Device').textContent, /Automatic \(FiiO K5 Pro\)/);
+  byLabel('Choose the Mirror Device').fire('click'); await flush();
+  find(panel, el => el.tag === 'button' && el.textContent === 'S/PDIF').fire('click'); await flush();
+  assert.deepEqual(calls.at(-1), ['set_pc_audio_mirror', {device:'alsa_output.spdif'}]);
   // The Frame away: still set here.
   tweaks.frame_away = true; window.FrameWorkUI.connection(false); await show();
   for (const label of SWITCHES) assert.equal(byLabel(label).disabled, false, label + ' while the Frame is away');

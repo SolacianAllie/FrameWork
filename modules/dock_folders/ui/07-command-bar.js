@@ -231,16 +231,35 @@
       mutedLabel:'Unmute audio mirror',unmutedLabel:'Mute audio mirror',icon:level=>speakerGlyph({...audio,volume:level}),
       apply:level=>{if(stripStatus?.audio_mirror)stripStatus.audio_mirror.volume=level;}});
   }
-  // Mirror Audio: the sound streamed from the paired PC plays in the headset and on the PC's speakers together.
-  function pcMirrorRow(mirror) {
+  // Mirror Audio: the sound streamed from the paired PC plays in the headset and on a device of the PC's
+  // (the Mirror Device) together. The Audio card and Settings → General show the same switch and choice.
+  function pcMirrorDetail(mirror) {
+    if (mirror.on && !mirror.active) return mirror.reason || 'Plays while streaming';
+    return 'Headset + ' + (mirror.speakers || 'PC speakers');
+  }
+  // A Linux PC's outputs to choose from (Windows chooses in SteamVR's own Audio settings: none listed).
+  function pcMirrorDevices(mirror) {
+    const automatic = 'Automatic' + (!mirror.device && mirror.speakers ? ` (${mirror.speakers})` : '');
+    return [{id:'', name:automatic}, ...(mirror.devices || []).map(device => ({id:device.name, name:device.label}))];
+  }
+  let mirrorDeviceOpen = false;
+  function pcMirrorRows(mirror) {
+    const busy = stripBusy === 'pc_audio_mirror';
     const row = node('div', null, 'fw-strip-row fw-mirror-row');
-    const toggle = switchInput(mirror.on, 'Mirror Audio to the headset and PC speakers');
-    toggle.disabled = stripBusy === 'pc_audio_mirror';
+    const toggle = switchInput(mirror.on, 'Mirror Audio to the headset and the Mirror Device');
+    toggle.disabled = busy;
     toggle.addEventListener('change', () =>
       stripAction('pc_audio_mirror', 'strip_action', {name:'pc_audio_mirror', enabled:toggle.checked}));
-    const detail = mirror.on && !mirror.active ? 'Plays while streaming' : 'Headset + ' + (mirror.speakers || 'PC speakers');
-    return append(row, glyph('speaker'), append(node('span', null, 'fw-mirror-label'), node('span', 'Mirror Audio'),
-      node('small', detail)), toggle);
+    const rows = [append(row, glyph('speaker'), append(node('span', null, 'fw-mirror-label'), node('span', 'Mirror Audio'),
+      node('small', pcMirrorDetail(mirror))), toggle)];
+    if (mirror.devices) {
+      const setOpen = open => { mirrorDeviceOpen = open; updateStrip(); };
+      const choose = device => stripAction('pc_audio_mirror', 'strip_action', {name:'pc_audio_mirror_device', device});
+      rows.push(append(node('div', null, 'fw-strip-row fw-mirror-device'), listPicker({label:'Mirror Device',
+        toggleLabel:'Choose the Mirror Device', prefix:'Mirror Device: ', items:pcMirrorDevices(mirror),
+        value:mirror.device || '', open:mirrorDeviceOpen, setOpen, onChange:choose, disabled:busy})));
+    }
+    return rows;
   }
   // Steam's notifications: a bell left of the battery (a badge counts unread ones) that opens
   // FrameWork's notifications card in the bar.
@@ -549,9 +568,9 @@
     if (batteryChip || clockElement) strip.className += ' fw-has-tab';
     if (preview) return strip;
     if (audio && stripCard === 'volume') strip.appendChild(volumeRow(audio));
-    if (hasAudio && stripCard === 'volume' && status.pc_audio_mirror) strip.appendChild(pcMirrorRow(status.pc_audio_mirror));
     if (hasAudio && stripCard === 'volume' && status.audio_mirror?.available) strip.appendChild(mirrorRow(status.audio_mirror));
     if (hasAudio && stripCard === 'volume' && status.microphone?.available) strip.appendChild(micRow(status.microphone));
+    if (hasAudio && stripCard === 'volume' && status.pc_audio_mirror) append(strip, ...pcMirrorRows(status.pc_audio_mirror));
     if (stripCard === 'notes' && stripItem('notifications') && status.notifications) strip.appendChild(notesPanel(status));
     if (stripCard === 'stream' && stripItem('streaming') && (status.tray?.streaming?.present || status.stream?.hosts?.length))
       strip.appendChild(streamPanel(status));

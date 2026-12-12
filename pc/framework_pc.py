@@ -867,7 +867,8 @@ class Service:
         return self.keys.public()
 
     def audio_mirror_status(self):
-        """Mirror Audio: {'on', 'active', 'speakers', 'reason'}."""
+        """Mirror Audio: {'on', 'active', 'speakers', 'reason'}, and on Linux the Mirror Device: 'device'
+        (its output name, '' Automatic) and 'devices' ([{'name', 'label'}])."""
         if self.audio_mirror is not None:
             return self.audio_mirror.public()
         on = (self.vr_settings().get('values') or {}).get('audio_mirror') is True
@@ -875,6 +876,11 @@ class Service:
                 'reason': "Plays in the headset and on the mirror device chosen in SteamVR's Audio settings"}
 
     def set_audio_mirror(self, body):
+        """{'enabled': bool} switches Mirror Audio; {'device': name or ''} chooses the Mirror Device (Linux)."""
+        if isinstance(body, dict) and set(body) == {'device'}:
+            if self.audio_mirror is None:
+                raise ValueError("Choose the mirror device in SteamVR's Audio settings")
+            return self.audio_mirror.set_device(body['device'])
         if not isinstance(body, dict) or set(body) != {'enabled'} or type(body['enabled']) is not bool:
             raise ValueError('Invalid Mirror Audio switch')
         if self.audio_mirror is not None:

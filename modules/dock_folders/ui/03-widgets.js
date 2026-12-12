@@ -9,6 +9,32 @@
   function append(parent, ...children) { for (const child of children) parent.appendChild(child); return parent; }
   function line(...children) { return append(node('div', null, 'fw-row'), ...children); }
   // A dropdown's or disclosure's chevron: down while closed, turned up while open.
+  // One item chosen from a list opened in the page (a native <select> pops up a window the headset's
+  // panel cannot show or click). `open` and `setOpen` keep it open across redraws; setOpen redraws.
+  function listPicker({label, toggleLabel = label, items, value, open, setOpen, onChange, placeholder = '', prefix = '',
+    disabled = false}) {
+    const chosen = items.find(item => item.id === value);
+    const wrap = node('div', null, 'fw-picker');
+    wrap.setAttribute('aria-label', label);
+    const toggle = action(null, () => setOpen(!open), 'fw-picker-toggle', disabled);
+    toggle.setAttribute('aria-label', toggleLabel);
+    toggle.setAttribute('aria-expanded', String(open && !disabled));
+    append(toggle, node('span', prefix + (chosen?.name || placeholder), 'fw-picker-name'), chevron(open && !disabled));
+    wrap.appendChild(toggle);
+    if (open && !disabled) {
+      const list = node('div', null, 'fw-picker-list');
+      list.setAttribute('role', 'listbox');
+      for (const item of items) {
+        const option = action(item.name, () => { setOpen(false); onChange(item.id); }, 'fw-picker-option');
+        option.dataset.fwChoice = item.id;
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(item.id === value));
+        list.appendChild(option);
+      }
+      wrap.appendChild(list);
+    }
+    return wrap;
+  }
   function chevron(open, cls = '') {
     const mark = node('span', null, 'fw-chevron' + (open ? ' fw-open' : '') + (cls ? ' ' + cls : ''));
     mark.setAttribute('aria-hidden', 'true');

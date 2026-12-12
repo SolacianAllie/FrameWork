@@ -80,6 +80,8 @@ class StripActions:
                     return {'volume': round(arg['value'])}
             elif name == 'pc_audio_mirror':
                 await self.set_pc_audio_mirror(arg.get('enabled'))
+            elif name == 'pc_audio_mirror_device':
+                await self.set_pc_audio_mirror_device(arg.get('device'))
             elif name == 'notification':
                 # Open one (its page in Steam), mark one read, dismiss it, mark all read, or mark the list viewed.
                 await notifications.act(arg.get('do'), arg.get('id'))

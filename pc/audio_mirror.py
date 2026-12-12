@@ -1,25 +1,29 @@
 """Mirror Audio (Linux): while the Frame streams from this PC, the sound plays in the headset and on
-the PC's speakers together.
+a device of the PC's (the Mirror Device) together.
 
 The copy is a set of direct PipeWire links (pw-link), one per channel, from one output's monitor
-ports to the other output's playback ports. Links, not a playback stream: nothing that moves
-streams (an effects app processing every output, as EasyEffects can; WirePlumber restoring an app's
-last output) can take the copy somewhere else, where it could reach its own source and repeat.
+ports to another output's playback ports. Links, not a playback stream: nothing that moves streams
+(an effects app processing every output, as EasyEffects can; WirePlumber restoring an app's last
+output) can take the copy somewhere else, where it could reach its own source and repeat.
 
-Usually VR Link's output (`vrlink-sink`, which SteamVR makes the default while streaming) is copied
-to the speakers. If the speakers are the default instead, they are copied to the headset. Only one
-direction at a time, so the copy never feeds itself.
+The copy is always from the default output (what apps play to) to whichever of the headset (VR
+Link's output, `vrlink-sink`, which SteamVR makes the default while streaming) and the Mirror Device
+is not the default: usually the headset to the device; the device to the headset when the device is
+the default; both when another device is. One source only, so the copy never reaches itself. A
+virtual default (an effects app's sink) is not copied: its sound already goes to a device of its own.
 
-The speakers are a real device (an output with a `device.api`: ALSA, Bluetooth), never a virtual
-one such as an effects app's sink: the device that was the default before VR Link took it,
-remembered whenever a device is the default. The choice is kept in `path`. The links are made
-whenever VR Link's output is there and removed when they are not wanted. Links persist on their
-own; links from an earlier run are found again by their ports. A loopback module left by an older
-version (tagged TAG) is removed. (On Windows, SteamVR mirrors audio itself: framework_pc.py sets
-audio/enablePlaybackMirror instead.)
+The Mirror Device is a real device (an output with a `device.api`: ALSA, Bluetooth), never a
+virtual one. Chosen (`set_device`), it is that device or nothing: one not connected is said so,
+never swapped for another. Automatic (''), it is the device that was the default before VR Link
+took it, remembered whenever a device is the default, else the one WirePlumber ranks highest.
+The choices are kept in `path`. The links are made whenever VR Link's output is there and removed
+when they are not wanted. Links persist on their own; links from an earlier run are found again by
+their ports. A loopback module left by an older version (tagged TAG) is removed. (On Windows,
+SteamVR mirrors audio itself: framework_pc.py sets audio/enablePlaybackMirror instead.)
 
 Standard library only."""
 import json
+import re
 import subprocess
 import threading
 import time
@@ -29,7 +33,8 @@ import storage
 VR_SINKS = ('vrlink-sink',)
 TAG = 'framework-audio-mirror'  # the loopback module versions before 1.2.2 made
 MONITOR, PLAYBACK = 'monitor_', 'playback_'
-OFF_CHECK_SECONDS = 30  # while off: how often the default output is looked at (to know the speakers)
+OFF_CHECK_SECONDS = 30  # while off: how often the outputs are looked at (the device list, the speakers)
+SINK_NAME = re.compile(r'^[A-Za-z0-9_.:@+-]{1,255}$')
 FAILED = (OSError, RuntimeError, ValueError, subprocess.SubprocessError)
 
 
@@ -79,18 +84,31 @@ class AudioMirror:
         self.lock = threading.Lock()
         saved = storage.read_json(self.path, {}, dict)
         self.on = saved.get('on') is True
-        self.speakers = saved.get('speakers') if isinstance(saved.get('speakers'), str) else None
-        self.state = {'active': False, 'speakers': None, 'reason': ''}
+        text = lambda key: saved.get(key) if isinstance(saved.get(key), str) else ''
+        self.speakers = text('speakers') or None   # the device last seen as the default (Automatic)
+        self.device = text('device') if SINK_NAME.match(text('device')) else ''  # the chosen device; '' Automatic
+        self.labels = {self.device: text('device_label')} if self.device and text('device_label') else {}
+        self.state = {'active': False, 'speakers': None, 'devices': [], 'reason': ''}
         self.checked_at = float('-inf')  # the first check also removes what an earlier run left
 
     def public(self):
-        return {'on': self.on, **self.state}
+        return {'on': self.on, 'device': self.device, **self.state}
 
     def set(self, on):
         if type(on) is not bool:
             raise ValueError('Mirror Audio must be on or off')
         with self.lock:
             self.on = on
+            self.checked_at = float('-inf')
+            self._save()
+        return self.sync()
+
+    def set_device(self, name):
+        """The Mirror Device by its output name, or '' for Automatic."""
+        if not isinstance(name, str) or (name and not SINK_NAME.match(name)):
+            raise ValueError('Invalid mirror device')
+        with self.lock:
+            self.device = name
             self.checked_at = float('-inf')
             self._save()
         return self.sync()
@@ -107,10 +125,13 @@ class AudioMirror:
                 self._sync(first)
             except FileNotFoundError as exc:
                 missing = 'pw-link' if 'pw-link' in str(exc) else 'pactl'
-                self.state = {'active': False, 'speakers': None, 'reason': f'Needs PipeWire ({missing} was not found)'}
+                self._failed(f'Needs PipeWire ({missing} was not found)')
             except FAILED:
-                self.state = {'active': False, 'speakers': None, 'reason': 'PipeWire is not answering'}
+                self._failed('PipeWire is not answering')
             return self.public()
+
+    def _failed(self, reason):
+        self.state = {**self.state, 'active': False, 'reason': reason}
 
     def _sync(self, first=False):
         sinks = [sink for sink in json.loads(self._run('pactl', '--format=json', 'list', 'sinks'))
@@ -119,44 +140,64 @@ class AudioMirror:
         # Real devices, the one WirePlumber ranks highest first (the speakers when none is remembered).
         devices = [sink['name'] for sink in sorted(sinks, key=priority, reverse=True)
                    if is_device(sink) and sink['name'] not in VR_SINKS]
+        self.labels.update({name: names[name] for name in devices})
         default = self._run('pactl', 'get-default-sink').strip()
         if default in devices and default != self.speakers:
             self.speakers = default
             self._save()
-        speakers = self.speakers if self.speakers in devices else next(iter(devices), None)
+        if self.device:
+            device = self.device if self.device in devices else None
+        else:
+            device = self.speakers if self.speakers in devices else next(iter(devices), None)
         headset = next((name for name in VR_SINKS if name in names), None)
-        # From the default (what apps play to) to the other, so both play whichever is the default.
-        source, target = (speakers, headset) if default == speakers else (headset, speakers)
+        source = default if default == headset or default in devices else None  # never a virtual output
+        targets = [name for name in (headset, device) if name and name != source]
         if first:
             self._remove_old_loopbacks()
         links = parse_links(self._run('pw-link', '-l'))
         ours = {link for link in links if self._mirror_link(link, devices)}
         want = set()
-        if self.on and headset and speakers:
+        if self.on and headset and device and source:
             outputs = set(self._run('pw-link', '-o').split())
             inputs = set(self._run('pw-link', '-i').split())
-            want = set(channel_links(source, target, outputs, inputs))
+            for target in targets:
+                want |= set(channel_links(source, target, outputs, inputs))
         for output, port in sorted(ours - want):
             self._run('pw-link', '-d', output, port)
         for output, port in sorted(want - links):
             self._run('pw-link', output, port)
+        listed = [{'name': name, 'label': self.labels[name]} for name in devices]
+        if self.device and self.device not in devices:
+            listed.append({'name': self.device, 'label': self._label(self.device) + ' (not connected)'})
+        self.state = {'active': bool(want), 'speakers': self._label(device) if device else None, 'devices': listed,
+                      'reason': self._reason(want, headset, device, source, names.get(default, default))}
+
+    def _reason(self, want, headset, device, source, default):
         if want:
-            reason = ''
-        elif self.on and headset and speakers:
-            reason = 'The headset and the speakers have no channel in common'
-        else:
-            reason = 'Plays while the Frame streams from this PC' if speakers else 'No speakers found'
-        self.state = {'active': bool(want), 'speakers': names.get(speakers), 'reason': reason}
+            return ''
+        if self.device and not device:
+            return f'{self._label(self.device)} is not connected'
+        if not device:
+            return 'No speakers found'
+        if not headset or not self.on:
+            return 'Plays while the Frame streams from this PC'
+        if not source:
+            return f'The PC plays to {default}, a virtual output: choose the headset or a device as the default'
+        return 'The headset and the Mirror Device have no channel in common'
+
+    def _label(self, name):
+        return self.labels.get(name) or name
 
     @staticmethod
     def _mirror_link(link, devices):
-        """A link this makes: VR Link's output to a device, or a device to VR Link's output."""
+        """A link this makes: between VR Link's output and a device, or two devices (the default's copy)."""
         output, port = link
         node, _, channel = output.rpartition(':')
         target, _, other = port.rpartition(':')
-        if not (channel.startswith(MONITOR) and other.startswith(PLAYBACK)):
+        if not (channel.startswith(MONITOR) and other.startswith(PLAYBACK)) or node == target:
             return False
-        return (node in VR_SINKS and target in devices) or (node in devices and target in VR_SINKS)
+        ends = (*VR_SINKS, *devices)
+        return node in ends and target in ends
 
     def _remove_old_loopbacks(self):
         for line in self._run('pactl', 'list', 'short', 'modules').splitlines():
@@ -172,6 +213,7 @@ class AudioMirror:
 
     def _save(self):
         try:
-            storage.write_json(self.path, {'on': self.on, 'speakers': self.speakers})
+            storage.write_json(self.path, {'on': self.on, 'speakers': self.speakers, 'device': self.device,
+                                           'device_label': self.labels.get(self.device, '')})
         except OSError:
             pass

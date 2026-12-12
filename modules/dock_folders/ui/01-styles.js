@@ -603,6 +603,7 @@
   #framework-main .fw-mirror-row{min-height:40px}
   #framework-main .fw-mirror-label{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
   #framework-main .fw-mirror-label small{opacity:.72;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #framework-main .fw-mirror-device .fw-picker{flex:1;min-width:0}
   /* Streaming card inside the Command Bar: a card per link, then the general state. */
   #framework-main .fw-stream-panel{flex:1 0 100%;display:grid;gap:5px;padding:2px 2px 0}
   #framework-main .fw-stream-link{border:1px solid var(--fw-border);border-radius:9px;background:var(--fw-surface-raised);overflow:hidden}

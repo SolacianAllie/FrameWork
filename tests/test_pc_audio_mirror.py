@@ -97,8 +97,10 @@ class AudioMirrorTests(unittest.TestCase):
         pw = self.pw
         mirror = audio_mirror.AudioMirror(self.path, run=pw)
         # Off, and not streaming: the speakers are remembered, nothing is made.
-        self.assertEqual(mirror.sync(now=0), {'on': False, 'active': False, 'speakers': 'FiiO K5 Pro',
-                                              'reason': 'Plays while the Frame streams from this PC'})
+        self.assertEqual(mirror.sync(now=0), {
+            'on': False, 'active': False, 'speakers': 'FiiO K5 Pro', 'device': '',
+            'devices': [{'name': FIIO, 'label': 'FiiO K5 Pro'}, {'name': SPDIF, 'label': 'Digital Stereo (IEC958)'}],
+            'reason': 'Plays while the Frame streams from this PC'})
         # On before streaming: waits for VR Link's output.
         self.assertFalse(mirror.set(True)['active'])
         self.assertEqual(pw.mirror_links(), set())
@@ -126,10 +128,10 @@ class AudioMirrorTests(unittest.TestCase):
         mirror = audio_mirror.AudioMirror(self.path, run=pw)
         self.assertEqual(mirror.set(True)['speakers'], 'FiiO K5 Pro')
         self.assertEqual(pw.mirror_links(), links(HEADSET, FIIO))
-        pw.default = EFFECTS  # not remembered as the speakers
-        mirror.sync()
+        pw.default = EFFECTS  # not remembered as the speakers, nor copied (it plays on a device of its own)
+        status = mirror.sync()
         self.assertNotEqual(json.loads(self.path.read_text())['speakers'], EFFECTS)
-        self.assertEqual(pw.mirror_links(), links(HEADSET, FIIO))
+        self.assertEqual((status['speakers'], pw.mirror_links()), ('FiiO K5 Pro', set()))
 
     def test_the_speakers_as_the_default_are_copied_to_the_headset_instead(self):
         pw = self.pw
@@ -156,6 +158,48 @@ class AudioMirrorTests(unittest.TestCase):
         self.assertEqual(pw.calls, [])
         mirror.sync(now=100 + audio_mirror.OFF_CHECK_SECONDS)
         self.assertTrue(pw.calls)
+
+    def test_a_chosen_mirror_device_is_that_device_or_nothing(self):
+        pw = self.pw
+        mirror = audio_mirror.AudioMirror(self.path, run=pw)
+        mirror.set(True)
+        pw.stream(True)
+        status = mirror.set_device(SPDIF)
+        self.assertEqual((status['device'], status['speakers'], status['active']), (SPDIF, 'Digital Stereo (IEC958)', True))
+        self.assertEqual(pw.mirror_links(), links(HEADSET, SPDIF))
+        self.assertEqual([d['name'] for d in status['devices']], [FIIO, SPDIF], 'real devices only, best ranked first')
+        # Its device gone (switched off): nothing plays there, and it says so; never another device.
+        del pw.sinks[SPDIF]
+        pw.links = {link for link in pw.links if SPDIF not in link[1]}
+        status = mirror.sync()
+        self.assertEqual((status['active'], status['reason']), (False, 'Digital Stereo (IEC958) is not connected'))
+        self.assertEqual(pw.mirror_links(), set())
+        self.assertEqual(status['devices'][-1], {'name': SPDIF, 'label': 'Digital Stereo (IEC958) (not connected)'})
+        # Remembered, with its name, after a restart.
+        again = audio_mirror.AudioMirror(self.path, run=pw)
+        self.assertEqual(again.sync()['reason'], 'Digital Stereo (IEC958) is not connected')
+        # Automatic again: the speakers.
+        self.assertEqual(again.set_device('')['speakers'], 'FiiO K5 Pro')
+        self.assertEqual(pw.mirror_links(), links(HEADSET, FIIO))
+        for bad in (7, 'bad name;rm', 'x' * 300):
+            with self.assertRaises(ValueError):
+                again.set_device(bad)
+
+    def test_another_default_device_is_copied_to_both_and_a_virtual_one_to_none(self):
+        pw = self.pw
+        mirror = audio_mirror.AudioMirror(self.path, run=pw)
+        mirror.set_device(FIIO)
+        mirror.set(True)
+        pw.stream(True)
+        pw.default = SPDIF  # apps play to the S/PDIF output: it plays, and so do the headset and the FiiO
+        mirror.sync()
+        self.assertEqual(pw.mirror_links(), links(SPDIF, HEADSET))
+        self.assertEqual({link for link in pw.links if FIIO in link[1]}, links(SPDIF, FIIO))
+        pw.default = EFFECTS  # an effects app's output already plays on a device of its own
+        status = mirror.sync()
+        self.assertFalse(status['active'])
+        self.assertIn('Easy Effects Sink, a virtual output', status['reason'])
+        self.assertEqual({link for link in pw.links if 'playback' in link[1] and 'ee_' not in link[1]}, set())
 
     def test_channels_mono_and_missing_tools(self):
         self.assertEqual(audio_mirror.channel_links('a', 'b', {'a:monitor_FL', 'a:monitor_FR'}, {'b:playback_MONO'}),

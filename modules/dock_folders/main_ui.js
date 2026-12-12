@@ -627,6 +627,7 @@
   #framework-main .fw-mirror-row{min-height:40px}
   #framework-main .fw-mirror-label{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
   #framework-main .fw-mirror-label small{opacity:.72;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #framework-main .fw-mirror-device .fw-picker{flex:1;min-width:0}
   /* Streaming card inside the Command Bar: a card per link, then the general state. */
   #framework-main .fw-stream-panel{flex:1 0 100%;display:grid;gap:5px;padding:2px 2px 0}
   #framework-main .fw-stream-link{border:1px solid var(--fw-border);border-radius:9px;background:var(--fw-surface-raised);overflow:hidden}
@@ -1109,6 +1110,32 @@
   function append(parent, ...children) { for (const child of children) parent.appendChild(child); return parent; }
   function line(...children) { return append(node('div', null, 'fw-row'), ...children); }
   // A dropdown's or disclosure's chevron: down while closed, turned up while open.
+  // One item chosen from a list opened in the page (a native <select> pops up a window the headset's
+  // panel cannot show or click). `open` and `setOpen` keep it open across redraws; setOpen redraws.
+  function listPicker({label, toggleLabel = label, items, value, open, setOpen, onChange, placeholder = '', prefix = '',
+    disabled = false}) {
+    const chosen = items.find(item => item.id === value);
+    const wrap = node('div', null, 'fw-picker');
+    wrap.setAttribute('aria-label', label);
+    const toggle = action(null, () => setOpen(!open), 'fw-picker-toggle', disabled);
+    toggle.setAttribute('aria-label', toggleLabel);
+    toggle.setAttribute('aria-expanded', String(open && !disabled));
+    append(toggle, node('span', prefix + (chosen?.name || placeholder), 'fw-picker-name'), chevron(open && !disabled));
+    wrap.appendChild(toggle);
+    if (open && !disabled) {
+      const list = node('div', null, 'fw-picker-list');
+      list.setAttribute('role', 'listbox');
+      for (const item of items) {
+        const option = action(item.name, () => { setOpen(false); onChange(item.id); }, 'fw-picker-option');
+        option.dataset.fwChoice = item.id;
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(item.id === value));
+        list.appendChild(option);
+      }
+      wrap.appendChild(list);
+    }
+    return wrap;
+  }
   function chevron(open, cls = '') {
     const mark = node('span', null, 'fw-chevron' + (open ? ' fw-open' : '') + (cls ? ' ' + cls : ''));
     mark.setAttribute('aria-hidden', 'true');
@@ -2359,16 +2386,35 @@
       mutedLabel:'Unmute audio mirror',unmutedLabel:'Mute audio mirror',icon:level=>speakerGlyph({...audio,volume:level}),
       apply:level=>{if(stripStatus?.audio_mirror)stripStatus.audio_mirror.volume=level;}});
   }
-  // Mirror Audio: the sound streamed from the paired PC plays in the headset and on the PC's speakers together.
-  function pcMirrorRow(mirror) {
+  // Mirror Audio: the sound streamed from the paired PC plays in the headset and on a device of the PC's
+  // (the Mirror Device) together. The Audio card and Settings → General show the same switch and choice.
+  function pcMirrorDetail(mirror) {
+    if (mirror.on && !mirror.active) return mirror.reason || 'Plays while streaming';
+    return 'Headset + ' + (mirror.speakers || 'PC speakers');
+  }
+  // A Linux PC's outputs to choose from (Windows chooses in SteamVR's own Audio settings: none listed).
+  function pcMirrorDevices(mirror) {
+    const automatic = 'Automatic' + (!mirror.device && mirror.speakers ? ` (${mirror.speakers})` : '');
+    return [{id:'', name:automatic}, ...(mirror.devices || []).map(device => ({id:device.name, name:device.label}))];
+  }
+  let mirrorDeviceOpen = false;
+  function pcMirrorRows(mirror) {
+    const busy = stripBusy === 'pc_audio_mirror';
     const row = node('div', null, 'fw-strip-row fw-mirror-row');
-    const toggle = switchInput(mirror.on, 'Mirror Audio to the headset and PC speakers');
-    toggle.disabled = stripBusy === 'pc_audio_mirror';
+    const toggle = switchInput(mirror.on, 'Mirror Audio to the headset and the Mirror Device');
+    toggle.disabled = busy;
     toggle.addEventListener('change', () =>
       stripAction('pc_audio_mirror', 'strip_action', {name:'pc_audio_mirror', enabled:toggle.checked}));
-    const detail = mirror.on && !mirror.active ? 'Plays while streaming' : 'Headset + ' + (mirror.speakers || 'PC speakers');
-    return append(row, glyph('speaker'), append(node('span', null, 'fw-mirror-label'), node('span', 'Mirror Audio'),
-      node('small', detail)), toggle);
+    const rows = [append(row, glyph('speaker'), append(node('span', null, 'fw-mirror-label'), node('span', 'Mirror Audio'),
+      node('small', pcMirrorDetail(mirror))), toggle)];
+    if (mirror.devices) {
+      const setOpen = open => { mirrorDeviceOpen = open; updateStrip(); };
+      const choose = device => stripAction('pc_audio_mirror', 'strip_action', {name:'pc_audio_mirror_device', device});
+      rows.push(append(node('div', null, 'fw-strip-row fw-mirror-device'), listPicker({label:'Mirror Device',
+        toggleLabel:'Choose the Mirror Device', prefix:'Mirror Device: ', items:pcMirrorDevices(mirror),
+        value:mirror.device || '', open:mirrorDeviceOpen, setOpen, onChange:choose, disabled:busy})));
+    }
+    return rows;
   }
   // Steam's notifications: a bell left of the battery (a badge counts unread ones) that opens
   // FrameWork's notifications card in the bar.
@@ -2677,9 +2723,9 @@
     if (batteryChip || clockElement) strip.className += ' fw-has-tab';
     if (preview) return strip;
     if (audio && stripCard === 'volume') strip.appendChild(volumeRow(audio));
-    if (hasAudio && stripCard === 'volume' && status.pc_audio_mirror) strip.appendChild(pcMirrorRow(status.pc_audio_mirror));
     if (hasAudio && stripCard === 'volume' && status.audio_mirror?.available) strip.appendChild(mirrorRow(status.audio_mirror));
     if (hasAudio && stripCard === 'volume' && status.microphone?.available) strip.appendChild(micRow(status.microphone));
+    if (hasAudio && stripCard === 'volume' && status.pc_audio_mirror) append(strip, ...pcMirrorRows(status.pc_audio_mirror));
     if (stripCard === 'notes' && stripItem('notifications') && status.notifications) strip.appendChild(notesPanel(status));
     if (stripCard === 'stream' && stripItem('streaming') && (status.tray?.streaming?.present || status.stream?.hosts?.length))
       strip.appendChild(streamPanel(status));
@@ -2880,27 +2926,10 @@
     return wrap;
   }
   function locationSelect(value, onChange) {
-    const items = [{id:PANEL,name:'Apps'}, ...folders()];
-    const selected = items.find(item => item.id === value) || items[0];
-    const wrap = node('div', null, 'fw-picker');
-    wrap.setAttribute('aria-label', 'Location');
-    const toggle = action(null, () => { locationOpen = !locationOpen; appPickerOpen = false; render(); }, 'fw-picker-toggle');
-    toggle.setAttribute('aria-label', 'Choose destination');
-    toggle.setAttribute('aria-expanded', String(locationOpen));
-    append(toggle, node('span', selected.name, 'fw-picker-name'), chevron(locationOpen));
-    wrap.appendChild(toggle);
-    if (locationOpen) {
-      const list = node('div', null, 'fw-picker-list');
-      list.setAttribute('role', 'listbox');
-      for (const item of items) {
-        const option = action(item.name, () => { locationOpen = false; onChange(item.id); }, 'fw-picker-option');
-        option.dataset.fwChoice = item.id;
-        option.setAttribute('role', 'option'); option.setAttribute('aria-selected', String(item.id === value));
-        list.appendChild(option);
-      }
-      wrap.appendChild(list);
-    }
-    return wrap;
+    const items = [{id:PANEL, name:'Apps'}, ...folders()];
+    return listPicker({label:'Location', toggleLabel:'Choose destination', items, value, onChange,
+      placeholder:items[0].name, open:locationOpen,
+      setOpen:open => { locationOpen = open; appPickerOpen = false; render(); }});
   }
   function iconFrame(label, icon) {
     const shell = node('span', null, 'fw-app-icon-shell');
@@ -4950,7 +4979,31 @@
     });
     group('SteamVR Compatibility',()=>vrToggle('Disable floor reflections','floor_reflections',vr.pc,vr.pcReason,
       'Avoid a Linux SteamVR crash when the dashboard or laser appears. Fully applies after SteamVR restarts.',vr.pcLocked,true));
+    renderPcMirror(tweaksStatus.status?.audio_mirror);
     renderPcDesktop(tweaksStatus);
+  }
+  // Mirror Audio: the same switch and Mirror Device as the Command Bar's Audio card.
+  let settingsMirrorOpen = false;
+  function renderPcMirror(mirror) {
+    if (!mirror) return;
+    group('Mirror Audio', () => {
+      const box = switchInput(mirror.on, 'Mirror Audio');
+      box.addEventListener('change', () => { box.disabled = true; tweakAction('set_pc_audio_mirror', {enabled:box.checked}); });
+      setting('Mirror Audio', box, pcMirrorDetail(mirror), {label:true});
+      if (!mirror.devices) return;
+      const items = pcMirrorDevices(mirror), chosen = mirror.device || '';
+      dropdownSetting('Mirror Device', 'Choose the Mirror Device', items.find(item => item.id === chosen)?.name || '—',
+        settingsMirrorOpen, () => { settingsMirrorOpen = !settingsMirrorOpen; render(); }, options => {
+          for (const item of items) {
+            const choice = action(item.name, () => {
+              settingsMirrorOpen = false;
+              if (item.id === chosen) render(); else tweakAction('set_pc_audio_mirror', {device:item.id});
+            }, item.id === chosen ? 'fw-on' : '');
+            choice.setAttribute('role', 'option'); choice.setAttribute('aria-selected', String(item.id === chosen));
+            options.appendChild(choice);
+          }
+        });
+    });
   }
 
   // ── ui/14-devices.js ──

@@ -28,10 +28,17 @@ class SystemActions:
         except (OSError, ConnectionError, RuntimeError, TimeoutError) as exc:
             raise ValueError('Steam Bluetooth is not reachable') from exc
 
-    @rpc_action('repair_pc_desktop', 'set_desktop_fix', 'set_vr_setting', 'settings_status', 'stop_pc_game', 'tweaks_status',
-                    which=('main',))
+    @rpc_action('repair_pc_desktop', 'set_desktop_fix', 'set_pc_audio_mirror', 'set_vr_setting', 'settings_status',
+                'stop_pc_game', 'tweaks_status', which=('main',))
     async def _rpc_settings_and_tweaks(self, action, arg, which):
-        if action == 'set_desktop_fix':
+        if action == 'set_pc_audio_mirror':
+            # Settings → General → Mirror Audio: the switch ({'enabled'}) or the PC's Mirror Device ({'device'}).
+            if 'device' in arg:
+                await self.set_pc_audio_mirror_device(arg.get('device'))
+            else:
+                await self.set_pc_audio_mirror(arg.get('enabled'))
+            await self.strip_changed()  # the Audio card shows them too
+        elif action == 'set_desktop_fix':
             enabled = arg.get('enabled')
             if not isinstance(enabled, bool):
                 raise ValueError('Invalid setting')

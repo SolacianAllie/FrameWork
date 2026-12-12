@@ -30,6 +30,7 @@ test('Command Bar items, Wi-Fi strength, volume, power marks, and panel sides', 
       if (req.action === 'strip_action' && req.arg.name === 'volume') strip.audio.volume = req.arg.value;
       if (req.action === 'strip_action' && req.arg.name === 'mute') strip.audio.muted = req.arg.enabled;
       if (req.action === 'strip_action' && req.arg.name === 'pc_audio_mirror') Object.assign(strip.pc_audio_mirror, {on:req.arg.enabled, active:req.arg.enabled});
+      if (req.action === 'strip_action' && req.arg.name === 'pc_audio_mirror_device') strip.pc_audio_mirror.device = req.arg.device;
       queueMicrotask(() => window.FrameWorkUI?.receive(req.id,
         {ok:true,value:['strip_status', 'strip_action'].includes(req.action) ? strip : state}));
     }};
@@ -85,16 +86,33 @@ test('Command Bar items, Wi-Fi strength, volume, power marks, and panel sides', 
   assert.equal(byLabel('Volume 65%, muted').dataset.fwVolumeLevel, 'muted', 'muted: the speaker with a slash');
   assert.equal(waves(), 0);
   byLabel('Unmute').fire('click'); await flush(); await flush();
-  // Mirror Audio (a paired PC): a switch in the volume card naming the PC's speakers.
-  strip.pc_audio_mirror = {on:false, active:false, speakers:'FiiO K5 Pro'};
+  // Mirror Audio (a paired PC): a switch at the bottom of the volume card naming the PC's device, and
+  // the Mirror Device chosen under it from the PC's outputs.
+  strip.pc_audio_mirror = {on:false, active:false, speakers:'FiiO K5 Pro', reason:'', device:'',
+    devices:[{name:'alsa_output.fiio', label:'FiiO K5 Pro'}, {name:'alsa_output.spdif', label:'Digital Stereo (IEC958)'}]};
+  strip.microphone = {available:true, volume:80, muted:false};
   byLabel('Mute').fire('click'); await flush(); await flush();   // any action rereads the bar
-  const mirror = () => find(bar(), el => el.attributes?.get?.('aria-label') === 'Mirror Audio to the headset and PC speakers');
+  const mirror = () => find(bar(), el => el.attributes?.get?.('aria-label') === 'Mirror Audio to the headset and the Mirror Device');
   assert.equal(mirror().checked, false);
+  const rows = bar().children.filter(el => /fw-strip-row/.test(el.className)).map(el => el.className);
+  assert.deepEqual(rows.slice(-3), ['fw-strip-row', 'fw-strip-row fw-mirror-row', 'fw-strip-row fw-mirror-device'],
+    'the microphone, then Mirror Audio and its device last');
   assert.match(find(bar(), el => el.className === 'fw-strip-row fw-mirror-row').textContent, /Mirror Audio.*Headset \+ FiiO K5 Pro/);
   mirror().checked = true; mirror().fire('change'); await flush(); await flush();
   assert.deepEqual(calls.at(-1), ['strip_action', {name:'pc_audio_mirror', enabled:true}]);
   assert.equal(mirror().checked, true);
+  const deviceToggle = () => byLabel('Choose the Mirror Device');
+  assert.equal(deviceToggle().textContent, 'Mirror Device: Automatic (FiiO K5 Pro)');
+  deviceToggle().fire('click'); await flush();
+  find(bar(), el => el.dataset?.fwChoice === 'alsa_output.spdif').fire('click'); await flush(); await flush();
+  assert.deepEqual(calls.at(-1), ['strip_action', {name:'pc_audio_mirror_device', device:'alsa_output.spdif'}]);
+  assert.equal(deviceToggle().textContent, 'Mirror Device: Digital Stereo (IEC958)');
+  assert.ok(!find(bar(), el => el.className === 'fw-picker-list'), 'closed once chosen');
+  // Not playing while on: the PC's reason (a chosen device switched off is never swapped for another).
+  Object.assign(strip.pc_audio_mirror, {active:false, reason:'Digital Stereo (IEC958) is not connected'});
+  delete strip.microphone;
   byLabel('Unmute').fire('click'); await flush(); await flush();
+  assert.match(find(bar(), el => el.className === 'fw-strip-row fw-mirror-row').textContent, /is not connected/);
   // One card at a time: the volume card is opened again where the test uses its mute button.
   const openVolume = () => { if (!byLabel('Mute') && !byLabel('Unmute'))
     find(bar(), el => /^Volume \d+%/.test(el.attributes?.get?.('aria-label') || '')).fire('click'); };

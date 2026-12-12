@@ -408,6 +408,30 @@
     });
     group('SteamVR Compatibility',()=>vrToggle('Disable floor reflections','floor_reflections',vr.pc,vr.pcReason,
       'Avoid a Linux SteamVR crash when the dashboard or laser appears. Fully applies after SteamVR restarts.',vr.pcLocked,true));
+    renderPcMirror(tweaksStatus.status?.audio_mirror);
     renderPcDesktop(tweaksStatus);
+  }
+  // Mirror Audio: the same switch and Mirror Device as the Command Bar's Audio card.
+  let settingsMirrorOpen = false;
+  function renderPcMirror(mirror) {
+    if (!mirror) return;
+    group('Mirror Audio', () => {
+      const box = switchInput(mirror.on, 'Mirror Audio');
+      box.addEventListener('change', () => { box.disabled = true; tweakAction('set_pc_audio_mirror', {enabled:box.checked}); });
+      setting('Mirror Audio', box, pcMirrorDetail(mirror), {label:true});
+      if (!mirror.devices) return;
+      const items = pcMirrorDevices(mirror), chosen = mirror.device || '';
+      dropdownSetting('Mirror Device', 'Choose the Mirror Device', items.find(item => item.id === chosen)?.name || '—',
+        settingsMirrorOpen, () => { settingsMirrorOpen = !settingsMirrorOpen; render(); }, options => {
+          for (const item of items) {
+            const choice = action(item.name, () => {
+              settingsMirrorOpen = false;
+              if (item.id === chosen) render(); else tweakAction('set_pc_audio_mirror', {device:item.id});
+            }, item.id === chosen ? 'fw-on' : '');
+            choice.setAttribute('role', 'option'); choice.setAttribute('aria-selected', String(item.id === chosen));
+            options.appendChild(choice);
+          }
+        });
+    });
   }
 

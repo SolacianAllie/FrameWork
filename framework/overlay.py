@@ -19,6 +19,7 @@ from .screen_docking import validate_bracer_spots
 from .visor import GAZE_STATES
 
 LOG = logging.getLogger('framework.overlay')
+KEYBOARD_TRACE = ('FrameWork keyboard', 'ShowKeyboardForOverlay')  # native stderr lines kept at INFO
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'native' / 'frame_overlay'
 HTML = ROOT / 'native' / 'panel.html'
@@ -870,7 +871,9 @@ class OverlayWorker:
             line = await process.stderr.readline()
             if not line:
                 break
-            LOG.debug('native: %s', line.decode('utf-8', 'replace').strip()[:300])
+            text = line.decode('utf-8', 'replace').strip()[:300]
+            # The keyboard trace (a few lines per keyboard) is the only record of what SteamVR sent it.
+            (LOG.info if text.startswith(KEYBOARD_TRACE) else LOG.debug)('native: %s', text)
 
     async def _read(self, process):
         try:

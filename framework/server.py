@@ -75,6 +75,19 @@ def owned_movie(item):
             'file_url': (STEAM_CONFIG / local.lstrip('/')).as_uri() if local else item['preview']}
 
 
+def pc_mirror_view(mirror):
+    """The PC's Mirror Audio status as the Audio card shows it: the switch, whether it plays, why not,
+    and (from a Linux PC) the Mirror Device with the outputs to choose from."""
+    text = lambda key, most=200: mirror[key][:most] if isinstance(mirror.get(key), str) else None
+    view = {'on': mirror.get('on') is True, 'active': mirror.get('active') is True,
+            'speakers': text('speakers'), 'reason': text('reason') or ''}
+    if isinstance(mirror.get('devices'), list):
+        view['device'] = text('device', 255) or ''
+        view['devices'] = [{'name': d['name'][:255], 'label': d['label'][:200]} for d in mirror['devices'][:32]
+                           if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('label'), str)]
+    return view
+
+
 TARGETS = {
     'main': 'valve.steam.gamepadui.main',
     'bar': 'valve.steam.gamepadui.bar'
@@ -768,8 +781,7 @@ class FrameWork(MonitorDockMixin, *MIXINS):
             # Mirror Audio: the PC's speakers too, while streaming from it (the paired PC's last status).
             pc_mirror = (self.pc_status_last or {}).get('audio_mirror') if self.pc.paired() else None
             if isinstance(pc_mirror, dict):
-                out['pc_audio_mirror'] = {'on': pc_mirror.get('on') is True, 'active': pc_mirror.get('active') is True,
-                                          'speakers': pc_mirror.get('speakers') if isinstance(pc_mirror.get('speakers'), str) else None}
+                out['pc_audio_mirror'] = pc_mirror_view(pc_mirror)
         if items['notifications']:
             # Steam's notifications, read from Steam at most every few seconds.
             if not self._notes or time.monotonic() - self._notes[0] > 4:
@@ -886,8 +898,19 @@ class FrameWork(MonitorDockMixin, *MIXINS):
             on = not (status.get('audio_mirror') or {}).get('on', False)
         if type(on) is not bool:
             raise ValueError('Mirror Audio must be on or off')
+        return await self._post_pc_audio_mirror({'enabled': on})
+
+    async def set_pc_audio_mirror_device(self, device):
+        """The PC's Mirror Device: one of its outputs by name, '' for Automatic."""
+        if not self.pc.paired():
+            raise ValueError('Pair your PC to mirror audio to it')
+        if not isinstance(device, str) or len(device) > 255:
+            raise ValueError('Invalid mirror device')
+        return await self._post_pc_audio_mirror({'device': device})
+
+    async def _post_pc_audio_mirror(self, body):
         try:
-            result = await asyncio.to_thread(self.pc.call, 'POST', '/audio-mirror', {'enabled': on})
+            result = await asyncio.to_thread(self.pc.call, 'POST', '/audio-mirror', body)
         except (ConnectionError, LookupError) as exc:
             raise ValueError('The PC is not reachable') from exc
         self.pc_mirror_set_at = time.monotonic()
