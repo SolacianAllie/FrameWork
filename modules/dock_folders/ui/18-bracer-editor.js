@@ -164,7 +164,7 @@
     };
     const section=(title,chips)=>{if(chips.length)block(node('div',title,'fw-cuff-section'),append(node('div',null,'fw-cuff-tray'),...chips));};
     section('Modules',Object.keys(BRACER_NAMES).filter(id=>!BRACER_QUICK[id]&&!on.has(id)).map(id=>chip(id)));
-    section('Quick Actions',[...Object.keys(BRACER_QUICK),...Object.keys(BRACER_RUN).map(id=>'run:'+id)].filter(key=>!on.has(key)).map(key=>chip(key)));
+    section('Quick Actions',[...Object.keys(BRACER_QUICK),...Object.keys(BRACER_RUN).filter(id=>!BRACER_UNLISTED.has(id)).map(id=>'run:'+id)].filter(key=>!on.has(key)).map(key=>chip(key)));
     // The user's own: Controls' commands (programs or command lines run on the Frame).
     const catalog=bracerCatalog();
     const commands=(catalog?.status?.catalog||[]).filter(item=>item.id.startsWith('command:')&&!on.has('run:'+item.id));
@@ -694,6 +694,8 @@
     visor_diagnostics:['Visor Diagnostics','Shows or hides the Visor’s Diagnostics card.'],
     visor_toggle:['Visor On/Off','Turns the Visor on or off.'],
     visor_quick_check:['Eye Tracking Check','Starts the eye tracking Quick Check.']};
+  // Still working on a Bracer that has it, no longer offered: the keyboard's own Type on key does it.
+  const BRACER_UNLISTED=new Set(['pc_keyboard']);
   const BRACER_RUN_KEY=/^run:(command:)?[a-z0-9_-]{1,32}$/;
   function bracerRunId(key){return typeof key==='string'&&key.startsWith('run:')?key.slice(4):'';}
   function bracerKnown(key){return !!BRACER_NAMES[key]||BRACER_RUN_KEY.test(key);}

@@ -19,6 +19,8 @@ import os
 import struct
 import time
 
+from .desktop_keys import strokes
+
 LOG = logging.getLogger('framework.pc_keys')
 UINPUT = '/dev/uinput'
 EV_SYN, EV_KEY, SYN_REPORT = 0, 1, 0
@@ -34,8 +36,8 @@ IDLE = 3.0                                                # between looks while 
 class VirtualKeyboard:
     """A uinput keyboard with every standard key (1-255)."""
 
-    def __init__(self, path=UINPUT, opener=os.open, ioctl=fcntl.ioctl, write=os.write):
-        self.path, self.opener, self.ioctl, self.write = path, opener, ioctl, write
+    def __init__(self, path=UINPUT, opener=os.open, ioctl=fcntl.ioctl, write=os.write, name=NAME):
+        self.path, self.opener, self.ioctl, self.write, self.name = path, opener, ioctl, write, name
         self.fd = None
         self.down = set()
 
@@ -48,7 +50,7 @@ class VirtualKeyboard:
             for code in range(1, 256):
                 self.ioctl(fd, UI_SET_KEYBIT, code)
             # struct uinput_setup: input_id (bustype, vendor, product, version), name[80], ff_effects_max
-            self.ioctl(fd, UI_DEV_SETUP, struct.pack('HHHH80sI', BUS_VIRTUAL, 0x1209, 0xf4a1, 1, NAME, 0))
+            self.ioctl(fd, UI_DEV_SETUP, struct.pack('HHHH80sI', BUS_VIRTUAL, 0x1209, 0xf4a1, 1, self.name, 0))
             self.ioctl(fd, UI_DEV_CREATE)
         except OSError:
             os.close(fd)
@@ -79,6 +81,36 @@ class VirtualKeyboard:
             os.close(self.fd)
             self.fd = None
             self.down.clear()
+
+
+class FrameTyping:
+    """FrameWork's own keyboard typing on the Frame (its Type on key set to Frame): its keys pressed on a
+    keyboard of its own ("FrameWork Keyboard"), made as soon as it types here (a new keyboard is missed
+    for a moment while the system takes it in) and removed when it closes or goes back to the PC."""
+
+    def __init__(self, keyboard=None):
+        self.keyboard = keyboard or VirtualKeyboard(name=b'FrameWork Keyboard')
+
+    def target(self, target):
+        """The keyboard types on `target` now ('frame', 'pc', or None once it closed)."""
+        if target != 'frame':
+            self.close()
+            return
+        try:
+            self.keyboard.open()
+        except OSError as exc:
+            LOG.warning('Typing on the Frame is unavailable: %s', exc)
+
+    def type(self, request):
+        presses = strokes(request)
+        if not presses:
+            return
+        self.keyboard.open()
+        for code, down in presses:
+            self.keyboard.key(code, down)
+
+    def close(self):
+        self.keyboard.close()
 
 
 class PcKeys:

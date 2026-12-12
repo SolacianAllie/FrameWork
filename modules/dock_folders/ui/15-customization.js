@@ -690,7 +690,7 @@
     if (!pc.paired) return;
     group('Your PC', () => {
       switchSetting('Type on PC', pc.type_on_pc, on => pcKeyboardRequest('desktop_keyboard', {on}),
-        {hint:'The headset keyboard types on your PC.'});
+        {hint:'The headset keyboard types on your PC.' + (keyboardSettings().takeover ? ' Its Type on key switches between the PC and the Frame.' : '')});
       if (pc.available) {
         switchSetting('PC Keyboard to Frame', pc.to_frame, on => pcKeyboardRequest('pc_keyboard_switch', {on}),
           {hint:pc.streaming ? `Your PC’s keyboard types here. ${pc.hotkey || 'Its hotkey'} on the PC gives it back. ` +
@@ -699,7 +699,7 @@
         switchSetting('Keep on Frame', pc.keep, keep => pcKeyboardRequest('pc_keyboard_keep', {keep}),
           {hint:'Stays here through breaks until you give it back.'});
       }
-      block(node('p', 'Controls and the Bracer can switch both from a button.', 'fw-muted'));
+      block(node('p', 'Controls can switch both from a button; the Bracer has one for PC Keyboard to Frame.', 'fw-muted'));
     });
   }
   function renderKeyboard() {

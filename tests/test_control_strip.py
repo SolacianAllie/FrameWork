@@ -242,12 +242,38 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
         self.app.framework_keyboard.mode = 'text'
         await self.app.pc_text_field()
         self.app.rpc.assert_awaited_once_with('main', {'action': 'desktop_keyboard', 'arg': {'on': True}})
-        self.app.framework_keyboard.mode = 'desktop'  # already typing on the PC: left as it is
+        keyboard = self.app.framework_keyboard
+        keyboard.mode, keyboard.target = 'desktop', 'pc'  # already typing on the PC: left as it is
         await self.app.pc_text_field()
-        self.assertEqual(self.app.rpc.await_count, 1)
-        self.app.framework_keyboard.mode = 'text'
+        keyboard.target = 'frame'  # open, typing on the Frame: on the PC now, without reopening
+        await self.app.pc_text_field()
+        self.assertEqual((self.app.rpc.await_count, keyboard.target), (1, 'pc'))
+        keyboard.mode = 'text'
         self.app.rpc.side_effect = ValueError('Restart SteamVR and approve desktop keyboard access')
         await self.app.pc_text_field()  # logged, not raised into the key poll
+
+    async def test_the_keyboards_keys_go_to_the_pc_or_the_frame(self):
+        from unittest.mock import AsyncMock, MagicMock
+        self.app.rpc = AsyncMock(return_value=None)
+        self.app.frame_typing = MagicMock()
+        keyboard = self.app.framework_keyboard
+        keyboard.on_target = self.app.frame_typing.target  # never a real keyboard device in a test
+        keyboard.pc_streaming = lambda: True
+        keyboard.set_mode('desktop')                       # streaming: opens on the PC
+        await self.app.keyboard_key({'text': 'a'})
+        self.app.rpc.assert_awaited_once_with('main', {'action': 'desktop_key', 'arg': {'text': 'a'}})
+        await self.app.keyboard_key({'switch': 'target'})  # the Type on key
+        await self.app.keyboard_key({'key': 'Enter'})
+        self.app.frame_typing.type.assert_called_once_with({'key': 'Enter'})
+        self.assertEqual(self.app.rpc.await_count, 1)
+        # Type on PC while it is open on the Frame: it types on the PC, nothing reopens.
+        self.app.pc.call = MagicMock(return_value={'input': {'desktop_keyboard': True}})
+        self.app.overlay.send = AsyncMock()
+        self.app.rpc = FrameWork.rpc.__get__(self.app)
+        await self.app.rpc('main', {'action': 'desktop_keyboard', 'arg': {'on': True}})
+        self.assertTrue(keyboard.typing_on_pc)
+        self.app.overlay.send.assert_not_awaited()
+        keyboard.set_mode('text')
 
     async def test_status_follows_enabled_modules_and_is_cached(self):
         status = await self.app.rpc('main', {'action': 'strip_status'})

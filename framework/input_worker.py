@@ -404,9 +404,10 @@ class InputWorker:
         if action in ('recenter', 'playspace_next', 'travel_toggle'):
             return await self.playspace(action)
         if action == 'pc_keyboard':
-            # The FrameWork keyboard typing on the PC desktop (Monitors' desktop keyboard).
+            # The FrameWork keyboard typing on the PC desktop (Monitors' desktop keyboard). Open but
+            # typing on the Frame, it types on the PC instead.
             keyboard = getattr(self.app, 'framework_keyboard', None)
-            on = getattr(keyboard, 'mode', 'text') != 'desktop'
+            on = not getattr(keyboard, 'typing_on_pc', False)
             await self.app.rpc('main', {'action': 'desktop_keyboard', 'arg': {'on': on}})
             return 'open' if on else 'closed'
         if action == 'frame_keyboard':

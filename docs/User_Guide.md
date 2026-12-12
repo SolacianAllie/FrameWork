@@ -252,7 +252,7 @@ A Bracer has eight **rails** running along your arm, from elbow to wrist: Top (t
 
 - **FrameWork Button** at the top of the Layout turns the launcher on or off. With it off, the buttons just stay out.
 - **Add a button:** select an empty slot (or right-click it → **Add a Button Here**). Choose a **Module**, a **Quick Action**, or one of **Your Own** commands. Hover over a choice to see what it does.
-- **Quick Actions** include Edit / Lock Bracer, Reset Bracer, Toggle Panel, Passthrough, Passthrough Style, Mute Mic, VRChat Mute, Play / Pause, Next and Previous Track, Screenshot, Record, Recenter, SteamVR Dashboard, Performance Graph, Brightness, and Visor controls. There's also a **Keyboard** button with SteamVR's desktop keyboard and a few desktop keys.
+- **Quick Actions** include Edit / Lock Bracer, Reset Bracer, Toggle Panel, Passthrough, Passthrough Style, Mute Mic, VRChat Mute, Play / Pause, Next and Previous Track, Screenshot, Record, Recenter, SteamVR Dashboard, Performance Graph, Brightness, PC Keyboard (your PC's keyboard typing on the Frame), and Visor controls. There's also a **Keyboard** button that opens FrameWork's keyboard.
 - **New Command** adds your own: give it a name and the command to run, like an app to start. It's saved with the Controls module's commands, so the aux button can use it too.
 - **Move a button:** select it, then select an empty slot - or just drag it there.
 - **Button options:** selecting a button opens its options under its rail - its rotation, and the trash can to remove it. Right-click works too.
@@ -292,9 +292,17 @@ Open **Customization → Keyboard** in the headset or **Modules → Customizatio
 
 - Steam places the keyboard. Grab the handle underneath to move it. It scales with the keyboard.
 - **Resize it** with the grip just outside its lower-right corner (two diagonal lines, like the Panel's). Point at it and push the thumbstick up to grow it or down to shrink it, or hold the trigger on it and move the laser - out and down to grow it, in and up to shrink it - then let go. The new size is saved in **Size**.
-- The Bracer's **Keyboard** button opens the keyboard, and closes it if it's already open.
+- The Bracer's **Keyboard** button opens the keyboard, and closes it if it's already open. With FrameWork's keyboard on, it has a **Type on** key beside Space that shows where your keys go - **PC** or **Frame** - and switches between them. It starts on your PC while you're streaming from it, and on the Frame otherwise, where it types into whatever has focus.
 - **No touching while a keyboard is open.** SteamVR hides your controllers from every other app while one of its keyboards is open, so the Bracer can't feel your finger. Use the laser - the Panel, Bracers and monitors still take laser clicks while a keyboard is open.
 - The Bracer stays out while the keyboard is open, even with **Retract After** or **Retract When Out of View** on.
+
+**Your PC**
+
+Once the Frame is paired with your PC, the Keyboard tab has a **Your PC** group:
+
+- **Type on PC** opens the keyboard typing on your PC. Clicking a text field on the PC does the same while your PC's keyboard is on the Frame.
+- **PC Keyboard to Frame** - while you're streaming, your PC's real keyboard types on the Frame instead. Its hotkey on the PC (Ctrl+Alt+K unless you change it) gives it back, and **Keep on Frame** keeps it there through breaks.
+- The Bracer has a **PC Keyboard** button for that one. Type on PC doesn't need a button anymore - it's the keyboard's own **Type on** key - but you can still put it on a controller button in Controls.
 
 ## Visor
 

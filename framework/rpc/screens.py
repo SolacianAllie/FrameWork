@@ -24,6 +24,9 @@ class ScreensActions:
             live = await asyncio.to_thread(self.pc.call, 'GET', '/screens')
             if not live.get('input', {}).get('desktop_keyboard'):
                 raise ValueError('Restart SteamVR and approve desktop keyboard access in the sharing dialog')
+            self.framework_keyboard.want_target('pc')
+            if self.framework_keyboard.mode == 'desktop':
+                return None  # already open: it types on the PC now
         await self.overlay.send({'type': 'desktop_keyboard', 'on': arg['on']})
         return None
 

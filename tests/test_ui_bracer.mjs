@@ -581,6 +581,8 @@ test('Bracer layout: named rails, choose then place, drag to swap, add and remov
   const lock=find(panel,e=>e.attributes.get('aria-label')?.startsWith('Add Edit / Lock Bracer: Toggle editing'));
   assert.match(lock.title,/Toggle editing/,'a tooltip says what it does');
   assert.ok(find(panel,e=>e.attributes.get('aria-label')?.startsWith('Add Screenshot: ')),'Controls actions are offered too');
+  assert.ok(find(panel,e=>e.attributes.get('aria-label')?.startsWith('Add PC Keyboard: ')),'PC Keyboard to Frame is offered');
+  assert.ok(!find(panel,e=>e.attributes.get('aria-label')?.startsWith('Add Type on PC')),'Type on PC is the keyboard’s own key now');
   lock.fire('click');await flush();await flush();
   assert.ok(state.panel_state.wrist.rail.includes('bracer_lock'));
   assert.equal(cell('Edit / Lock Bracer: ').getAttribute('aria-label'),'Edit / Lock Bracer: '+slot,'it goes where it was asked for');

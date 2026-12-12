@@ -54,7 +54,7 @@ from .rpc.common import LAUNCH_SECONDS, LOG, PANEL, TRAY_NAMES
 from .desktop_utilities import transfer_folder
 from .pc_copy import RecordingCopier, ScreenshotCopier
 from .playspaces import Playspaces
-from .pc_keys import PcKeys
+from .pc_keys import FrameTyping, PcKeys
 from .recorder import Recorder
 from .frame_updates import FrameUpdates
 
@@ -177,7 +177,10 @@ class FrameWork(MonitorDockMixin, *MIXINS):
         self.radios = Radios(self.programs._evaluate)
         self.system_theme = SystemTheme()
         self.keyboard_theme = KeyboardTheme()
-        self.framework_keyboard = FrameworkKeyboard(on_corner=self.overlay.send)
+        # FrameWork's own keyboard types on the PC (while streaming from it) or on the Frame (frame_typing).
+        self.frame_typing = FrameTyping()
+        self.framework_keyboard = FrameworkKeyboard(on_corner=self.overlay.send, pc_streaming=self.pc_keys.streaming,
+                                                    on_target=self.frame_typing.target)
         self.keyboard_handle = KeyboardHandle()
         self.keyboard_handle.base_width = ((self.overlay.load_placement() or {}).get('keyboard') or {}).get('steamWidth')
         self.update_system_theme()
@@ -932,7 +935,7 @@ class FrameWork(MonitorDockMixin, *MIXINS):
             await self.pc_status()
         keyboard = (self.pc_status_last or {}).get('keyboard')
         keyboard = keyboard if isinstance(keyboard, dict) else {}
-        return {'paired': True, 'type_on_pc': self.framework_keyboard.mode == 'desktop',
+        return {'paired': True, 'type_on_pc': self.framework_keyboard.typing_on_pc,
                 'streaming': self.pc_keys.streaming(), 'to_frame': keyboard.get('on') is True or self.pc_keys.on,
                 'available': keyboard.get('available') is True and keyboard.get('enabled') is not False,
                 'keep': keyboard.get('keep') is True, 'hotkey': str(keyboard.get('hotkey') or ''),
@@ -941,13 +944,27 @@ class FrameWork(MonitorDockMixin, *MIXINS):
 
     async def pc_text_field(self):
         """A text field focused on the PC while its keyboard is here: the keyboard opens, typing there."""
-        if self.framework_keyboard.mode == 'desktop':
+        if self.framework_keyboard.typing_on_pc:
             return  # already open, typing on the PC
+        if self.framework_keyboard.mode == 'desktop':
+            self.framework_keyboard.want_target('pc')  # open, typing on the Frame: on the PC now
+            LOG.info('PC text field focused: the keyboard types on the PC')
+            return
         try:
             await self.rpc('main', {'action': 'desktop_keyboard', 'arg': {'on': True}})
             LOG.info('PC text field focused: the keyboard opened typing on the PC')
         except (ValueError, ConnectionError, LookupError) as exc:
             LOG.info('PC text field focused, keyboard not opened: %s', exc)
+
+    async def keyboard_key(self, request):
+        """A key from FrameWork's own keyboard (framework/desktop_keys.py decode): typed on the PC or
+        on the Frame, or its Type on key, which switches between them."""
+        if 'switch' in request:
+            LOG.info('Keyboard types on the %s', 'PC' if self.framework_keyboard.switch_target() == 'pc' else 'Frame')
+        elif self.framework_keyboard.target == 'frame':
+            self.frame_typing.type(request)
+        else:
+            await self.rpc('main', {'action': 'desktop_key', 'arg': request})
 
     def keep_pc_keyboard(self, reply):
         """The PC's answer to a keyboard switch or setting: its keyboard status."""

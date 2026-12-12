@@ -1043,9 +1043,10 @@ class OverlayWorker:
                     if len(pending) > 16:
                         chunk, pending = chunk + pending, ''
                 try:
-                    # Escape sequences (arrows, F-keys, chords) become key presses (desktop_keys.py).
+                    # Escape sequences (arrows, F-keys, chords) become key presses (desktop_keys.py), typed
+                    # on the PC or the Frame.
                     for request in decode_desktop_keys(chunk):
-                        await self.app.rpc('main', {'action': 'desktop_key', 'arg': request})
+                        await self.app.keyboard_key(request)
                 except (OSError, RuntimeError, ValueError) as exc:
                     LOG.warning('Desktop keyboard: %s', exc)
         except asyncio.CancelledError:

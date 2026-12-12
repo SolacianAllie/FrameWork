@@ -5988,7 +5988,7 @@
     if (!pc.paired) return;
     group('Your PC', () => {
       switchSetting('Type on PC', pc.type_on_pc, on => pcKeyboardRequest('desktop_keyboard', {on}),
-        {hint:'The headset keyboard types on your PC.'});
+        {hint:'The headset keyboard types on your PC.' + (keyboardSettings().takeover ? ' Its Type on key switches between the PC and the Frame.' : '')});
       if (pc.available) {
         switchSetting('PC Keyboard to Frame', pc.to_frame, on => pcKeyboardRequest('pc_keyboard_switch', {on}),
           {hint:pc.streaming ? `Your PC’s keyboard types here. ${pc.hotkey || 'Its hotkey'} on the PC gives it back. ` +
@@ -5997,7 +5997,7 @@
         switchSetting('Keep on Frame', pc.keep, keep => pcKeyboardRequest('pc_keyboard_keep', {keep}),
           {hint:'Stays here through breaks until you give it back.'});
       }
-      block(node('p', 'Controls and the Bracer can switch both from a button.', 'fw-muted'));
+      block(node('p', 'Controls can switch both from a button; the Bracer has one for PC Keyboard to Frame.', 'fw-muted'));
     });
   }
   function renderKeyboard() {
@@ -7648,7 +7648,7 @@
     };
     const section=(title,chips)=>{if(chips.length)block(node('div',title,'fw-cuff-section'),append(node('div',null,'fw-cuff-tray'),...chips));};
     section('Modules',Object.keys(BRACER_NAMES).filter(id=>!BRACER_QUICK[id]&&!on.has(id)).map(id=>chip(id)));
-    section('Quick Actions',[...Object.keys(BRACER_QUICK),...Object.keys(BRACER_RUN).map(id=>'run:'+id)].filter(key=>!on.has(key)).map(key=>chip(key)));
+    section('Quick Actions',[...Object.keys(BRACER_QUICK),...Object.keys(BRACER_RUN).filter(id=>!BRACER_UNLISTED.has(id)).map(id=>'run:'+id)].filter(key=>!on.has(key)).map(key=>chip(key)));
     // The user's own: Controls' commands (programs or command lines run on the Frame).
     const catalog=bracerCatalog();
     const commands=(catalog?.status?.catalog||[]).filter(item=>item.id.startsWith('command:')&&!on.has('run:'+item.id));
@@ -8178,6 +8178,8 @@
     visor_diagnostics:['Visor Diagnostics','Shows or hides the Visor’s Diagnostics card.'],
     visor_toggle:['Visor On/Off','Turns the Visor on or off.'],
     visor_quick_check:['Eye Tracking Check','Starts the eye tracking Quick Check.']};
+  // Still working on a Bracer that has it, no longer offered: the keyboard's own Type on key does it.
+  const BRACER_UNLISTED=new Set(['pc_keyboard']);
   const BRACER_RUN_KEY=/^run:(command:)?[a-z0-9_-]{1,32}$/;
   function bracerRunId(key){return typeof key==='string'&&key.startsWith('run:')?key.slice(4):'';}
   function bracerKnown(key){return !!BRACER_NAMES[key]||BRACER_RUN_KEY.test(key);}

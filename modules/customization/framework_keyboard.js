@@ -1,7 +1,8 @@
 // FrameWork Keyboard: FrameWork's own keyboard in place of Steam's headset keyboard.
 // Evaluated by frameworkd (framework/framework_keyboard.py) as `(source)(config)` in Steam's keyboard
 // page (valve.steam.gamepadui.keyboard). config is {hash, layout_id, layout:{rows, fn}, labels,
-// shifted, mode:'text'|'desktop', look:{style, roundness, key_opacity, background_opacity, colors}},
+// shifted, mode:'text'|'desktop', target?:{to:'pc'|'frame', switchable}, look:{style, roundness, key_opacity,
+// background_opacity, colors}},
 // or null to give Steam its own keyboard back.
 //
 // It types through Steam's keyboard manager, the object every Steam keyboard key calls
@@ -112,7 +113,11 @@
     KP_Decimal:57409, KP_Divide:57410, KP_Multiply:57411, KP_Subtract:57412, KP_Add:57413, KP_Enter:57414,
     Enter:13, Tab:9, Escape:27, Backspace:127, Space:32};
   for (let n = 0; n < 10; n++) KITTY['KP_' + n] = 57399 + n;
-  const NO_REPEAT = new Set(['Enter', 'KP_Enter', 'Escape', 'Hide', 'Tab', 'CapsLock', 'NumLock', 'ScrollLock', 'Pause',
+  // The Type on key (FrameWork's own keyboard): where the keys go, the PC or the Frame. Pressed, it
+  // sends FrameWork's own code (framework/desktop_keys.py SWITCH_TARGET) and the service switches it.
+  const TARGET = 'Target', SWITCH_TARGET = `${CSI}57600u`;
+  const typingOnPc = config.target?.to === 'pc';
+  const NO_REPEAT = new Set([TARGET, 'Enter', 'KP_Enter', 'Escape', 'Hide', 'Tab', 'CapsLock', 'NumLock', 'ScrollLock', 'Pause',
     'PrintScreen', 'Menu', 'Fn', 'Insert', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12']);
 
   // Latches: Shift is one key (tap) or locked (tap twice); Ctrl, Alt, Super and Fn last one key.
@@ -129,6 +134,8 @@
     let key = target(id);
     const mods = bits();
     if (key === 'Hide') return 'VKClose';
+    // To the Frame always; to the PC only while streaming from it.
+    if (key === TARGET) return desktop && (typingOnPc || config.target?.switchable) ? SWITCH_TARGET : null;
     if (!desktop) {
       if (key === 'NumLock') return null;   // a switch here (press)
       if (!latch.num && NAV[key]) key = NAV[key];
@@ -356,18 +363,20 @@
         text = charFor(shown);
         if (!latch.shift && shifted[shown]) small = shifted[shown];
       } else if (KEYPAD[shown]) text = KEYPAD[shown];
+      else if (shown === TARGET) small = 'Type on';
       element.replaceChildren(...(small ? [Object.assign(document.createElement('small'), {textContent:small})] : []),
         document.createTextNode(text));
       if (text.length > 4) element.style.fontSize = '.78em'; else element.style.fontSize = '';
       const lockedNow = modifier === 'shift' ? latch.shift === 2 : id === 'CapsLock' && latch.caps;
       const numLock = !desktop && shown === 'NumLock';
-      const on = modifier ? !!latch[modifier] : id === 'Fn' ? !!latch.fn : numLock ? latch.num : id === 'CapsLock' && latch.caps;
+      const on = modifier ? !!latch[modifier] : id === 'Fn' ? !!latch.fn : numLock ? latch.num :
+        id === TARGET ? typingOnPc : id === 'CapsLock' && latch.caps;
       const works = !!modifier || id === 'Fn' || id === 'CapsLock' || numLock || meaning(id) !== null;
       element.classList.toggle('on', on);
       element.classList.toggle('locked', lockedNow);
       element.classList.toggle('fn', !!latch.fn && !!fnMap[id]);
       element.classList.toggle('off', !works);
-      element.setAttribute('aria-label', labels[shown] ?? text);
+      element.setAttribute('aria-label', shown === TARGET ? 'Typing on ' + text + ': switch' : labels[shown] ?? text);
     }
   }
   const clearOneShots = () => {

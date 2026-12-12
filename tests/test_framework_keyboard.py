@@ -7,10 +7,11 @@ import unittest
 from pathlib import Path
 
 from framework.customization import theme_colors
-from framework.desktop_keys import decode, split_unfinished
+from framework.desktop_keys import decode, split_unfinished, strokes
 from framework.framework_keyboard import (KEYBOARD_LAYOUTS, LAYOUT_IDS, FrameworkKeyboard, KeyboardHandle, layout_catalog,
                                           takeover_config)
 from framework.keyboard_theme import change_keyboard, keyboard_config, validate_keyboard
+from framework.pc_keys import FrameTyping
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'modules/customization/framework_keyboard.js'
@@ -141,9 +142,9 @@ def run_page(steps):
     return json.loads(out.stdout)
 
 
-def config_for(layout='60', mode='text', **settings):
+def config_for(layout='60', mode='text', target=None, **settings):
     conf = {'theme': 'ember', 'keyboard': {'takeover': True, 'layout': layout, **settings}}
-    return takeover_config(conf, theme_colors(conf), True, mode)
+    return takeover_config(conf, theme_colors(conf), True, mode, target=target)
 
 
 class SettingsTest(unittest.TestCase):
@@ -281,6 +282,21 @@ class PageTest(unittest.TestCase):
                           {'key': 'Tab', 'mods': ['shift']}, {'key': '', 'mods': ['super']},
                           {'key': 'Left', 'mods': ['ctrl']}, {'text': ' '}])
 
+    def test_the_type_on_key_shows_where_keys_go_and_switches(self):
+        # Typing on the PC while streaming: lit, and pressed it sends FrameWork's switch code.
+        out = run_page([{'config': config_for('60', 'desktop', {'to': 'pc', 'switchable': True})},
+                        {'look': 'Target'}, {'press': ['Target', 'Target']}])
+        self.assertEqual(out[1], {'label': 'Type onPC', 'off': False, 'on': True})
+        self.assertEqual([r for k in out[2]['typed'] for r in decode(k)], [{'switch': 'target'}] * 2)
+        # On the Frame with no PC to switch to: dimmed, and pressing it does nothing.
+        out = run_page([{'config': config_for('60', 'desktop', {'to': 'frame', 'switchable': False})},
+                        {'look': 'Target'}, {'press': ['Target']}])
+        self.assertEqual(out[1], {'label': 'Type onFrame', 'off': True, 'on': False})
+        self.assertEqual(out[2]['typed'], [])
+        # Steam's own keyboard for a field (text mode) has no Type on key.
+        out = run_page([{'config': config_for('60', 'text', {'to': 'pc', 'switchable': True})}, {'press': ['Target']}])
+        self.assertEqual(out[1], {'missing': 'Target'})
+
     def test_keys_stay_clear_of_the_grab_handle(self):
         # Inside the area Steam's own keys take (SteamVR's grab handle is on the strip below them).
         out = run_page([{'steam_box': [5, 6, 848, 238]}, {'config': config_for('75')}, {'bounds': True}])
@@ -316,6 +332,97 @@ class DesktopChunksTest(unittest.TestCase):
         self.assertEqual((done, decode(rest + whole[8:])), ('', [{'key': 'KP_0', 'mods': ['ctrl']}]))
 
 
+class TargetTest(unittest.TestCase):
+    def test_the_type_on_key_takes_its_width_from_space(self):
+        for layout_id in LAYOUT_IDS:
+            plain = config_for(layout_id, 'desktop')['layout']['rows']
+            keyed = config_for(layout_id, 'desktop', {'to': 'frame'})['layout']['rows']
+            width = lambda rows: [sum(item[1] if isinstance(item, list) and len(item) > 1 else
+                                      item.get('gap', 0) if isinstance(item, dict) else 1
+                                      for item in (row if isinstance(row, list) else row['keys'])) for row in rows]
+            self.assertEqual(width(plain), width(keyed), layout_id)
+            self.assertIn(['Target', 1.25], keyed[-1], layout_id)
+        self.assertNotIn('target', config_for('60', 'text', {'to': 'pc'}))
+
+    def test_opens_on_the_pc_while_streaming_otherwise_on_the_frame(self):
+        streaming, targets, now = [False], [], [0.0]
+        keyboard = FrameworkKeyboard(list_pages=None, pc_streaming=lambda: streaming[0], on_target=targets.append,
+                                     clock=lambda: now[0])
+        conf = {'theme': 'ember', 'keyboard': {'takeover': True}}
+        keyboard.configure(conf, theme_colors(conf))
+        keyboard.set_mode('desktop')
+        self.assertEqual((keyboard.target, keyboard.wanted['target']), ('frame', {'to': 'frame', 'switchable': False}))
+        self.assertEqual(keyboard.switch_target(), 'frame')   # no PC to switch to
+        keyboard.set_mode('text')
+        streaming[0] = True
+        keyboard.set_mode('desktop')
+        self.assertTrue(keyboard.typing_on_pc)
+        self.assertEqual(keyboard.switch_target(), 'frame')
+        self.assertEqual(keyboard.wanted['labels']['Target'], 'Frame')
+        self.assertEqual(keyboard.switch_target(), 'pc')
+        keyboard.set_mode('text')
+        self.assertEqual(targets, ['frame', None, 'pc', 'frame', 'pc', None])
+        # Type on PC asks before it opens; a request the keyboard never opened for runs out.
+        streaming[0] = False
+        keyboard.want_target('pc')
+        keyboard.set_mode('desktop')
+        self.assertEqual(keyboard.target, 'pc')
+        keyboard.set_mode('text')
+        keyboard.want_target('pc')
+        now[0] += 6
+        keyboard.set_mode('desktop')
+        self.assertEqual(keyboard.target, 'frame')
+        # Open: asked for the PC, it switches at once.
+        keyboard.want_target('pc')
+        self.assertTrue(keyboard.typing_on_pc)
+
+    def test_streaming_starting_makes_the_key_usable(self):
+        streaming = [False]
+        keyboard = FrameworkKeyboard(list_pages=lambda port: asyncio.sleep(0, []), pc_streaming=lambda: streaming[0])
+        conf = {'theme': 'ember', 'keyboard': {'takeover': True}}
+        keyboard.configure(conf, theme_colors(conf))
+        keyboard.set_mode('desktop')
+        streaming[0] = True
+        asyncio.run(keyboard.sync(0))
+        self.assertEqual(keyboard.wanted['target'], {'to': 'frame', 'switchable': True})
+
+
+class FrameTypingTest(unittest.TestCase):
+    def test_keys_type_on_a_keyboard_of_its_own_while_on_the_frame(self):
+        events = []
+
+        class Board:
+            fd = None
+
+            def open(self):  # as VirtualKeyboard: once
+                if self.fd is None:
+                    self.fd = 1
+                    events.append('open')
+
+            def key(self, code, down):
+                events.append((code, down))
+
+            def close(self):
+                self.fd = None
+                events.append('close')
+        typing = FrameTyping(Board())
+        typing.target('frame')
+        typing.type({'text': 'A1'})
+        typing.type({'key': 'z', 'mods': ['ctrl']})
+        typing.type({'text': '\u00e9'})                 # no US key for it: nothing
+        typing.target(None)
+        self.assertEqual(events, ['open', (42, True), (30, True), (30, False), (42, False), (2, True), (2, False),
+                                  (29, True), (44, True), (44, False), (29, False), 'close'])
+
+    def test_strokes(self):
+        self.assertEqual(strokes({'key': 'F11'}), [(87, True), (87, False)])
+        self.assertEqual(strokes({'key': '', 'mods': ['super']}), [(125, True), (125, False)])
+        self.assertEqual(strokes({'key': '?', 'mods': ['ctrl']}), [(42, True), (29, True), (53, True), (53, False),
+                                                                   (29, False), (42, False)])
+        self.assertEqual(strokes({'text': '"|~\n'})[::4], [(42, True), (42, True), (42, True), (28, True)])
+        self.assertEqual(strokes({'key': 'Nope'}), [])
+
+
 class WatcherTest(unittest.TestCase):
     def test_handle_follows_steamvr_settings_navigation(self):
         url = 'http://127.0.0.1:27062/dashboard/systemui.html'
@@ -332,7 +439,7 @@ class WatcherTest(unittest.TestCase):
         self.assertEqual(keyboard.wanted['mode'], 'desktop')
         keyboard.results = {('p', 'k'): {'active': False, 'error': 'Steam keyboard not found'}}
         self.assertEqual(keyboard.status(), {'wanted': True, 'active': False, 'error': 'Steam keyboard not found',
-                                             'mode': 'desktop', 'docked': False})
+                                             'mode': 'desktop', 'docked': False, 'target': 'frame'})
         keyboard.results = {('p', 'k'): {'active': True}}
         self.assertEqual(keyboard.status()['active'], True)
 
