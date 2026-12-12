@@ -1,7 +1,8 @@
-"""Mirror Audio on a Linux PC (pc/audio_mirror.py): the headset and the speakers play together. A
-PipeWire loopback copies the default output (VR Link's, or the speakers that were the default before
-it) to the other, made only while wanted and while VR Link's output is
-there, found again after a restart, and never doubled."""
+"""Mirror Audio on a Linux PC (pc/audio_mirror.py): the headset and the speakers play together.
+Direct PipeWire links copy the default output (VR Link's, or the speakers that were the default
+before it) to the other, channel by channel: made only while wanted and while VR Link's output is
+there, found again after a restart, never doubled, one direction only, and always to a real device
+(an effects app's virtual sink is never taken for the speakers)."""
 import json
 import subprocess
 import sys
@@ -14,104 +15,164 @@ sys.path.insert(0, str(ROOT / 'pc'))
 sys.path.insert(1, str(ROOT / 'framework'))  # the shared modules (pc/app-files.txt)
 import audio_mirror  # noqa: E402
 
+FIIO, SPDIF, EFFECTS, HEADSET = 'alsa_output.fiio', 'alsa_output.spdif', 'easyeffects_sink', 'vrlink-sink'
+PRIORITY = {FIIO: 1109, SPDIF: 736}  # WirePlumber's priority.session, as on the PC this was found on
+
 
 class FakePipeWire:
+    """pactl and pw-link over a few sinks: (name, description, a device or virtual, channels)."""
+
     def __init__(self):
-        self.sinks = {'easyeffects_sink': 'Easy Effects Sink', 'alsa_output.fiio': 'FiiO K5 Pro'}
-        self.default = 'alsa_output.fiio'
+        self.sinks = {EFFECTS: ('Easy Effects Sink', False, ('FL', 'FR')), SPDIF: ('Digital Stereo (IEC958)', True, ('FL', 'FR')),
+                      FIIO: ('FiiO K5 Pro', True, ('FL', 'FR'))}
+        self.default = FIIO
+        self.links = {(f'{EFFECTS}:monitor_FL', 'ee_soe_spectrum:input_FL')}  # someone else's
         self.modules = {}  # index: argument
-        self.next = 500
         self.calls = []
+        self.missing = ''
 
     def __call__(self, args, **kwargs):
-        assert args[0] == 'pactl' and kwargs.get('timeout')
-        args = args[1:]
+        assert kwargs.get('timeout') and kwargs.get('capture_output')
+        if args[0] == self.missing:
+            raise FileNotFoundError(2, 'No such file', args[0])
         self.calls.append(args)
         out = ''
-        if args == ['--format=json', 'list', 'sinks']:
-            out = json.dumps([{'name': n, 'description': d} for n, d in self.sinks.items()])
-        elif args == ['get-default-sink']:
-            out = self.default + '\n'
-        elif args == ['list', 'short', 'modules']:
-            out = ''.join(f'{i}\tmodule-loopback\t{a}\t\n' for i, a in self.modules.items()) + '7\tmodule-null-sink\tx\t\n'
-        elif args[:2] == ['load-module', 'module-loopback']:
-            self.modules[str(self.next)] = ' '.join(args[2:])
-            out = f'{self.next}\n'
-            self.next += 1
-        elif args[0] == 'unload-module':
-            self.modules.pop(args[1])
+        if args[0] == 'pactl':
+            out = self.pactl(args[1:])
+        elif args[1:] == ['-l']:
+            for output in sorted({output for output, _ in self.links}):
+                out += output + '\n' + ''.join(f'  |-> {port}\n' for o, port in sorted(self.links) if o == output)
+            for port in sorted({port for _, port in self.links}):
+                out += port + '\n' + ''.join(f'  |<- {o}\n' for o, p in sorted(self.links) if p == port)
+        elif args[1:] in (['-o'], ['-i']):
+            kind = 'monitor' if args[1] == '-o' else 'playback'
+            out = ''.join(f'{name}:{kind}_{channel}\n' for name, (_, _, channels) in self.sinks.items() for channel in channels)
+        elif args[1] == '-d':
+            self.links.remove((args[2], args[3]))
         else:
-            raise AssertionError(args)
+            assert (args[1], args[2]) not in self.links, 'linked twice'
+            self.links.add((args[1], args[2]))
         return subprocess.CompletedProcess(args, 0, out, '')
+
+    def pactl(self, args):
+        if args == ['--format=json', 'list', 'sinks']:
+            return json.dumps([{'name': name, 'description': description,
+                                'properties': {'device.api': 'alsa', 'priority.session': PRIORITY[name]} if device else
+                                {'node.virtual': 'true', 'priority.session': 0}}
+                               for name, (description, device, _) in self.sinks.items()])
+        if args == ['get-default-sink']:
+            return self.default + '\n'
+        if args == ['list', 'short', 'modules']:
+            return ''.join(f'{i}\tmodule-loopback\t{a}\t\n' for i, a in self.modules.items()) + '7\tmodule-null-sink\tx\t\n'
+        if args[0] == 'unload-module':
+            self.modules.pop(args[1])
+            return ''
+        raise AssertionError(args)
 
     def stream(self, on):
         if on:
-            self.sinks['vrlink-sink'] = 'Steam Frame (Steam Link)'
-            self.default = 'vrlink-sink'
+            self.sinks[HEADSET] = ('Steam Frame (Steam Link)', False, ('FL', 'FR'))
+            self.default = HEADSET
         else:
-            self.sinks.pop('vrlink-sink', None)
-            self.default = 'alsa_output.fiio'
+            self.sinks.pop(HEADSET, None)
+            self.links = {link for link in self.links if HEADSET not in link[0] + link[1]}
+            self.default = FIIO
+
+    def mirror_links(self):
+        return {link for link in self.links if HEADSET in link[0] + link[1]}
+
+
+def links(source, target):
+    return {(f'{source}:monitor_{c}', f'{target}:playback_{c}') for c in ('FL', 'FR')}
 
 
 class AudioMirrorTests(unittest.TestCase):
-    def test_mirrors_vr_link_to_the_speakers_only_while_streaming(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            pw = FakePipeWire()
-            mirror = audio_mirror.AudioMirror(Path(tmp) / 'audio_mirror.json', run=pw)
-            # Off, and not streaming: the speakers are remembered, nothing is made.
-            self.assertEqual(mirror.sync(), {'on': False, 'active': False, 'speakers': 'FiiO K5 Pro',
-                                             'reason': 'Plays while the Frame streams from this PC'})
-            # On before streaming: waits for VR Link's output.
-            self.assertFalse(mirror.set(True)['active'])
-            self.assertEqual(pw.modules, {})
-            # Streaming (VR Link's output is now the default): to the speakers that were the default.
-            pw.stream(True)
-            status = mirror.sync()
-            self.assertEqual((status['active'], status['speakers']), (True, 'FiiO K5 Pro'))
-            (argument,) = pw.modules.values()
-            self.assertTrue(argument.startswith('source=vrlink-sink.monitor sink=alsa_output.fiio '))
-            self.assertIn(audio_mirror.TAG, argument)
-            # Checked again: kept, not doubled.
-            mirror.sync()
-            self.assertEqual(len(pw.modules), 1)
-            # A restart finds it again by its tag.
-            again = audio_mirror.AudioMirror(Path(tmp) / 'audio_mirror.json', run=pw)
-            self.assertTrue(again.on)
-            again.sync()
-            self.assertEqual(len(pw.modules), 1)
-            # Off: removed (another loopback is left alone).
-            pw.modules['9'] = 'source=mic sink=x'
-            self.assertFalse(again.set(False)['active'])
-            self.assertEqual(pw.modules, {'9': 'source=mic sink=x'})
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / 'audio_mirror.json'
+        self.pw = FakePipeWire()
 
-    def test_speakers_gone_or_stream_ended(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            pw = FakePipeWire()
-            pw.stream(True)  # first run while streaming: the first output that is not VR Link's
-            mirror = audio_mirror.AudioMirror(Path(tmp) / 'm.json', run=pw)
-            self.assertEqual(mirror.set(True)['speakers'], 'Easy Effects Sink')
-            pw.stream(False)
-            self.assertFalse(mirror.sync()['active'])
-            self.assertEqual(pw.modules, {})
-            # Streaming with the speakers left as the default: they are copied to the headset instead.
-            pw.sinks['vrlink-sink'] = 'Steam Frame (Steam Link)'
-            mirror.sync()
-            self.assertTrue(next(iter(pw.modules.values())).startswith('source=alsa_output.fiio.monitor sink=vrlink-sink '))
-            pw.stream(False)
-            mirror.sync()
-            # Now the real default is seen and remembered for the next stream.
-            pw.stream(True)
-            self.assertEqual(mirror.sync()['speakers'], 'FiiO K5 Pro')
-            self.assertIn('sink=alsa_output.fiio ', next(iter(pw.modules.values())))
+    def test_vr_link_is_copied_to_the_speakers_only_while_streaming(self):
+        pw = self.pw
+        mirror = audio_mirror.AudioMirror(self.path, run=pw)
+        # Off, and not streaming: the speakers are remembered, nothing is made.
+        self.assertEqual(mirror.sync(now=0), {'on': False, 'active': False, 'speakers': 'FiiO K5 Pro',
+                                              'reason': 'Plays while the Frame streams from this PC'})
+        # On before streaming: waits for VR Link's output.
+        self.assertFalse(mirror.set(True)['active'])
+        self.assertEqual(pw.mirror_links(), set())
+        # Streaming (VR Link's output is now the default): to the speakers, channel by channel.
+        pw.stream(True)
+        status = mirror.sync()
+        self.assertEqual((status['active'], status['speakers'], status['reason']), (True, 'FiiO K5 Pro', ''))
+        self.assertEqual(pw.mirror_links(), links(HEADSET, FIIO))
+        # Checked again: kept, not doubled (FakePipeWire refuses a second identical link).
+        mirror.sync()
+        # A restart finds them again by their ports.
+        again = audio_mirror.AudioMirror(self.path, run=pw)
+        self.assertTrue(again.on)
+        again.sync()
+        self.assertEqual(pw.mirror_links(), links(HEADSET, FIIO))
+        # Off: removed; other people's links are left alone.
+        self.assertFalse(again.set(False)['active'])
+        self.assertEqual(pw.links, {(f'{EFFECTS}:monitor_FL', 'ee_soe_spectrum:input_FL')})
+
+    def test_an_effects_apps_sink_is_never_the_speakers(self):
+        """EasyEffects' sink (listed first, the default at times) was taken for the speakers: the
+        copy went into the effects app, which played it back into VR Link's output, over and over."""
+        pw = self.pw
+        pw.stream(True)  # first run while streaming: the real device WirePlumber ranks highest
+        mirror = audio_mirror.AudioMirror(self.path, run=pw)
+        self.assertEqual(mirror.set(True)['speakers'], 'FiiO K5 Pro')
+        self.assertEqual(pw.mirror_links(), links(HEADSET, FIIO))
+        pw.default = EFFECTS  # not remembered as the speakers
+        mirror.sync()
+        self.assertNotEqual(json.loads(self.path.read_text())['speakers'], EFFECTS)
+        self.assertEqual(pw.mirror_links(), links(HEADSET, FIIO))
+
+    def test_the_speakers_as_the_default_are_copied_to_the_headset_instead(self):
+        pw = self.pw
+        mirror = audio_mirror.AudioMirror(self.path, run=pw)
+        mirror.set(True)
+        pw.stream(True)
+        mirror.sync()
+        pw.default = FIIO  # the wearer picked the speakers on the PC
+        mirror.sync()
+        self.assertEqual(pw.mirror_links(), links(FIIO, HEADSET), 'one direction only: the old one is gone')
+        pw.stream(False)
+        self.assertFalse(mirror.sync()['active'])
+
+    def test_an_old_loopback_is_removed_and_off_is_cheap(self):
+        pw = self.pw
+        pw.modules['536870916'] = f'source=vrlink-sink.monitor sink={FIIO} sink_input_properties=media.name={audio_mirror.TAG}'
+        pw.modules['9'] = 'source=mic sink=x'
+        mirror = audio_mirror.AudioMirror(self.path, run=pw)
+        mirror.sync(now=100)
+        self.assertEqual(pw.modules, {'9': 'source=mic sink=x'})
+        # Off: looked at again only every OFF_CHECK_SECONDS (to keep knowing the speakers).
+        pw.calls.clear()
+        mirror.sync(now=110)
+        self.assertEqual(pw.calls, [])
+        mirror.sync(now=100 + audio_mirror.OFF_CHECK_SECONDS)
+        self.assertTrue(pw.calls)
+
+    def test_channels_mono_and_missing_tools(self):
+        self.assertEqual(audio_mirror.channel_links('a', 'b', {'a:monitor_FL', 'a:monitor_FR'}, {'b:playback_MONO'}),
+                         [('a:monitor_FL', 'b:playback_MONO'), ('a:monitor_FR', 'b:playback_MONO')])
+        self.assertEqual(audio_mirror.channel_links('a', 'b', {'a:monitor_FL'}, {'b:playback_RL'}), [])
+        for tool in ('pw-link', 'pactl'):
+            self.pw.missing = tool
+            mirror = audio_mirror.AudioMirror(self.path, run=self.pw)
+            self.assertEqual(mirror.set(True)['reason'], f'Needs PipeWire ({tool} was not found)')
 
     def test_pipewire_not_answering_and_bad_switch(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            def broken(args, **kwargs):
-                raise FileNotFoundError('pactl')
-            mirror = audio_mirror.AudioMirror(Path(tmp) / 'm.json', run=broken)
-            self.assertEqual(mirror.sync()['reason'], 'PipeWire is not answering')
-            with self.assertRaises(ValueError):
-                mirror.set('yes')
+        def broken(args, **kwargs):
+            return subprocess.CompletedProcess(args, 1, '', 'Connection failure')
+        mirror = audio_mirror.AudioMirror(self.path, run=broken)
+        self.assertEqual(mirror.sync()['reason'], 'PipeWire is not answering')
+        with self.assertRaises(ValueError):
+            mirror.set('yes')
 
 
 if __name__ == '__main__':

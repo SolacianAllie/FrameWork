@@ -1021,6 +1021,7 @@
   let customizationStatus = null, customizationLoading = false, applyingTheme = '', themeDraft = null;
   let themeModalOpen = false, themeModalScroll = 0, themeColorKey = '', themeDeleteConfirm = '', themeResetConfirm = '';
   let keyboardColorKey = '';  // the keyboard colour whose picker is open
+  let pcKeyboards = null, pcKeyboardsLoading = false;  // the Keyboard tab's Your PC group (pc_keyboard_status)
   // Splash screen: `splashPick` holds a choice not saved yet for each slot (null: as installed).
   let splashStatus = null, splashBusy = false, splashPick = {logo:null, background:null};
   let splashOpen = '', splashPreview = false, splashRemoveConfirm = false;
@@ -2722,7 +2723,7 @@
     const visor = state.visor && {...state.visor, gaze:''};
     const live = state.panel_state;
     const panelState = live && page !== 'bracer' ? {...live, bracer:null, bracerSecondary:null} : live;
-    return {...state, capture, visor, panel_state:panelState};
+    return {...state, capture, visor, panel_state:panelState, strip_serial:0};  // the bar rereads itself (receiveState)
   }
   function liveLines() {
     const copy = captureState().copy || {};
@@ -2741,7 +2742,10 @@
     const native = window.frameworkPanel;
     const changed = replyChanged('state', [stateShape(state), native && [native.attached, native.stripDetached, native.stripDock,
       native.stripSized, native.zoomLevel]]) || force;
+    // A controller or Bracer button changed something the bar shows: reread it now.
+    const stripMoved = snapshot && state.strip_serial !== snapshot.strip_serial;
     snapshot = state;
+    if (stripMoved) refreshStrip(true);
     if (!changed) liveLines();
     const controls = state.config.modules.controls;
     if (desktopControls && controlsStatus && controls?.screenshots && controls.osc) {
@@ -5741,10 +5745,47 @@
           keyboardKeep => { for (const [arm] of arms) pair.wrist({keyboardKeep, bracer:arm}); }, {hint:'Only its own close key closes it.'});
     });
   }
+  // Your PC: both ways of typing across, here as well as on a controller or Bracer button.
+  async function refreshPcKeyboards() {
+    if (pcKeyboardsLoading) return;
+    pcKeyboardsLoading = true;
+    const reply = await call('pc_keyboard_status');
+    pcKeyboardsLoading = false;
+    pcKeyboards = reply.ok ? reply.value : {paired:false};
+    render();
+  }
+  async function pcKeyboardRequest(act, arg) {
+    const reply = await call(act, arg);
+    if (!reply.ok) { setError(reply.error || 'Action failed'); return null; }
+    error = '';
+    if (reply.value?.paired !== undefined) pcKeyboards = reply.value;
+    // Type on PC answers before the keyboard opens: its state is read again once it has.
+    if (act === 'desktop_keyboard') setTimeout(refreshPcKeyboards, 800);
+    render();
+    return reply.value;
+  }
+  function renderPcKeyboards() {
+    if (!pcKeyboards) { refreshPcKeyboards(); return; }
+    const pc = pcKeyboards;
+    if (!pc.paired) return;
+    group('Your PC', () => {
+      switchSetting('Type on PC', pc.type_on_pc, on => pcKeyboardRequest('desktop_keyboard', {on}),
+        {hint:'The headset keyboard types on your PC.'});
+      if (pc.available) {
+        switchSetting('PC Keyboard to Frame', pc.to_frame, on => pcKeyboardRequest('pc_keyboard_switch', {on}),
+          {hint:pc.streaming ? `Your PC’s keyboard types here. ${pc.hotkey || 'Its hotkey'} on the PC gives it back.`
+            : 'While streaming from your PC.', disabled:!pc.streaming && !pc.to_frame});
+        switchSetting('Keep on Frame', pc.keep, keep => pcKeyboardRequest('pc_keyboard_keep', {keep}),
+          {hint:'Stays here through breaks until you give it back.'});
+      }
+      block(node('p', 'Controls and the Bracer can switch both from a button.', 'fw-muted'));
+    });
+  }
   function renderKeyboard() {
     const keyboard = keyboardSettings(), off = !keyboard.enabled;
     let preview = null;
     renderKeyboardControls(keyboard);
+    renderPcKeyboards();
     group('Keyboard Appearance', () => {
       switchSetting(keyboard.takeover ? "Theme Steam's Keyboard" : 'Theme the Keyboard', keyboard.enabled, enabled => setKeyboard({enabled}),
         {hint:keyboard.takeover ? "Shown when FrameWork's keyboard can't be." : "Steam's headset keyboard in FrameWork's style and colors."});

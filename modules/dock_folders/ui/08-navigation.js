@@ -34,7 +34,7 @@
     const visor = state.visor && {...state.visor, gaze:''};
     const live = state.panel_state;
     const panelState = live && page !== 'bracer' ? {...live, bracer:null, bracerSecondary:null} : live;
-    return {...state, capture, visor, panel_state:panelState};
+    return {...state, capture, visor, panel_state:panelState, strip_serial:0};  // the bar rereads itself (receiveState)
   }
   function liveLines() {
     const copy = captureState().copy || {};
@@ -53,7 +53,10 @@
     const native = window.frameworkPanel;
     const changed = replyChanged('state', [stateShape(state), native && [native.attached, native.stripDetached, native.stripDock,
       native.stripSized, native.zoomLevel]]) || force;
+    // A controller or Bracer button changed something the bar shows: reread it now.
+    const stripMoved = snapshot && state.strip_serial !== snapshot.strip_serial;
     snapshot = state;
+    if (stripMoved) refreshStrip(true);
     if (!changed) liveLines();
     const controls = state.config.modules.controls;
     if (desktopControls && controlsStatus && controls?.screenshots && controls.osc) {

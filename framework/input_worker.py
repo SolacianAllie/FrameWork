@@ -349,7 +349,13 @@ class InputWorker:
 
     # ---- actions ----------------------------------------------------------------------------
     async def run(self, action, conf=None, held=False):
-        conf = conf or self.conf()
+        """Runs one action (a controller press, a gesture, a Bracer button, Try); its result text."""
+        detail = await self.perform(action, conf or self.conf(), held)
+        if action in controls.SHOWN_ON_BAR:
+            await self.app.strip_changed()
+        return detail
+
+    async def perform(self, action, conf, held):
         if action == 'passthrough_toggle':
             return await self.passthrough(None)
         if action == 'passthrough_peek':

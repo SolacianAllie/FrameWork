@@ -129,6 +129,7 @@ class FrameWork(MonitorDockMixin, *MIXINS):
         self.health = Health(self.store.path.parent / 'connection_log.json')
         # Optional incident capture (Diagnostics): fed by Connection Health's own readings.
         self.pc_status_last = None
+        self.pc_mirror_set_at = float('-inf')  # a PC status read that began earlier holds an older Mirror Audio
         self.incidents = IncidentRecorder(self.store.path.parent / 'incidents', pc_status=lambda: self.pc_status_last)
         self.incidents.set_enabled(self.incident_capture_on())
         self.health.listener = lambda kind, *args: (self.incidents.sample(*args) if kind == 'sample'
@@ -153,6 +154,9 @@ class FrameWork(MonitorDockMixin, *MIXINS):
         self.frame_vr_path = self.store.path.parent / 'frame_vr_saved.json'
         self.frame_vr_saved = self.load_frame_vr_saved()
         self._strip = None     # (monotonic time, Control Strip readings)
+        # Counts changes to the bar's readings made away from it (a controller or Bracer button), so the
+        # panel rereads the bar at once instead of on its next poll.
+        self.strip_serial = 0
         self.tray = {}         # SteamVR tray buttons the Control Strip carries, as the bar reports them
         self.clock_hour24 = None  # Steam's clock: 24-hour (True), 12-hour (False) or not seen yet
         # Counts state pushes, so the PC companion can tell its embedded page is out of date.
@@ -203,6 +207,7 @@ class FrameWork(MonitorDockMixin, *MIXINS):
                 'panel_state': self.overlay.panel_summary(placement),
                 'themes': theme_catalog(self.store.state['modules'].get('customization', {})),
                 'keyboard_layouts': layout_catalog(),
+                'strip_serial': self.strip_serial,
                 'capture': self.capture_status(),
                 'active_window_keys': self.active_window_keys,
                 'candidates': self.candidates, 'programs': self.programs.public(),
@@ -849,6 +854,7 @@ class FrameWork(MonitorDockMixin, *MIXINS):
 
     async def pc_status(self):
         """The PC companion's view of Steam's desktop capture, for Settings → General."""
+        asked_at = time.monotonic()
         if not self.pc.paired():
             result = {'paired': False}
         else:
@@ -856,6 +862,9 @@ class FrameWork(MonitorDockMixin, *MIXINS):
                 result = {'paired': True, 'status': await asyncio.to_thread(self.pc.call, 'GET', '/status')}
             except (ConnectionError, ValueError, LookupError) as exc:
                 result = {'paired': True, 'error': str(exc)[:200]}
+        if 'status' in result and self.pc_mirror_set_at > asked_at and isinstance(self.pc_status_last, dict):
+            # Mirror Audio was switched while this was asked: the PC's answer to the switch is newer.
+            result['status'] = {**result['status'], 'audio_mirror': self.pc_status_last.get('audio_mirror')}
         if 'status' in result:
             self.pc_status_last = result['status']
             self.health.observe_pc(result['status'])
@@ -870,16 +879,45 @@ class FrameWork(MonitorDockMixin, *MIXINS):
         if not self.pc.paired():
             raise ValueError('Pair your PC to mirror audio to it')
         if on is None:
-            on = not ((self.pc_status_last or {}).get('audio_mirror') or {}).get('on', False)
+            # Switched from the PC's own state, read now: the last poll may be seconds old.
+            status = (await self.pc_status()).get('status')
+            if status is None:
+                raise ValueError('The PC is not reachable')
+            on = not (status.get('audio_mirror') or {}).get('on', False)
         if type(on) is not bool:
             raise ValueError('Mirror Audio must be on or off')
         try:
             result = await asyncio.to_thread(self.pc.call, 'POST', '/audio-mirror', {'enabled': on})
         except (ConnectionError, LookupError) as exc:
             raise ValueError('The PC is not reachable') from exc
-        if isinstance(self.pc_status_last, dict):
-            self.pc_status_last = {**self.pc_status_last, 'audio_mirror': result}
+        self.pc_mirror_set_at = time.monotonic()
+        self.pc_status_last = {**(self.pc_status_last or {}), 'audio_mirror': result}
         return result
+
+    async def strip_changed(self):
+        """Something the bar shows was changed away from it: the panel rereads the bar now."""
+        self._strip = None
+        self.strip_serial += 1
+        await self.publish()
+
+    async def pc_keyboards_status(self):
+        """The Keyboard page's Your PC group: Type on PC (the desktop keyboard open) and Keyboard to
+        Frame (the PC's keyboard typing here), with the PC's own keyboard settings."""
+        if not self.pc.paired():
+            return {'paired': False}
+        if self.pc_status_last is None:
+            await self.pc_status()
+        keyboard = (self.pc_status_last or {}).get('keyboard')
+        keyboard = keyboard if isinstance(keyboard, dict) else {}
+        return {'paired': True, 'type_on_pc': self.framework_keyboard.mode == 'desktop',
+                'streaming': self.pc_keys.streaming(), 'to_frame': keyboard.get('on') is True or self.pc_keys.on,
+                'available': keyboard.get('available') is True and keyboard.get('enabled') is not False,
+                'keep': keyboard.get('keep') is True, 'hotkey': str(keyboard.get('hotkey') or '')}
+
+    def keep_pc_keyboard(self, reply):
+        """The PC's answer to a keyboard switch or setting: its keyboard status."""
+        if isinstance(reply, dict) and 'on' in reply:
+            self.pc_status_last = {**(self.pc_status_last or {}), 'keyboard': reply}
 
     async def set_pc_keyboard_passthrough(self, on=None):
         """Keyboard to Frame: the streaming PC's keyboard types here. `on` None switches it."""
@@ -890,7 +928,7 @@ class FrameWork(MonitorDockMixin, *MIXINS):
         if type(on) is not bool:
             raise ValueError('Keyboard to Frame must be on or off')
         try:
-            await asyncio.to_thread(self.pc.call, 'POST', '/keyboard/switch', {'on': on})
+            self.keep_pc_keyboard(await asyncio.to_thread(self.pc.call, 'POST', '/keyboard/switch', {'on': on}))
         except (ConnectionError, LookupError) as exc:
             raise ValueError('The PC is not reachable') from exc
         return on

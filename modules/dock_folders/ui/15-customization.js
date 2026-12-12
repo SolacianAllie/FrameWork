@@ -665,10 +665,47 @@
           keyboardKeep => { for (const [arm] of arms) pair.wrist({keyboardKeep, bracer:arm}); }, {hint:'Only its own close key closes it.'});
     });
   }
+  // Your PC: both ways of typing across, here as well as on a controller or Bracer button.
+  async function refreshPcKeyboards() {
+    if (pcKeyboardsLoading) return;
+    pcKeyboardsLoading = true;
+    const reply = await call('pc_keyboard_status');
+    pcKeyboardsLoading = false;
+    pcKeyboards = reply.ok ? reply.value : {paired:false};
+    render();
+  }
+  async function pcKeyboardRequest(act, arg) {
+    const reply = await call(act, arg);
+    if (!reply.ok) { setError(reply.error || 'Action failed'); return null; }
+    error = '';
+    if (reply.value?.paired !== undefined) pcKeyboards = reply.value;
+    // Type on PC answers before the keyboard opens: its state is read again once it has.
+    if (act === 'desktop_keyboard') setTimeout(refreshPcKeyboards, 800);
+    render();
+    return reply.value;
+  }
+  function renderPcKeyboards() {
+    if (!pcKeyboards) { refreshPcKeyboards(); return; }
+    const pc = pcKeyboards;
+    if (!pc.paired) return;
+    group('Your PC', () => {
+      switchSetting('Type on PC', pc.type_on_pc, on => pcKeyboardRequest('desktop_keyboard', {on}),
+        {hint:'The headset keyboard types on your PC.'});
+      if (pc.available) {
+        switchSetting('PC Keyboard to Frame', pc.to_frame, on => pcKeyboardRequest('pc_keyboard_switch', {on}),
+          {hint:pc.streaming ? `Your PC’s keyboard types here. ${pc.hotkey || 'Its hotkey'} on the PC gives it back.`
+            : 'While streaming from your PC.', disabled:!pc.streaming && !pc.to_frame});
+        switchSetting('Keep on Frame', pc.keep, keep => pcKeyboardRequest('pc_keyboard_keep', {keep}),
+          {hint:'Stays here through breaks until you give it back.'});
+      }
+      block(node('p', 'Controls and the Bracer can switch both from a button.', 'fw-muted'));
+    });
+  }
   function renderKeyboard() {
     const keyboard = keyboardSettings(), off = !keyboard.enabled;
     let preview = null;
     renderKeyboardControls(keyboard);
+    renderPcKeyboards();
     group('Keyboard Appearance', () => {
       switchSetting(keyboard.takeover ? "Theme Steam's Keyboard" : 'Theme the Keyboard', keyboard.enabled, enabled => setKeyboard({enabled}),
         {hint:keyboard.takeover ? "Shown when FrameWork's keyboard can't be." : "Steam's headset keyboard in FrameWork's style and colors."});

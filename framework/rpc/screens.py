@@ -1,4 +1,4 @@
-"""Monitors: the PC monitor service, docking and controls, and the desktop keyboard."""
+"""Monitors: the PC monitor service, docking and controls; typing across (the desktop keyboard, Keyboard to Frame)."""
 
 import asyncio
 from ..screen_docking import SCREEN_ACTIONS, validate_dock, validate_snapshot as validate_screen_docking
@@ -26,6 +26,24 @@ class ScreensActions:
                 raise ValueError('Restart SteamVR and approve desktop keyboard access in the sharing dialog')
         await self.overlay.send({'type': 'desktop_keyboard', 'on': arg['on']})
         return None
+
+    @rpc_action('pc_keyboard_status', 'pc_keyboard_switch', 'pc_keyboard_keep', which=('main',))
+    async def _rpc_pc_keyboard(self, action, arg, which):
+        """The Keyboard page's Your PC group; each answers with pc_keyboards_status()."""
+        if action == 'pc_keyboard_switch':
+            if not isinstance(arg, dict) or set(arg) != {'on'} or type(arg['on']) is not bool:
+                raise ValueError('Invalid keyboard switch')
+            await self.set_pc_keyboard_passthrough(arg['on'])
+        elif action == 'pc_keyboard_keep':
+            if not isinstance(arg, dict) or set(arg) != {'keep'} or type(arg['keep']) is not bool:
+                raise ValueError('Invalid keyboard setting')
+            if not self.pc.paired():
+                raise ValueError('Pair your PC first')
+            try:
+                self.keep_pc_keyboard(await asyncio.to_thread(self.pc.call, 'POST', '/keyboard/settings', arg))
+            except (ConnectionError, LookupError) as exc:
+                raise ValueError('The PC is not reachable') from exc
+        return await self.pc_keyboards_status()
 
     @rpc_action('desktop_key', which=('main',))
     async def _rpc_desktop_key(self, action, arg, which):

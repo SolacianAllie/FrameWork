@@ -152,6 +152,7 @@
   let customizationStatus = null, customizationLoading = false, applyingTheme = '', themeDraft = null;
   let themeModalOpen = false, themeModalScroll = 0, themeColorKey = '', themeDeleteConfirm = '', themeResetConfirm = '';
   let keyboardColorKey = '';  // the keyboard colour whose picker is open
+  let pcKeyboards = null, pcKeyboardsLoading = false;  // the Keyboard tab's Your PC group (pc_keyboard_status)
   // Splash screen: `splashPick` holds a choice not saved yet for each slot (null: as installed).
   let splashStatus = null, splashBusy = false, splashPick = {logo:null, background:null};
   let splashOpen = '', splashPreview = false, splashRemoveConfirm = false;

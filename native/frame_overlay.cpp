@@ -1139,6 +1139,30 @@ int main(int argc, char **argv) {
   };
   // The arm's shortcut shows SteamVR's keyboard immediately, independently of
   // a module page or PC capture. Desktop input still uses the authorized bridge.
+  // Opens the keyboard that types on the PC. Another keyboard already up (Steam's own, for one of
+  // its fields or a game's, or one just closed that SteamVR hasn't let go of yet) refuses it
+  // (KeyboardAlreadyInUse): that one is closed and this one opened in its place, tried again every
+  // 100 ms while SteamVR lets go, rather than asking the wearer to close it and try again.
+  constexpr int kDesktopKeyboardTries = 15;
+  std::function<void(int)> openDesktopKeyboard = [&](int triesLeft) {
+    const auto result=overlay->ShowKeyboardForOverlay(keyboardOwner,vr::k_EGamepadTextInputModeNormal,
+        vr::k_EGamepadTextInputLineModeSingleLine,vr::KeyboardFlag_Minimal,"SteamVR keyboard",256,"",keyboardGeneration);
+    desktopKeyboard=keyboardShown=result==vr::VROverlayError_None;
+    if(keyboardShown){
+      if(triesLeft<kDesktopKeyboardTries)
+        sendLine(QJsonObject{{"type","log"},{"text",QString("Desktop keyboard opened in place of another keyboard (%1 ms)").arg((kDesktopKeyboardTries-triesLeft)*100)}});
+      return;
+    }
+    if(result==vr::VROverlayError_KeyboardAlreadyInUse && triesLeft>0){
+      if(triesLeft==kDesktopKeyboardTries)overlay->HideKeyboard();
+      const uint64_t generation=keyboardGeneration;
+      QTimer::singleShot(100,[&,generation,triesLeft](){if(generation==keyboardGeneration)openDesktopKeyboard(triesLeft-1);});
+      return;
+    }
+    sendLine(QJsonObject{{"type","log"},{"text",result==vr::VROverlayError_KeyboardAlreadyInUse ?
+        QString("Desktop keyboard: another keyboard stayed open; close it and try again") :
+        QString("SteamVR keyboard failed: %1").arg(int(result))}});
+  };
   auto showDesktopKeyboard=[&](bool on){
     keyboardKept = false;
     pressAtKeyboardOpen = laserGate.lastPress();
@@ -1148,10 +1172,7 @@ int main(int argc, char **argv) {
     keyboardOwner=handle;keyboardPage=page;
     if(!on)return;
     ++keyboardGeneration;
-    const auto result=overlay->ShowKeyboardForOverlay(keyboardOwner,vr::k_EGamepadTextInputModeNormal,
-        vr::k_EGamepadTextInputLineModeSingleLine,vr::KeyboardFlag_Minimal,"SteamVR keyboard",256,"",keyboardGeneration);
-    desktopKeyboard=keyboardShown=result==vr::VROverlayError_None;
-    if(!keyboardShown)sendLine(QJsonObject{{"type","log"},{"text",QString("SteamVR keyboard failed: %1").arg(int(result))}});
+    openDesktopKeyboard(kDesktopKeyboardTries);
   };
   // The resize grip let go: its size saved (Controls → Keyboard → Size).
   keyboardDock.resizeDone=[&](int percent){
