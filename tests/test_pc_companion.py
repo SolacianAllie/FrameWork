@@ -173,6 +173,25 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(live, {'connected': False, 'steamvr_running': True, 'platform': 'windows'})
         self.assertEqual(self.vr['calls'], [])
 
+    def test_windows_mirror_device_is_written_to_steamvrs_audio_settings(self):
+        import windows_audio
+        fiio = '{0.0.0.00000000}.{11111111-0000-4000-8000-000000000001}'
+        settings = {'audio_mirror': ('audio', 'enablePlaybackMirror', 'bool', False, None, None),
+                    'audio_mirror_device': ('audio', 'playbackMirrorDevice', 'string', '', None, 255),
+                    'audio_mirror_device_name': ('audio', 'playbackMirrorDeviceName', 'string', '', None, 255)}
+        with patch.dict(pc.PC_SETTINGS, settings):
+            self.service.vr_cache = (-pc.VR_CACHE, None)
+            self.service.audio_mirror = windows_audio.SteamVRMirror(
+                lambda: self.service.vr_settings().get('values') or {}, self.service.set_vr_setting, lambda: True,
+                outputs=lambda: [{'name': fiio, 'label': 'Speakers (FiiO K5 Pro)'}])
+            self.client.call('POST', '/audio-mirror', {'enabled': True})
+            status = self.client.call('POST', '/audio-mirror', {'device': fiio})
+            self.assertEqual((status['device'], status['speakers'], status['active']), (fiio, 'Speakers (FiiO K5 Pro)', True))
+            self.assertEqual({key: value for (section, key), value in self.vr['store'].items() if section == 'audio'},
+                             {'enablePlaybackMirror': True, 'playbackMirrorDevice': fiio,
+                              'playbackMirrorDeviceName': 'Speakers (FiiO K5 Pro)'})
+            self.assertEqual(self.client.call('GET', '/status')['audio_mirror']['device'], fiio)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

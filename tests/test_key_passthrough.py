@@ -96,11 +96,11 @@ class PassthroughTests(unittest.TestCase):
     def test_the_headset_hands_the_keyboard_over_and_the_hotkey_gives_it_back(self):
         keys = self.keys
         # Nothing is read until the Frame asks; the hotkey alone does nothing.
-        self.assertEqual(keys.devices, {})
+        self.assertEqual(keys.board.devices, {})
         # Not collecting (not streaming): refused, nothing taken.
         with self.assertRaises(ValueError):
             keys.switch(True)
-        self.assertEqual((keys.devices, self.grabs), ({}, []))
+        self.assertEqual((keys.board.devices, self.grabs), ({}, []))
         # The Frame collects, and a controller asks: taken at once (no key down).
         keys.events(0, False, 0)
         self.assertTrue(keys.switch(True)['on'])
@@ -117,7 +117,7 @@ class PassthroughTests(unittest.TestCase):
         self.assertEqual(self.grabs, [1], 'given back once the keys are up')
         self.press((K, 0), (ALT, 0), (CTRL, 0))
         self.assertEqual(self.grabs, [1, 0])
-        self.assertEqual(keys.devices, {}, 'and no longer read')
+        self.assertEqual(keys.board.devices, {}, 'and no longer read')
         # The same headset action gives it back too.
         keys.switch(True)
         self.assertTrue(keys.on)
@@ -200,7 +200,7 @@ class PassthroughTests(unittest.TestCase):
         self.keys.events(0, False, 0)
         with self.assertRaises(ValueError):
             self.keys.switch(True)
-        self.assertEqual(self.keys.devices, {})
+        self.assertEqual(self.keys.board.devices, {})
         again = key_passthrough.KeyPassthrough(Path(self.tmp.name) / 'keyboard.json', find=lambda: [self.reader_path])
         self.assertEqual((again.enabled, again.public()['hotkey']), (False, 'Meta+F5'))
         for bad in ({}, {'hotkey': 'K'}, {'enabled': 1}, {'keep': 'yes'}, {'other': True}):

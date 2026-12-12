@@ -237,7 +237,7 @@
     if (mirror.on && !mirror.active) return mirror.reason || 'Plays while streaming';
     return 'Headset + ' + (mirror.speakers || 'PC speakers');
   }
-  // A Linux PC's outputs to choose from (Windows chooses in SteamVR's own Audio settings: none listed).
+  // The PC's outputs to choose from (on Windows, SteamVR's own Mirror Device setting).
   function pcMirrorDevices(mirror) {
     const automatic = 'Automatic' + (!mirror.device && mirror.speakers ? ` (${mirror.speakers})` : '');
     return [{id:'', name:automatic}, ...(mirror.devices || []).map(device => ({id:device.name, name:device.label}))];

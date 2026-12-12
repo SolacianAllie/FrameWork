@@ -44,6 +44,35 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(self.catalog.write('dominant_eye', 0), 0)
         self.assertEqual(self.calls[-1], [['steamvr', 'dominantEye', 'int', 0]])
 
+    def test_text_settings_go_through_set_string_and_get_string(self):
+        """The Mirror Device on Windows: SteamVR keeps audio/playbackMirrorDevice as text."""
+        import ctypes
+        store, errp = {}, ctypes.POINTER(ctypes.c_int)
+
+        def set_string(section, key, value, err):
+            store[(section, key)] = value
+
+        def get_string(section, key, out, size, err):
+            if (section, key) not in store:
+                err[0] = vrsettings.NOT_SET
+                return
+            ctypes.memmove(out, store[(section, key)] + b'\0', min(len(store[(section, key)]) + 1, size))
+        functions = [ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, errp)(set_string),
+                     ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_uint32, errp)(get_string)]
+        table = (ctypes.c_void_p * 11)()
+        table[4], table[vrsettings.GET_STRING] = (ctypes.cast(f, ctypes.c_void_p).value for f in functions)
+        device = '{0.0.0.00000000}.{5e3b1c2a-0000-4000-8000-000000000001}'
+        self.assertEqual(vrsettings.settings_ops(table, [['audio', 'playbackMirrorDevice', 'string', device],
+                                                         ['audio', 'playbackMirrorDeviceName', 'string', None]]),
+                         [{'value': device}, {'value': None}])
+        catalog = vrsettings.Catalog({'device': ('audio', 'playbackMirrorDevice', 'string', '', None, 255)}, call=None)
+        self.assertEqual(catalog.validate('device', 'FiiO'), 'FiiO')
+        for bad in ('x' * 256, 'two\nlines', 7, None):
+            with self.assertRaisesRegex(ValueError, 'text'):
+                catalog.validate('device', bad)
+        self.assertEqual(vrsettings._coerce('string', 'FiiO'), 'FiiO')
+        self.assertIsNone(vrsettings._coerce('string', 3))
+
     def test_pc_names_are_not_frame_settings(self):
         self.assertFalse(set(vrsettings.PC_SETTING_NAMES) & set(vrsettings.FRAME_SETTINGS))
 

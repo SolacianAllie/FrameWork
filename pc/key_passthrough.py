@@ -1,10 +1,12 @@
-"""Keyboard to Frame (Linux): this PC's keyboard typing on the Frame while it streams from here.
+"""Keyboard to Frame: this PC's keyboard typing on the Frame while it streams from here.
 
 Switched from the headset: a Controls action (an aux press, a button combination) or a Bracer button
-asks for it (`switch`). Only then are the keyboards opened, through evdev (/dev/input/event*: the
-user is in the `input` group), and once every key is up (so the desktop is never left holding one)
-grabbed: their keys reach only this, and are queued for the Frame, which collects them (`events`, a
-long poll) and types them on a keyboard of its own (framework/pc_keys.py). The same action, or the
+asks for it (`switch`). Only then are the keyboards opened (`board`: on Linux EvdevKeyboards below,
+/dev/input/event* with the user in the `input` group; on Windows windows_keys.HookKeyboards, a
+low-level keyboard hook), and once every key is up (so the desktop is never left holding one)
+taken: their keys reach only this, and are queued for the Frame, which collects them (`events`, a
+long poll) and types them on a keyboard of its own (framework/pc_keys.py). Keys are evdev key codes
+on both systems. The same action, or the
 give-back hotkey on this keyboard (Ctrl+Alt+K unless changed), gives the keyboards back and closes
 them. They are never taken while the Frame is not collecting (not streaming from this PC). If it
 stops collecting for a few seconds (the headset asleep, the stream paused), they are given back,
@@ -16,17 +18,22 @@ While the keyboards are the Frame's, a text field focused on this PC (text_field
 `field`, which the long poll answers at once: the Frame opens its keyboard typing here (Type on PC).
 The Frame asks with `field` once it has seen one in an answer (companions before it refuse the key).
 
+A board has `bind(on_key, lock)`, `count` (keyboards open), `taken`, `scan()` (opens what is not
+open yet; returns the keys down on what it opened), `take()`, `give_back()`, `close()`, `read(timeout)`
+(keys to `on_key`; False when a keyboard went away) and `missing` (why none could be opened).
+
 Standard library only."""
-import fcntl
 import os
 import re
-import select
 import struct
 import threading
 import time
 from collections import deque
 from pathlib import Path
 import storage
+if os.name != 'nt':  # evdev
+    import fcntl
+    import select
 
 EVENT = struct.Struct('llHHi')        # struct input_event (64-bit)
 EV_KEY = 1
@@ -88,10 +95,112 @@ def keyboards(devices=DEVICES):
     return found
 
 
+class EvdevKeyboards:
+    """The keyboards on Linux: read through evdev, taken with EVIOCGRAB."""
+    missing = 'No keyboard found on this PC'
+
+    def __init__(self, find=keyboards):
+        self.find = find
+        self.on_key = self.lock = None
+        self.devices = {}        # path -> fd
+        self.grabbed = set()
+        self.holding = False     # taken: a keyboard plugged in meanwhile is grabbed too
+
+    def bind(self, on_key, lock):
+        self.on_key, self.lock = on_key, lock
+
+    @property
+    def count(self):
+        return len(self.devices)
+
+    @property
+    def taken(self):
+        return bool(self.grabbed)
+
+    def scan(self):
+        present, down = set(self.find()), set()
+        for path in set(self.devices) - present:
+            self._close(path)
+        for path in present - set(self.devices):
+            try:
+                fd = self.devices[path] = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+            except OSError:
+                continue
+            keys = bytearray(KEY_BYTES)
+            try:
+                fcntl.ioctl(fd, EVIOCGKEY, keys, True)
+            except OSError:
+                pass
+            down |= {byte * 8 + bit for byte, value in enumerate(keys) for bit in range(8) if value >> bit & 1}
+            if self.holding:  # plugged in while the keyboards are taken
+                self._grab(path)
+        return down
+
+    def take(self):
+        self.holding = True
+        for path in self.devices:
+            self._grab(path)
+        return self.taken
+
+    def give_back(self):
+        self.holding = False
+        for path in list(self.grabbed):
+            fd = self.devices.get(path)
+            if fd is not None:
+                try:
+                    fcntl.ioctl(fd, EVIOCGRAB, 0)
+                except OSError:
+                    pass
+        self.grabbed.clear()
+
+    def close(self):
+        for path in list(self.devices):
+            self._close(path)
+
+    def read(self, timeout):
+        if not self.devices:
+            time.sleep(timeout)
+            return True
+        try:
+            ready, _, _ = select.select(list(self.devices.values()), [], [], timeout)
+        except (OSError, ValueError):
+            return False
+        for fd in ready:
+            try:
+                data = os.read(fd, EVENT.size * 64)
+            except OSError:
+                with self.lock:
+                    self._close(next((p for p, f in self.devices.items() if f == fd), None))
+                continue
+            for offset in range(0, len(data) - EVENT.size + 1, EVENT.size):
+                _, _, kind, code, value = EVENT.unpack_from(data, offset)
+                if kind == EV_KEY and value in (0, 1):
+                    self.on_key(code, value == 1)
+        return True
+
+    def _grab(self, path):
+        try:
+            fcntl.ioctl(self.devices[path], EVIOCGRAB, 1)
+            self.grabbed.add(path)
+        except OSError:
+            pass
+
+    def _close(self, path):
+        fd = self.devices.pop(path, None)
+        self.grabbed.discard(path)
+        if fd is not None:
+            try:
+                os.close(fd)  # (closing ends a grab too)
+            except OSError:
+                pass
+
+
 class KeyPassthrough:
-    def __init__(self, path, find=keyboards, clock=time.monotonic):
-        self.path, self.find, self.clock = Path(path), find, clock
+    def __init__(self, path, find=keyboards, clock=time.monotonic, board=None):
+        self.path, self.clock = Path(path), clock
+        self.board = board or EvdevKeyboards(find)
         self.cond = threading.Condition()
+        self.board.bind(self._key, self.cond)
         self.enabled, self.keep, self.hotkey = True, False, parse_hotkey(DEFAULT_HOTKEY)
         saved = storage.read_json(self.path, {}, dict)
         self.enabled = saved.get('enabled', True) is not False
@@ -107,8 +216,6 @@ class KeyPassthrough:
         self.polled = None       # when the Frame last collected
         self.held = set()        # keys down on the PC's keyboards
         self.sent = set()        # keys the Frame has been told are down
-        self.devices = {}        # path -> fd
-        self.grabbed = set()
         self.scanned = None
         self.reason = ''
 
@@ -122,7 +229,7 @@ class KeyPassthrough:
         else:
             reason = 'Works while the Frame streams from this PC'
         return {'available': True, 'enabled': self.enabled, 'keep': self.keep, 'on': self.on,
-                'hotkey': hotkey_text(*self.hotkey), 'listening': listening, 'keyboards': len(self.devices),
+                'hotkey': hotkey_text(*self.hotkey), 'listening': listening, 'keyboards': self.board.count,
                 'reason': reason}
 
     def configure(self, body):
@@ -159,9 +266,9 @@ class KeyPassthrough:
             if not (self.on or self.want):
                 self.reason, self.want = '', True
                 self.scanned = self.clock()
-                self._rescan()
-                if not self.devices:
-                    self.want, self.reason = None, 'No keyboard found on this PC'
+                self.held |= self.board.scan()
+                if not self.board.count:
+                    self.want, self.reason = None, self.board.missing
                     raise ValueError(self.reason)
                 if not self.held:
                     self._settle()
@@ -209,33 +316,16 @@ class KeyPassthrough:
             if self.on or self.want:
                 if now - (self.scanned or 0) > RESCAN:
                     self.scanned = now
-                    self._rescan()
+                    self.held |= self.board.scan()
                 if not self.listening():
                     if self.keep and self.on:
                         self._away()
                     else:
                         self._switch(False, 'The Frame stopped listening: the keyboard is back on the PC')
-            elif self.want is None and self.devices:
+            elif self.want is None and self.board.count:
                 self._close_all()  # handed back: nothing is read
-        if not self.devices:
-            time.sleep(timeout)
-            return
-        try:
-            ready, _, _ = select.select(list(self.devices.values()), [], [], timeout)
-        except (OSError, ValueError):
+        if self.board.read(timeout) is False:
             self.scanned = None  # a keyboard went away: looked for again at once
-            return
-        for fd in ready:
-            try:
-                data = os.read(fd, EVENT.size * 64)
-            except OSError:
-                with self.cond:
-                    self._close(next((p for p, f in self.devices.items() if f == fd), None))
-                continue
-            for offset in range(0, len(data) - EVENT.size + 1, EVENT.size):
-                _, _, kind, code, value = EVENT.unpack_from(data, offset)
-                if kind == EV_KEY and value in (0, 1):
-                    self._key(code, value == 1)
 
     def close(self):
         with self.cond:
@@ -275,7 +365,7 @@ class KeyPassthrough:
                 self._push(code, 0)
             self.sent.clear()
             self.on = False
-            self.want = False if self.grabbed else None
+            self.want = False if self.board.taken else None
             if not self.held:
                 self._settle()
             self.cond.notify_all()
@@ -288,13 +378,7 @@ class KeyPassthrough:
 
     def _settle(self):
         if self.want:
-            for path, fd in self.devices.items():
-                try:
-                    fcntl.ioctl(fd, EVIOCGRAB, 1)
-                    self.grabbed.add(path)
-                except OSError:
-                    pass
-            self.on = bool(self.grabbed)
+            self.on = self.board.take()
             if not self.on:
                 self.reason = 'Could not take the keyboard'
         else:
@@ -309,14 +393,7 @@ class KeyPassthrough:
         self.cond.notify_all()
 
     def _ungrab(self):
-        for path in list(self.grabbed):
-            fd = self.devices.get(path)
-            if fd is not None:
-                try:
-                    fcntl.ioctl(fd, EVIOCGRAB, 0)
-                except OSError:
-                    pass
-        self.grabbed.clear()
+        self.board.give_back()
 
     def _stop(self):
         self._switch(False)
@@ -325,37 +402,5 @@ class KeyPassthrough:
         self._close_all()
 
     def _close_all(self):
-        for path in list(self.devices):
-            self._close(path)
+        self.board.close()
         self.held.clear()
-
-    def _rescan(self):
-        present = set(self.find())
-        for path in set(self.devices) - present:
-            self._close(path)
-        for path in present - set(self.devices):
-            try:
-                fd = self.devices[path] = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
-            except OSError:
-                continue
-            down = bytearray(KEY_BYTES)
-            try:
-                fcntl.ioctl(fd, EVIOCGKEY, down, True)
-            except OSError:
-                pass
-            self.held |= {byte * 8 + bit for byte, value in enumerate(down) for bit in range(8) if value >> bit & 1}
-            if self.on:  # plugged in while the keyboards are the Frame's
-                try:
-                    fcntl.ioctl(self.devices[path], EVIOCGRAB, 1)
-                    self.grabbed.add(path)
-                except OSError:
-                    pass
-
-    def _close(self, path):
-        fd = self.devices.pop(path, None)
-        self.grabbed.discard(path)
-        if fd is not None:
-            try:
-                os.close(fd)  # (closing ends a grab too)
-            except OSError:
-                pass

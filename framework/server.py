@@ -77,7 +77,7 @@ def owned_movie(item):
 
 def pc_mirror_view(mirror):
     """The PC's Mirror Audio status as the Audio card shows it: the switch, whether it plays, why not,
-    and (from a Linux PC) the Mirror Device with the outputs to choose from."""
+    and the Mirror Device with the outputs to choose from."""
     text = lambda key, most=200: mirror[key][:most] if isinstance(mirror.get(key), str) else None
     view = {'on': mirror.get('on') is True, 'active': mirror.get('active') is True,
             'speakers': text('speakers'), 'reason': text('reason') or ''}

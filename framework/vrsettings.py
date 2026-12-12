@@ -41,9 +41,12 @@ if WINDOWS:  # the PC companion's copy, beside winproc.py (pc/winproc.py in the 
 
 VR_BACKGROUND = 3          # EVRApplicationType: never starts SteamVR; fails when it is not running
 SETTINGS_TABLE = b'FnTable:IVRSettings_003'
-# IVRSettings_003 function table: SetBool, SetInt32, SetFloat at 1-3; GetBool, GetInt32, GetFloat at 5-7.
-SETTERS = {'bool': (1, ctypes.c_bool), 'int': (2, ctypes.c_int32), 'float': (3, ctypes.c_float)}
+# IVRSettings_003 function table: SetBool, SetInt32, SetFloat, SetString at 1-4; GetBool, GetInt32,
+# GetFloat, GetString at 5-8.
+SETTERS = {'bool': (1, ctypes.c_bool), 'int': (2, ctypes.c_int32), 'float': (3, ctypes.c_float),
+           'string': (4, ctypes.c_char_p)}
 GETTERS = {'bool': (5, ctypes.c_bool), 'int': (6, ctypes.c_int32), 'float': (7, ctypes.c_float)}
+GET_STRING, STRING_BYTES = 8, 4096
 NOT_SET = 5                # EVRSettingsError_UnsetSettingHasNoDefault
 SYSTEM_TABLE = b'FnTable:IVRSystem_022'
 # IVRSystem_022 function table entries (openvr_capi.h, VR_IVRSystem_FnTable order).
@@ -167,13 +170,19 @@ def settings_ops(fns, ops):
         if value is not None:
             index, ctype = SETTERS[kind]
             ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_char_p, ctype, errp)(fns[index])(
-                sec, name, value, ctypes.byref(status))
+                sec, name, value.encode() if kind == 'string' else value, ctypes.byref(status))
             if status.value:
                 results.append({'error': 'SteamVR refused the setting (%d)' % status.value})
                 continue
-        index, ctype = GETTERS[kind]
-        got = ctypes.CFUNCTYPE(ctype, ctypes.c_char_p, ctypes.c_char_p, errp)(fns[index])(
-            sec, name, ctypes.byref(status))
+        if kind == 'string':
+            text = ctypes.create_string_buffer(STRING_BYTES)
+            ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32, errp)(
+                fns[GET_STRING])(sec, name, text, STRING_BYTES, ctypes.byref(status))
+            got = text.value.decode('utf-8', 'replace')
+        else:
+            index, ctype = GETTERS[kind]
+            got = ctypes.CFUNCTYPE(ctype, ctypes.c_char_p, ctypes.c_char_p, errp)(fns[index])(
+                sec, name, ctypes.byref(status))
         if status.value == NOT_SET:
             results.append({'value': None})
         elif status.value:
@@ -437,6 +446,8 @@ def _settings_file(path, required=False):
 def _coerce(kind, value):
     if kind == 'bool':
         return value if isinstance(value, bool) else None
+    if kind == 'string':
+        return value if isinstance(value, str) else None
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return int(value) if kind == 'int' else round(float(value), 3)
@@ -533,7 +544,8 @@ class Refused(RuntimeError):
 
 
 class Catalog:
-    """An allowlist {name: (section, key, kind, default, low, high)} of settings one side owns.
+    """An allowlist {name: (section, key, kind, default, low, high)} of settings one side owns; kind is
+    bool, int, float (low..high) or string (at most `high` characters).
 
     `saved`, when given, reads values without connecting (read_saved); writes always go to SteamVR."""
 
@@ -549,6 +561,10 @@ class Catalog:
         if kind == 'bool':
             if not isinstance(value, bool):
                 raise ValueError('Setting must be on or off')
+            return value
+        if kind == 'string':  # `high`: its longest
+            if not isinstance(value, str) or len(value) > high or not value.isprintable():
+                raise ValueError('Setting must be a short line of text')
             return value
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError('Setting must be a number')
