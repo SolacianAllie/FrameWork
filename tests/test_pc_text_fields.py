@@ -1,7 +1,9 @@
 """Text fields on a Linux PC (pc/text_fields.py): while the PC's keyboard is the Frame's, a text field
 focused on the PC opens the Frame's keyboard typing there. The accessibility bus is switched on only
 while watching and back off afterwards when it was off (even after a companion stopped mid-watch);
-a listener that cannot run says why and is not started over and over."""
+a listener that cannot run says why and is not started over and over. Chromium-based apps (Steam, VS
+Code, Electron apps) are started with accessibility by a login environment file kept while Keyboard to
+Frame is allowed."""
 import queue
 import subprocess
 import sys
@@ -71,8 +73,10 @@ class TextFieldsTests(unittest.TestCase):
         self.listeners.append(FakeListener(args, **kwargs))
         return self.listeners[-1]
 
-    def watcher(self):
-        return text_fields.TextFields(self.state, self.fields.release, run=self.bus, popen=self.popen)
+    def watcher(self, login=None):
+        return text_fields.TextFields(self.state, self.fields.release, run=self.bus, popen=self.popen,
+                                      environment=self.state / 'environment.d/60-framework-accessibility.conf',
+                                      login={} if login is None else login)
 
     def settle(self, watch):
         for _ in range(200):  # the reader thread
@@ -132,6 +136,20 @@ class TextFieldsTests(unittest.TestCase):
         watch.want(True)
         self.assertEqual(len(self.listeners), 2)
         watch.close()
+
+    def test_chromium_apps_start_with_accessibility_while_keyboard_to_frame_is_allowed(self):
+        watch = self.watcher()
+        conf = self.state / 'environment.d/60-framework-accessibility.conf'
+        watch.chromium_apps(True)
+        self.assertIn('ACCESSIBILITY_ENABLED=1\n', conf.read_text())
+        # Written this session: Steam and VS Code started before it, so they wait for the next login.
+        self.assertEqual(watch.public()['reason'], text_fields.LOGIN_NOTE)
+        self.assertEqual(self.watcher(login={'ACCESSIBILITY_ENABLED': '1'}).public()['reason'], '')
+        watch.chromium_apps(True)  # kept as it is
+        watch.chromium_apps(False)  # Keyboard to Frame switched off in the PC App: the file goes
+        self.assertFalse(conf.exists())
+        self.assertEqual(watch.public()['reason'], '')
+        watch.chromium_apps(False)
 
     def test_a_text_field_is_editable_and_not_read_only(self):
         class States:

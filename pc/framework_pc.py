@@ -1077,7 +1077,9 @@ class Service:
 
     @route('POST /keyboard/settings')
     def _keyboard_settings(self, body):
-        return self._keys().configure(body)
+        status = self._keys().configure(body)
+        self.text_fields.chromium_apps(status['enabled'])
+        return self.keyboard_status()
 
     # Monitors (screensctl.py talks to the native helper; nothing here connects to OpenVR).
     @route('GET /screens')
@@ -1174,6 +1176,7 @@ class Service:
 
     def keys_loop(self, stop):
         # Its own thread: it waits on the keyboards. Stopping gives back any keyboard it holds.
+        self.text_fields.chromium_apps(self.keys.enabled)  # the login environment follows the PC App's switch
         try:
             while not stop.is_set():
                 self.keys.step()

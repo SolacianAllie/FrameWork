@@ -7,7 +7,15 @@ Focus is read from the accessibility bus (AT-SPI), as a screen reader reads it. 
 while it is switched on (org.a11y.Status IsEnabled), so it is switched on while this watches and back
 off afterwards when it was off before (a marker in the state folder remembers that, so a companion
 stopped mid-watch switches it back off when it starts again). KDE (Qt) apps, GTK apps and Firefox-based
-browsers report; Chromium, Electron and Steam's own windows only when started with accessibility on.
+browsers report as soon as it is on.
+
+Chromium-based apps (Steam's own windows, VS Code and other Electron apps, Chrome) decide at launch:
+they join the bus only when started with ACCESSIBILITY_ENABLED=1, so while Keyboard to Frame is allowed
+(the PC App's switch) a login environment file (~/.config/environment.d) gives every app that from the
+next login on; switched off, the file goes. Even joined, they describe their pages only once a client
+reads them, so the listener touches the first page of each Chromium app it finds (a few dozen reads;
+they keep describing it until they quit). VS Code stays in its normal editor mode: it does not follow
+the bus into its screen reader mode on Linux.
 
 The listener is its own process under the system Python (`python3 -I text_fields.py --listen`), which
 has GObject's AT-SPI bindings when the companion's runtime may not: one line `field <role>` per text
@@ -15,6 +23,7 @@ field focused, or `missing` without the bindings (its warnings go nowhere: the b
 when its standard input closes (the companion gone).
 
 Standard library only (the listener: GObject's Atspi)."""
+import os
 import subprocess
 import sys
 import threading
@@ -24,12 +33,23 @@ SYSTEM_PYTHON = '/usr/bin/python3'
 STATUS = ('org.a11y.Bus', '/org/a11y/bus', 'org.a11y.Status', 'IsEnabled')
 MARKER = 'accessibility_switched_on'   # in the state folder while this has the bus switched on
 STOP_SECONDS = 2
+ENVIRONMENT = Path.home() / '.config/environment.d/60-framework-accessibility.conf'
+ENVIRONMENT_TEXT = '''# FrameWork PC: Chromium-based apps (Steam, VS Code, other Electron apps) start with accessibility, so a
+# text field clicked in them opens the Frame's keyboard while this PC's keyboard is the Frame's.
+# Switching Keyboard to Frame off in the PC App removes this file (from the next login).
+ACCESSIBILITY_ENABLED=1
+'''
+LOGIN_NOTE = 'Log out and back in once so Steam, VS Code and other Chromium apps open the keyboard too'
+WAKE_SECONDS = 5        # how often the listener looks for Chromium apps to wake
+WAKE_READS = 600        # at most this many reads looking for an app's first page
 
 
 class TextFields:
-    def __init__(self, state, on_field, run=subprocess.run, popen=subprocess.Popen, python=SYSTEM_PYTHON):
+    def __init__(self, state, on_field, run=subprocess.run, popen=subprocess.Popen, python=SYSTEM_PYTHON,
+                 environment=ENVIRONMENT, login=os.environ):
         self.marker = Path(state) / MARKER
         self.on_field, self.run, self.popen, self.python = on_field, run, popen, python
+        self.environment, self.login = Path(environment), login
         self.lock = threading.Lock()
         self.proc = None
         self.reason = ''
@@ -37,7 +57,20 @@ class TextFields:
             self._restore()
 
     def public(self):
-        return {'watching': self.proc is not None, 'reason': self.reason}
+        waiting = self.environment.exists() and self.login.get('ACCESSIBILITY_ENABLED') != '1'
+        return {'watching': self.proc is not None, 'reason': self.reason or (LOGIN_NOTE if waiting else '')}
+
+    def chromium_apps(self, allowed):
+        """The login environment that starts Chromium-based apps with accessibility: kept while
+        Keyboard to Frame is allowed, removed when it is not."""
+        try:
+            if allowed and (not self.environment.exists() or self.environment.read_text() != ENVIRONMENT_TEXT):
+                self.environment.parent.mkdir(parents=True, exist_ok=True)
+                self.environment.write_text(ENVIRONMENT_TEXT)
+            elif not allowed:
+                self.environment.unlink(missing_ok=True)
+        except OSError:
+            pass  # tried again at the next start or switch
 
     def want(self, on):
         """Watches while `on` (the keyboard is the Frame's and the Frame listens)."""
@@ -132,8 +165,43 @@ def listen():
         except (GLib.Error, AttributeError):
             pass  # the field went away meanwhile
 
+    pages = (Atspi.Role.DOCUMENT_WEB, Atspi.Role.DOCUMENT_FRAME)
+    woken = set()
+
+    def first_page(node, depth, reads):
+        reads[0] += 1
+        if depth > 30 or reads[0] > WAKE_READS:
+            return None
+        if node.get_role() in pages:
+            return node
+        for index in range(min(node.get_child_count(), 60)):
+            found = first_page(node.get_child_at_index(index), depth + 1, reads)
+            if found:
+                return found
+        return None
+
+    def wake():
+        """Chromium apps describe their pages once a client reads one: each is read once."""
+        desktop, present = Atspi.get_desktop(0), set()
+        for index in range(desktop.get_child_count()):
+            try:
+                app = desktop.get_child_at_index(index)
+                if app is None or app.get_toolkit_name() != 'Chromium':
+                    continue
+                pid = app.get_process_id()
+                present.add(pid)
+                if pid not in woken and (page := first_page(app, 0, [0])) is not None:
+                    page.get_state_set()
+                    woken.add(pid)
+            except (GLib.Error, AttributeError):
+                continue  # gone meanwhile, or not ready: looked at again next time
+        woken.intersection_update(present)
+        return True
+
     listener = Atspi.EventListener.new(focused)
     listener.register('object:state-changed:focused')
+    wake()
+    GLib.timeout_add_seconds(WAKE_SECONDS, wake)
     loop = GLib.MainLoop()
     GLib.io_add_watch(GLib.IOChannel.unix_new(sys.stdin.fileno()), GLib.PRIORITY_DEFAULT,
                       GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR, lambda *_: loop.quit())
