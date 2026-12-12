@@ -360,7 +360,7 @@
       switchSetting(desktopControls ? 'Recording' : 'Recording Capture',parts.record,record=>setCaptureParts({record}),
         {aria:'Enable Recording Capture',icon:desktopControls ? '' : 'record',indicator:desktopControls});
       switchSetting(desktopControls ? 'Screenshots' : 'Screenshot Capture',parts.screenshots,screenshots=>setCaptureParts({screenshots}),
-        {aria:'Enable Screenshot Capture',icon:desktopControls ? '' : 'camera',indicator:desktopControls});
+        {aria:'Enable Screenshot Capture',icon:desktopControls ? '' : 'screenshot',indicator:desktopControls});
     });
     const tabs=[...(parts.record?[['recording','Recording']]:[]),...(parts.screenshots?[['screenshots','Screenshots']]:[])];
     if(!tabs.length)return;

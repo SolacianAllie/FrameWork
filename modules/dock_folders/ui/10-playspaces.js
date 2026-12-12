@@ -64,7 +64,7 @@
       tool('travel', travel ? 'Travel Mode: on' : 'Travel Mode: off', 'playspace_travel', {enabled:!travel},
         typeof travel !== 'boolean' || status?.travel_wait > 0, travel === true),
       tool('floor', 'Floor height (SteamVR)', 'playspace_setup', {step:'floor'}, !live.awake),
-      tool('playspace', 'New boundary (SteamVR)', 'playspace_setup', {step:'full'}, !live.awake));
+      tool('boundary', 'New boundary (SteamVR)', 'playspace_setup', {step:'full'}, !live.awake));
     if (withSave) {
       // A room not saved yet is saved as Room-scale, then a Seated one; its editor opens to name it.
       // Travel Mode tracks in a room of its own, never saved as a room.
@@ -95,13 +95,14 @@
     pick.setAttribute('aria-label', (active ? 'In use: ' : 'Use ') + item.name);
     const detail = [item.kind === 'seated' ? 'Seated' : 'Room-scale', ...(item.travel ? ['Travel Mode'] : []),
       ...(usable ? [] : ['another room']), ...(playspacesBusy === item.id ? ['switching…'] : [])].join(' · ');
-    append(pick, glyph(item.kind === 'seated' ? 'travel' : 'playspace'),
+    const seated = item.kind === 'seated';
+    append(pick, glyph(seated ? 'playspace:seated' : 'playspace:room'),
       append(node('span', null, 'fw-playspace-text'), node('span', item.name, 'fw-playspace-name'),
         node('span', detail, 'fw-playspace-detail')));
     row.appendChild(pick);
     if (!compact) {
       const open = playspaceEdit === item.id;
-      const pencil = iconAction('pencil', open ? 'Stop editing' : 'Edit ' + item.name, () => {
+      const pencil = iconAction('edit', open ? 'Stop editing' : 'Edit ' + item.name, () => {
         playspaceEdit = open ? '' : item.id; playspaceName = item.name; playspaceRemoveArmed = ''; render();
       }, 'fw-state' + (open ? ' fw-on' : ''));
       pencil.setAttribute('aria-pressed', String(open));
@@ -119,7 +120,7 @@
     name.addEventListener('input', () => { playspaceName = name.value; save.disabled = !canSave() || !!playspacesBusy; });
     const live = status?.live;
     // This is the room: it names the room the Frame is in now (after a new scan gave it a new id, say).
-    const here = iconAction('pin', 'This is the room I’m in', () => playspaceAction('playspace_room', {id:item.id}, 'room'));
+    const here = iconAction('this_room', 'This is the room I’m in', () => playspaceAction('playspace_room', {id:item.id}, 'room'));
     here.disabled = frameOffline || !live?.universe || item.universe === live.universe || !!playspacesBusy ||
       (item.kind === 'room' && !!status?.room && status.room !== item.id);
     const armed = playspaceRemoveArmed === item.id;

@@ -170,7 +170,7 @@
     const commands=(catalog?.status?.catalog||[]).filter(item=>item.id.startsWith('command:')&&!on.has('run:'+item.id));
     const own=commands.map(item=>chip('run:'+item.id,item.label,'Runs '+item.label+' on the Frame.'));
     const create=action(null,()=>{bracerCommandForm=!bracerCommandForm;render();},'fw-cuff-chip fw-cuff-new'+(bracerCommandForm?' fw-on':''));
-    append(create,glyph('plus'),node('span','New Command'));create.setAttribute('aria-expanded',String(bracerCommandForm));
+    append(create,glyph('add'),node('span','New Command'));create.setAttribute('aria-expanded',String(bracerCommandForm));
     create.title='A program or command line of your own, run on the Frame when the button is pressed: another app, a script, anything.';
     section('Your Own',[...own,create]);
     if(!catalog)block(node('p','Reading your commands…','fw-muted'));
@@ -667,32 +667,33 @@
   const BRACER_NAMES = {accessibility:'Keyboard',
     ...Object.fromEntries(PANEL_MODULES.map(id => [id, PANEL_MODULE_INFO[id].label])), manage:'Settings',
     bracer_lock:'Edit / Lock Bracer', bracer_home:'Reset Bracer', panel_toggle:'Toggle Panel'};
-  // Controls' actions a Bracer button can run (rail key `run:<id>`): a short name for the button,
-  // its artwork and what it does. The user's own commands are `run:command:<id>`, named by Controls.
+  // Controls' actions a Bracer button can run (rail key `run:<id>`): a short name for the button and
+  // what it does. Each one's icon is its ICONS entry (02-icons.js), by the same id. The user's own
+  // commands are `run:command:<id>`, named by Controls.
   const BRACER_RUN={
-    passthrough_toggle:['Passthrough','room_view','Turns passthrough on or off.'],
-    passthrough_style:['Passthrough Style','eye','Switches passthrough between see-through and room only.'],
-    mic_mute_toggle:['Mute Mic','microphone_off','Mutes or unmutes the headset’s microphone.'],
-    audio_mirror_toggle:['Mirror Audio','speaker','Plays the sound streamed from your PC in the headset and on the PC’s speakers together.'],
-    vrchat_mute:['VRChat Mute','microphone_off','Sends VRChat’s mute over OSC to the PC.'],
-    media_play_pause:['Play / Pause','play_pause','Plays or pauses the media playing on the Frame.'],
-    media_next:['Next Track','next_track','Skips to the next track.'],
-    media_previous:['Previous Track','previous_track','Goes back to the previous track.'],
-    screenshot:['Screenshot','camera','Takes a screenshot (saved as set in Capture → Screenshots).'],
-    record_toggle:['Record','record','Starts or stops recording what you see (Capture).'],
-    recenter:['Recenter','recenter','Sets Home where you are, facing where you face (SteamVR’s Recenter).'],
-    playspace_next:['Next Playspace','playspace','Switches to the next playspace usable where you are (Playspaces).'],
-    travel_toggle:['Travel Mode','travel','Turns Valve’s Travel Mode on or off, for a moving car, train or plane.'],
-    dashboard_open:['SteamVR Dashboard','vr_headset','Opens the SteamVR dashboard.'],
-    pc_keyboard:['Type on PC','keyboard','Opens the keyboard to type on your PC’s desktop (Monitors), or closes it.'],
-    frame_keyboard:['PC Keyboard','keyboard','While streaming, your PC’s keyboard types on the Frame; again gives it back.'],
-    perf_graph_toggle:['Performance Graph','graph','Shows or hides SteamVR’s performance graph.'],
-    brightness_cycle:['Brightness','brightness','Steps through the brightness levels set in Controls.'],
-    visor_access:['Visor Access','visor','Turns interaction with the Visor on or off.'],
-    visor_unlock:['Move Visor Modules','move','Unlocks or locks the Visor’s modules for moving.'],
-    visor_diagnostics:['Visor Diagnostics','module:diagnostics','Shows or hides the Visor’s Diagnostics card.'],
-    visor_toggle:['Visor On/Off','visor','Turns the Visor on or off.'],
-    visor_quick_check:['Eye Tracking Check','eye','Starts the eye tracking Quick Check.']};
+    passthrough_toggle:['Passthrough','Turns passthrough on or off.'],
+    passthrough_style:['Passthrough Style','Switches passthrough between see-through and room only.'],
+    mic_mute_toggle:['Mute Mic','Mutes or unmutes the headset’s microphone.'],
+    audio_mirror_toggle:['Mirror Audio','Plays the sound streamed from your PC in the headset and on the PC’s speakers together.'],
+    vrchat_mute:['VRChat Mute','Sends VRChat’s mute over OSC to the PC.'],
+    media_play_pause:['Play / Pause','Plays or pauses the media playing on the Frame.'],
+    media_next:['Next Track','Skips to the next track.'],
+    media_previous:['Previous Track','Goes back to the previous track.'],
+    screenshot:['Screenshot','Takes a screenshot (saved as set in Capture → Screenshots).'],
+    record_toggle:['Record','Starts or stops recording what you see (Capture).'],
+    recenter:['Recenter','Sets Home where you are, facing where you face (SteamVR’s Recenter).'],
+    playspace_next:['Next Playspace','Switches to the next playspace usable where you are (Playspaces).'],
+    travel_toggle:['Travel Mode','Turns Valve’s Travel Mode on or off, for a moving car, train or plane.'],
+    dashboard_open:['SteamVR Dashboard','Opens the SteamVR dashboard.'],
+    pc_keyboard:['Type on PC','Opens the keyboard to type on your PC’s desktop (Monitors), or closes it.'],
+    frame_keyboard:['PC Keyboard','While streaming, your PC’s keyboard types on the Frame; again gives it back.'],
+    perf_graph_toggle:['Performance Graph','Shows or hides SteamVR’s performance graph.'],
+    brightness_cycle:['Brightness','Steps through the brightness levels set in Controls.'],
+    visor_access:['Visor Access','Turns interaction with the Visor on or off.'],
+    visor_unlock:['Move Visor Modules','Unlocks or locks the Visor’s modules for moving.'],
+    visor_diagnostics:['Visor Diagnostics','Shows or hides the Visor’s Diagnostics card.'],
+    visor_toggle:['Visor On/Off','Turns the Visor on or off.'],
+    visor_quick_check:['Eye Tracking Check','Starts the eye tracking Quick Check.']};
   const BRACER_RUN_KEY=/^run:(command:)?[a-z0-9_-]{1,32}$/;
   function bracerRunId(key){return typeof key==='string'&&key.startsWith('run:')?key.slice(4):'';}
   function bracerKnown(key){return !!BRACER_NAMES[key]||BRACER_RUN_KEY.test(key);}
@@ -706,11 +707,12 @@
   function bracerGlyph(key){
     const id=bracerRunId(key);
     if(id==='record_toggle'&&captureState().recording)return 'record_stop';  // recording: the button stops it
-    return id?BRACER_RUN[id]?.[1]||'terminal':WRIST_GLYPHS[key]||'settings';
+    if(id)return BRACER_RUN[id]?id:'command';
+    return BRACER_QUICK[key]?key:'module:'+key;
   }
   function bracerTip(key){
     const id=bracerRunId(key);if(!id)return BRACER_QUICK[key]||'';
-    return BRACER_RUN[id]?.[2]||'Runs '+bracerName(key)+' on the Frame.';
+    return BRACER_RUN[id]?.[1]||'Runs '+bracerName(key)+' on the Frame.';
   }
   // The rail's order: the saved one, then any module added since (PANEL_MODULES, 04-requests.js).
   function panelModuleOrder(){

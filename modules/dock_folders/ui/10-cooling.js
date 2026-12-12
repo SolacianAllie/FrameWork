@@ -84,7 +84,7 @@
     toggle.setAttribute('aria-expanded', String(coolingPickerOpen));
     row.appendChild(toggle);
     if (selected !== 'stock' || editing) {
-      const pencil = iconAction('pencil', editing ? 'Stop editing' : active ? 'Edit ' + active.name :
+      const pencil = iconAction('edit', editing ? 'Stop editing' : active ? 'Edit ' + active.name :
         selected === 'custom' ? 'Name and edit this curve' : 'Edit a copy of ' + name, () => {
         if (editing) { stopCoolingEdit(); render(); } else startCoolingEdit();
       }, 'fw-state' + (editing ? ' fw-on' : ''));

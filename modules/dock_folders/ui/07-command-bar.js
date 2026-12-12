@@ -67,7 +67,7 @@
     const fill = !present ? 'var(--fw-inactive)' : links >= 2 ? 'var(--fw-accent)' : 'var(--fw-accent-blue)';
     const label = desktopPreview && frameOffline ? 'PC Streaming' : !present ? 'Not streaming from a PC' :
       `${tray.streaming?.label || 'PC streaming'}${links >= 2 ? ' · Multi-Link' : links === 1 ? ' · single link' : ''}`;
-    const btn = stripButton('stream_pc', label, present && (streamLive(status) || stripCard === 'stream'),
+    const btn = stripButton('streaming', label, present && (streamLive(status) || stripCard === 'stream'),
       () => { toggleCard('stream'); stopArmed = false; updateStrip(); }, '', !present, tray.streaming?.icon, fill);
     btn.className += links >= 2 ? ' fw-stream-multi' : links === 1 ? ' fw-stream-single' : '';
     if (links > 0) {
@@ -113,7 +113,7 @@
       const arcs = !link.connected ? 0 : ({Excellent:3, Good:2, Poor:1})[link.quality] || 0;
       append(head, steamIcon(/wi-?fi/i.test(link.name) ? 'wifi' : 'adapter', arcs), node('span', link.name, 'fw-stream-name'),
         node('span', link.connected ? 'Active' : 'Inactive', 'fw-stream-state' + (link.connected ? ' fw-live' : '')),
-        glyph(open ? 'chevron_up' : 'chevron_down'));
+        glyph(open ? 'collapse' : 'expand'));
       card.appendChild(head);
       if (open) {
         const body = node('div', null, 'fw-stream-body');
@@ -165,9 +165,9 @@
   function wifiGlyph(level) { return glyph('wifi', {level}); }
   // Marks beside the speaker: 0 at 0%, a dot up to 25%, then one more wave per quarter.
   function volumeLevel(volume) { return volume > 0 ? Math.min(4, Math.ceil(volume / 25)) : 0; }
-  function speakerGlyph(audio) { return audio.muted ? glyph('speaker_off') : glyph('speaker', {volume:audio.volume}); }
+  function speakerGlyph(audio) { return audio.muted ? glyph('audio_muted') : glyph('audio', {volume:audio.volume}); }
   let speakerButton = null;
-  function micGlyph(mic) { return glyph(mic.muted ? 'microphone_off' : 'microphone'); }
+  function micGlyph(mic) { return glyph(mic.muted ? 'microphone_muted' : 'microphone'); }
   // A level follows its slider while it moves: one request at a time per control, always the
   // latest value next. Releasing the slider sends the final value and rereads the bar.
   const liveLevels = {};
@@ -250,7 +250,7 @@
     toggle.disabled = busy;
     toggle.addEventListener('change', () =>
       stripAction('pc_audio_mirror', 'strip_action', {name:'pc_audio_mirror', enabled:toggle.checked}));
-    const rows = [append(row, glyph('speaker'), append(node('span', null, 'fw-mirror-label'), node('span', 'Mirror Audio'),
+    const rows = [append(row, glyph('audio_mirror'), append(node('span', null, 'fw-mirror-label'), node('span', 'Mirror Audio'),
       node('small', pcMirrorDetail(mirror))), toggle)];
     if (mirror.devices) {
       const setOpen = open => { mirrorDeviceOpen = open; updateStrip(); };
@@ -264,8 +264,6 @@
   // Steam's notifications: a bell left of the battery (a badge counts unread ones) that opens
   // FrameWork's notifications card in the bar.
   let notesAll = false, dismissArmed = '', dismissTimer = 0;
-  const NOTE_ICONS = {gift:'gift', friend:'friend', family:'family', sale:'sale', comment:'comment', trade:'trade',
-    game:'gamepad', clip:'clip', item:'item', steam:'bell'};
   function noteAction(what, id) {
     stripAction('notification', 'strip_action', {name:'notification', do:what, ...(id ? {id} : {})});
   }
@@ -274,7 +272,7 @@
     const label = desktopPreview && frameOffline ? 'Notifications' : !notes.available ? 'Notifications are unavailable' :
       unread ? `Notifications: ${unread} unread` : 'Notifications';
     const open = stripCard === 'notes';
-    const btn = stripButton('bell', label, open, () => {
+    const btn = stripButton('notifications', label, open, () => {
       toggleCard('notes'); notesAll = false; dismissArmed = '';
       // Opening the list is what Steam counts as seeing it: its own bell stops calling.
       if (stripCard === 'notes' && notes.unviewed > 0) noteAction('viewed'); else updateStrip();
@@ -297,7 +295,7 @@
     const wrap = node('div', null, 'fw-note-panel');
     wrap.setAttribute('role', 'group'); wrap.setAttribute('aria-label', 'Notifications');
     const busy = stripBusy === 'notification';
-    const head = append(node('div', null, 'fw-note-head'), glyph('bell'), node('span', 'Notifications', 'fw-note-title'));
+    const head = append(node('div', null, 'fw-note-head'), glyph('notifications'), node('span', 'Notifications', 'fw-note-title'));
     if (notes.unread) head.appendChild(action('Mark All Read', () => noteAction('read_all'), '', busy));
     wrap.appendChild(head);
     if (!notes.available) {
@@ -315,7 +313,7 @@
       // Every notification has the same two buttons, sized and highlighted like the bar's own:
       // the eye opens it (its page in Steam, marking it read), X dismisses it (two taps).
       const armed = dismissArmed === item.id;
-      const view = iconAction('eye', 'View', () => noteAction('view', item.id), 'fw-strip-btn fw-note-act');
+      const view = iconAction('view', 'View', () => noteAction('view', item.id), 'fw-strip-btn fw-note-act');
       const dismiss = iconAction('close', armed ? 'Tap again to dismiss' : 'Dismiss', () => {
         if (!armed) {
           dismissArmed = item.id; clearTimeout(dismissTimer);
@@ -325,7 +323,7 @@
         dismissArmed = ''; noteAction('dismiss', item.id);
       }, 'fw-strip-btn fw-note-act' + (armed ? ' fw-armed' : ''));
       view.disabled = dismiss.disabled = busy;
-      append(card, glyph(NOTE_ICONS[item.kind] || 'bell'), text, view, dismiss);
+      append(card, glyph(Object.hasOwn(ICONS, 'note:' + item.kind) ? 'note:' + item.kind : 'note:steam'), text, view, dismiss);
       wrap.appendChild(card);
     }
     if (items.length > 5) wrap.appendChild(action(notesAll ? 'Show Fewer' : `Show All (${items.length})`,
@@ -507,7 +505,7 @@
         airplane ? '' : 'Tap again to turn on airplane mode. Wi-Fi, Bluetooth and PC streaming stop.') : null,
       audio:() => {
         if (!hasAudio) return null;
-        const speaker = stripButton(audio?.muted ? 'speaker_off' : 'speaker',
+        const speaker = stripButton(audio?.muted ? 'audio_muted' : 'audio',
           preview?'Audio controls':audio?`Volume ${audio.volume}%${audio.muted ? ', muted' : ''}`:'Audio controls', stripCard === 'volume', () => { toggleCard('volume'); updateStrip(); });
         speaker.replaceChildren(speakerGlyph(audio||{volume:0,muted:false}));
         speaker.dataset.fwVolumeLevel = audio?.muted ? 'muted' : String(volumeLevel(audio?.volume||0));
@@ -546,7 +544,7 @@
       if (made) strip.appendChild(made);
     }
     if (!preview && status.pc_stuck) {
-      const fix = chip('alert', 'Fix PC Desktop', () => { repairConfirm = false; showTab('manage', 'general'); openPage('manage'); });
+      const fix = chip('fix_pc_desktop', 'Fix PC Desktop', () => { repairConfirm = false; showTab('manage', 'general'); openPage('manage'); });
       fix.className += ' fw-alert-chip'; strip.appendChild(fix);
     }
     strip.appendChild(node('span', null, 'fw-strip-spacer'));

@@ -287,7 +287,7 @@
         // Pointer events only: HTML5 drag is cancelled by Qt's offscreen platform.
         entry.addEventListener('dragstart', event => event.preventDefault());
         // Unlocked: every tile offers its name and icon for editing.
-        entry.appendChild(iconAction('pencil', 'Edit ' + member.label, () => {
+        entry.appendChild(iconAction('edit', 'Edit ' + member.label, () => {
           edit = {location,key:member.key}; editName = member.label; resetIconPicker(); page = 'edit'; render();
         }, 'fw-tile-edit'));
       }
@@ -341,7 +341,7 @@
         button.addEventListener('dragstart', event => event.preventDefault());
       }
       row.appendChild(button);
-      if (layoutUnlocked) row.appendChild(iconAction('gear', 'Folder settings for ' + folder.name, () => {
+      if (layoutUnlocked) row.appendChild(iconAction('folder_settings', 'Folder settings for ' + folder.name, () => {
         folderEditId = folder.id; folderEditName = folder.name; page = 'folder_edit'; render();
       }, 'fw-folder-gear'));
       content.appendChild(row);

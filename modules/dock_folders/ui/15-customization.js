@@ -463,9 +463,9 @@
       block(cards);
       const shown = themes.find(theme => theme.id === selected);
       const resetting = !!shown?.edited && themeResetConfirm === shown.id;
-      const add = iconAction('plus', 'Add theme', () => openThemeEditor(null));
+      const add = iconAction('add', 'Add theme', () => openThemeEditor(null));
       add.disabled = !!applyingTheme || themes.filter(theme => theme.builtin === false).length >= 20;
-      const edit = iconAction('pencil', 'Edit selected theme', () => openThemeEditor(selected));
+      const edit = iconAction('edit', 'Edit selected theme', () => openThemeEditor(selected));
       edit.disabled = !shown || !!applyingTheme;
       actions(shown?.edited ? action(resetting ? 'Confirm Reset' : 'Reset to Default', async () => {
           if (!resetting) { themeResetConfirm = shown.id; render(); return; }

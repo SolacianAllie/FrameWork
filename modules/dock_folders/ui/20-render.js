@@ -96,7 +96,7 @@
       const keyboard = id === 'customization' && !customizationOn;
       if (!(PANEL_MODULE_INFO[id].enabled() || (keyboard && keyboardSettings().takeover))) continue;
       const active = id === 'home' ? APP_PAGES.includes(page) : page === id, live = id === 'capture' && recording;
-      const tab = iconAction(keyboard ? 'keyboard' : 'module:' + id,
+      const tab = iconAction(keyboard ? 'keyboard_settings' : 'module:' + id,
         keyboard ? 'Keyboard' : live ? 'Capture: recording' : PANEL_MODULE_INFO[id].label, () => {
           if (collapseIfOpen(active)) return;
           if (id === 'home') { appPickerOpen = false; locationOpen = false; }
@@ -110,7 +110,7 @@
     const canDock = !!native || !!snapshot?.panel_attachment;
     const dockAvailable = !!native || !!snapshot?.panel_attachment?.available;
     const attached = native ? !!native.attached : !!snapshot?.panel_attachment?.attached;
-    const dockTab = canDock ? iconAction('attach', !dockAvailable ?
+    const dockTab = canDock ? iconAction('dock_panel', !dockAvailable ?
       'Dock is unavailable while the dashboard fallback is in use' : attached ?
       'Detach from the active window' : 'Dock beside the active window', async () => {
         if (native) native.attach(!attached);
@@ -151,7 +151,7 @@
     if (diagnosticsTimeElement) header.classList.add('fw-diagnostics-head');
     const appPage = APP_PAGES.includes(page);
     const back = appPage && page !== 'home' ? iconAction('back', 'Back to Apps', () => { page = 'home'; render(); }, '', 'tab') : null;
-    const add = iconAction('plus', 'Add app or folder', () => { page = 'add'; addMode = 'app'; addChoice = ''; addName = ''; addIcon = null; resetIconPicker(); error = ''; appPickerOpen = false; locationOpen = false; render(); }, 'fw-tab' + (page === 'add' ? ' fw-active' : ''), 'tab');
+    const add = iconAction('add', 'Add app or folder', () => { page = 'add'; addMode = 'app'; addChoice = ''; addName = ''; addIcon = null; resetIconPicker(); error = ''; appPickerOpen = false; locationOpen = false; render(); }, 'fw-tab' + (page === 'add' ? ' fw-active' : ''), 'tab');
     const close = iconAction('close', 'Close ' + title.textContent + ' module', () => {
       leavePage();
       slidePanel(false, () => { setModuleClosed(true); render(); });

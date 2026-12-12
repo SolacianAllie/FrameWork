@@ -24,11 +24,8 @@
     vr_tracker:'Tracker', vr_base_station:'Base station', haptic_vest:'bHaptics vest',
     haptic_arms:'bHaptics sleeves', haptic_hands:'bHaptics hands', haptic_feet:'bHaptics feet',
     haptic_face:'bHaptics face', haptic_glove:'bHaptics glove'};
-  const KIND_GLYPHS = {phone:'phone', computer:'computer', headset:'headphones', headphones:'headphones',
-    speaker:'speaker', audio:'speaker', mouse:'mouse', joystick:'gamepad', gamepad:'gamepad', keyboard:'keyboard',
-    vr_headset:'vr_headset', vr_controller:'vr_controller', vr_tracker:'vr_tracker', vr_base_station:'vr_base_station',
-    haptic_vest:'haptic_vest', haptic_arms:'haptic_arms', haptic_hands:'haptic_hands', haptic_feet:'haptic_feet',
-    haptic_face:'haptic_face', haptic_glove:'haptic_glove'};
+  // A device's icon (ICONS' device: entries), or `other` for a kind without one.
+  function deviceIcon(kind, other) { return Object.hasOwn(ICONS, 'device:' + kind) ? 'device:' + kind : other; }
   const SIDE_LABELS = {left:'Left', right:'Right'};
   // The kind, side and power of a device: "bHaptics sleeves · Left · Connected" then its
   // battery meter, with the plug mark while it is plugged in or charging.
@@ -57,7 +54,7 @@
     const text = append(node('div', null, 'fw-device-text'), node('span', device.name, 'fw-device-name'),
       deviceStatus(device, parts));
     const row = append(node('div', null, 'fw-device' + (device.kind.startsWith('haptic_') ? ' fw-haptic' : '')),
-      glyph(KIND_GLYPHS[device.kind] || 'gamepad'), text);
+      glyph(deviceIcon(device.kind, 'device:gamepad')), text);
     row.dataset.fwDevice = device.id;
     return row;
   }
@@ -84,7 +81,7 @@
       buttons.appendChild(act('Pair', 'pair', 'fw-primary'));
     }
     return append(node('div', null, 'fw-device' + (device.kind?.startsWith('haptic_') ? ' fw-haptic' : '')),
-      glyph(KIND_GLYPHS[device.kind] || 'bluetooth'), text, buttons);
+      glyph(deviceIcon(device.kind, 'bluetooth')), text, buttons);
   }
   function renderDevices() {
     const status = devicesStatus;

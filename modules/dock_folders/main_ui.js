@@ -867,6 +867,259 @@
   #framework-main .fw-about{display:flex;align-items:center;gap:10px;padding:10px 12px}
   #framework-main .fw-about .fw-set-text{gap:0}
   `;
+  // ── ui/02-icons.js ──
+  // Every icon FrameWork draws in the panel, the Command Bar, the Bracer and the PC app, in one place.
+  //
+  // ICONS says which drawing each feature's button shows. To give a feature another icon, change its
+  // entry here: every place the feature appears (Panel, Command Bar, Bracer, Visor, PC app) follows.
+  // An entry's value is either a drawing (DRAWINGS below, or a module's artwork from
+  // modules/dock_folders/icons) or another entry's name, for the same feature reached from somewhere
+  // else (the Bracer's Record is the Command Bar's Record), which then follows that entry.
+  //
+  // Each feature has a drawing of its own: tests/test_icons.mjs fails when two features share one, when
+  // a button asks for a name missing here, or when a Bracer quick action has none. Pictures of a kind
+  // of thing in a list (device:, note:, playspace:) may repeat a feature's drawing.
+  const ICONS = {
+    // Modules: the rail, the PC app's tabs and the Bracer's module buttons. Their artwork is the SVG
+    // named for each in tools/build_main_ui.py (MODULE_ICONS).
+    'module:home':'module:home',
+    'module:cooling':'module:cooling',
+    'module:diagnostics':'module:diagnostics',
+    'module:devices':'module:devices',
+    'module:controls':'module:controls',
+    'module:screens':'module:screens',
+    'module:customization':'module:customization',
+    'module:capture':'module:capture',
+    'module:playspaces':'module:playspaces',
+    'module:tweaks':'module:tweaks',
+    'module:manage':'module:manage',
+    'module:accessibility':'module:accessibility',  // the Bracer's Keyboard: shows the keyboard
+
+    // Keyboards.
+    keyboard_settings:'keyboard_settings',  // the Panel's Keyboard tab while Customization is off
+    pc_keyboard:'keyboard_to_pc',           // Type on PC: the Frame's keyboard types on the PC's desktop
+    frame_keyboard:'keyboard_to_frame',     // PC Keyboard to Frame: the PC's keyboard types on the Frame
+
+    // The Command Bar's buttons and cards, and their states.
+    clock:'clock',
+    battery:'battery_card',
+    wifi:'wifi',
+    bluetooth:'bluetooth',
+    airplane:'airplane',
+    audio:'speaker',
+    audio_muted:'speaker_off',
+    microphone:'microphone',
+    microphone_muted:'microphone_off',
+    audio_mirror:'audio_mirror',            // Mirror Audio: the PC's speakers play along
+    room_view:'room_view',
+    playspace:'playspace',
+    streaming:'stream_pc',
+    record:'record',
+    record_stop:'record_stop',              // Record while recording: stops it
+    notifications:'bell',
+    dock_bar:'dock_bar',                    // returns the Command Bar to the Panel, or detaches it
+    fix_pc_desktop:'alert',
+    expand:'chevron_down',
+    collapse:'chevron_up',
+    charging:'plug_bolt',
+    plugged:'plug_check',
+
+    // Playspaces.
+    recenter:'recenter',
+    travel:'travel',                        // Travel Mode
+    floor:'floor',                          // SteamVR's floor height
+    boundary:'boundary',                    // SteamVR's new boundary
+    this_room:'pin',
+
+    // Quick actions: Controls' actions, by their ids, as the Bracer offers them (BRACER_RUN).
+    passthrough_toggle:'room_view',
+    passthrough_style:'passthrough_style',
+    mic_mute_toggle:'microphone_muted',
+    audio_mirror_toggle:'audio_mirror',
+    vrchat_mute:'chat_mute',
+    media_play_pause:'play_pause',
+    media_next:'next_track',
+    media_previous:'previous_track',
+    screenshot:'camera',
+    record_toggle:'record',
+    playspace_next:'playspace_next',
+    travel_toggle:'travel',
+    dashboard_open:'vr_headset',
+    perf_graph_toggle:'graph',
+    brightness_cycle:'brightness',
+    visor_access:'visor_touch',
+    visor_unlock:'move',
+    visor_diagnostics:'visor_diagnostics',
+    visor_toggle:'visor',
+    visor_quick_check:'eye_check',
+    command:'terminal',                     // a command of the user's own
+    // The Bracer's own buttons.
+    bracer_lock:'lock',
+    bracer_home:'reset',
+    panel_toggle:'panel',
+
+    // Buttons that mean the same everywhere.
+    lock:'lock',
+    unlock:'unlock',
+    edit:'pencil',
+    add:'plus',
+    close:'close',
+    back:'back',
+    save:'save',
+    remove:'remove',
+    trash:'trash',                          // the Apps page's drop zone
+    view:'eye',
+    primary:'star',
+    search:'search',
+    dock_panel:'attach',                    // docks the Panel beside the active window
+    folder_settings:'gear',
+
+    // Kinds of thing in a list.
+    'playspace:room':'playspace',
+    'playspace:seated':'seated',
+    'device:phone':'phone',
+    'device:computer':'computer',
+    'device:headset':'headphones',
+    'device:headphones':'headphones',
+    'device:speaker':'speaker',
+    'device:audio':'speaker',
+    'device:mouse':'mouse',
+    'device:joystick':'gamepad',
+    'device:gamepad':'gamepad',
+    'device:keyboard':'keyboard',
+    'device:vr_headset':'vr_headset',
+    'device:vr_controller':'vr_controller',
+    'device:vr_tracker':'vr_tracker',
+    'device:vr_base_station':'vr_base_station',
+    'device:haptic_vest':'haptic_vest',
+    'device:haptic_arms':'haptic_arms',
+    'device:haptic_hands':'haptic_hands',
+    'device:haptic_feet':'haptic_feet',
+    'device:haptic_face':'haptic_face',
+    'device:haptic_glove':'haptic_glove',
+    'note:gift':'gift',
+    'note:friend':'friend',
+    'note:family':'family',
+    'note:sale':'sale',
+    'note:comment':'comment',
+    'note:trade':'trade',
+    'note:game':'gamepad',
+    'note:clip':'clip',
+    'note:item':'item',
+    'note:steam':'bell',
+  };
+  // The drawing an ICONS entry shows: its value, or the value of the entry it names; '' for a name
+  // ICONS does not have.
+  function iconDrawing(name) {
+    if (!Object.hasOwn(ICONS, name)) return '';
+    for (let step = 0; step < 8 && ICONS[name] !== name && Object.hasOwn(ICONS, ICONS[name]); step++) name = ICONS[name];
+    return ICONS[name];
+  }
+  // Drawings shown without the octagon frame (the Control Strip's small marks, the Apps page's Trash).
+  const PLAIN_DRAWINGS = new Set(['plug', 'plug_bolt', 'plug_check', 'battery', 'chevron_up', 'chevron_down', 'alert', 'trash']);
+  // The drawings: 64 x 64 stroked paths, drawn inside the octagon in the theme's gradient. A module's
+  // artwork (MODULE_ARTWORK) and 'gear' are drawn by glyph() (03-widgets.js) itself.
+  const DRAWINGS = {
+    lock:'M24 29V24a8 8 0 0 1 16 0v5 M22 29h20v17H22z M32 36v5',
+    unlock:'M24 29V24a8 8 0 0 1 15-4 M22 29h20v17H22z M32 36v5',
+    move:'M32 16v32 M16 32h32 M26 22l6-6 6 6 M26 42l6 6 6-6 M22 26l-6 6 6 6 M42 26l6 6-6 6',
+    reset:'M20 28a14 14 0 1 1 0 12 M20 18v10h10',
+    plus:'M32 20v24 M20 32h24',
+    refresh:'M45 26a14 14 0 1 0 1 10 M46 15v11H35',
+    close:'M23 23l18 18 M41 23L23 41',
+    attach:'M20 20v24 M45 32H26 M33 25l-7 7 7 7',
+    clock:'M32 14a18 18 0 1 1 0 36a18 18 0 1 1 0-36 M32 22v10l7 5',
+    battery_card:'M17 24h27v16H17z M44 29h4v6h-4 M21 28h11v8H21z',
+    // The Panel's dock (an arrow into a side) turned to point down: the Command Bar onto the Panel.
+    dock_bar:'M20 44h24 M32 19v19 M25 31l7 7 7-7',
+    back:'M39 21L27 32l12 11',
+    trash:'M20 20h24 M25 20l2 31h10l2-31 M28 16h8 M30 26v18 M34 26v18',
+    pencil:'M18 46l3-11 19-19 8 8-19 19z M37 19l8 8 M21 35l8 8',
+    bluetooth:'M22 23l20 18-10 9V14l10 9-20 18',
+    keyboard:'M14 22h36v20H14z M20 28h2 M27 28h2 M34 28h2 M41 28h2 M22 36h20',
+    mouse:'M22 26a10 10 0 0 1 20 0v12a10 10 0 0 1-20 0z M32 16v10',
+    gamepad:'M18 26h28l5 15a4 4 0 0 1-7 3l-5-6H25l-5 6a4 4 0 0 1-7-3z M24 30v6 M21 33h6 M40 31h1 M44 34h1',
+    headphones:'M18 40v-6a14 14 0 0 1 28 0v6 M16 38h6v10h-6z M42 38h6v10h-6z',
+    speaker:'M18 27h7l10-8v26l-10-8h-7z M41 25a10 10 0 0 1 0 14',
+    phone:'M24 14h16v36H24z M30 45h4',
+    computer:'M15 18h34v22H15z M26 46h12 M32 40v6',
+    search:'M39 28a11 11 0 1 1-22 0a11 11 0 1 1 22 0z M36 36l11 11',
+    wifi:'M14 29a26 26 0 0 1 36 0 M20 36a17 17 0 0 1 24 0 M26 43a8 8 0 0 1 12 0 M32 49v.5',
+    airplane:'M32 13c2 0 3 2 3 5v9l14 8v4l-14-4v8l5 4v3l-8-2-8 2v-3l5-4v-8l-14 4v-4l14-8v-9c0-3 1-5 3-5z',
+    room_view:'M15 22v-6h8 M41 16h8v6 M49 42v6h-8 M23 48h-8v-6 M19 32s5-8 13-8 13 8 13 8-5 8-13 8-13-8-13-8z M32 29.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z',
+    playspace:'M11 47l9-13h24l9 13z M32 17a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M32 25v13 M26 31h12',
+    pin:'M32 51s-13-13-13-23a13 13 0 0 1 26 0c0 10-13 23-13 23z M32 24a4 4 0 1 1 0 8a4 4 0 1 1 0-8z',
+    stream_pc:'M16 19h32v21H16z M26 46h12 M32 40v6 M25 31a10 10 0 0 1 14 0 M29 35a4 4 0 0 1 6 0',
+    plug:'M26 12v11 M38 12v11 M21 23h22v8a11 11 0 0 1-22 0z M32 42v10',
+    plug_bolt:'M12 14v10 M24 14v10 M8 24h20v7a10 10 0 0 1-20 0z M18 41v11 M50 12L38 33h10l-5 19 14-24H46z',
+    plug_check:'M12 14v10 M24 14v10 M8 24h20v7a10 10 0 0 1-20 0z M18 41v11 M36 34l7 8 14-18',
+    remove:'M22 24h20 M25 24l1.6 23h10.8l1.6-23 M29 19h6 M30 30v11 M34 30v11',
+    save:'M18 17h22l7 7v23H18z M25 17v9h13v-9 M25 47V37h14v10',
+    eye:'M12 32s8-12 20-12 20 12 20 12-8 12-20 12-20-12-20-12z M32 26.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11z',
+    speaker_off:'M18 27h7l10-8v26l-10-8h-7z M14 50L48 14',
+    microphone:'M26 19a6 6 0 0 1 12 0v12a6 6 0 0 1-12 0z M20 30a12 12 0 0 0 24 0 M32 42v7 M26 49h12',
+    microphone_off:'M26 19a6 6 0 0 1 12 0v12a6 6 0 0 1-12 0z M20 30a12 12 0 0 0 24 0 M32 42v7 M26 49h12 M16 49L48 15',
+    bell:'M32 14a3 3 0 0 1 3 3v1.5a11 11 0 0 1 8 10.5v7l4 5v2H17v-2l4-5v-7a11 11 0 0 1 8-10.5V17a3 3 0 0 1 3-3z M28 46a4 4 0 0 0 8 0',
+    check:'M20 33l8 8 16-17',
+    star:'M32 14l5.3 11.3 12.4 1.5-9.1 8.6 2.4 12.3L32 41.6l-11 6.1 2.4-12.3-9.1-8.6 12.4-1.5z',
+    gift:'M17 26h30v8H17z M19 34h26v13H19z M32 26v21 M32 26c-4-8-12-6-9-1 M32 26c4-8 12-6 9-1',
+    friend:'M32 17a7 7 0 1 1 0 14a7 7 0 1 1 0-14z M19 47a13 13 0 0 1 26 0',
+    family:'M25 19a5 5 0 1 1 0 10a5 5 0 1 1 0-10z M40 21a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M15 45a10 10 0 0 1 20 0 M33 45a8 8 0 0 1 16 0',
+    sale:'M17 31V17h14l17 17-14 14z M24 24h.5',
+    comment:'M16 18h32v20H30l-8 7v-7h-6z',
+    trade:'M18 26h26 M38 20l6 6-6 6 M46 40H20 M26 34l-6 6 6 6',
+    clip:'M16 20h32v24H16z M16 27h32 M22 20l4 7 M32 20l4 7 M42 20l4 7',
+    item:'M18 25l14-7 14 7v16l-14 7-14-7z M18 25l14 7 14-7 M32 32v16',
+    battery:'M10 22h38v20H10z M48 28h5v8h-5',
+    chevron_up:'M20 38l12-12 12 12',
+    chevron_down:'M20 26l12 12 12-12',
+    alert:'M32 12l22 38H10z M32 26v12 M32 44v1',
+    vr_headset:'M14 24h36a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H40l-4-6h-8l-4 6H14a4 4 0 0 1-4-4V28a4 4 0 0 1 4-4z',
+    vr_controller:'M21 23a11 11 0 1 1 22 0 M28 26h8v20a4 4 0 0 1-8 0z M31 32h2',
+    vr_tracker:'M32 17l16 8v6l-16 8-16-8v-6z M32 39v8 M24 48h16',
+    vr_base_station:'M20 15h24v24H20z M26 21h12v12H26z M32 39v8 M24 48h16',
+    haptic_vest:'M24 14l-8 6v30h32V20l-8-6-8 6z M32 20v30 M22 28h3 M39 28h3 M22 36h3 M39 36h3 M22 44h3 M39 44h3',
+    haptic_arms:'M14 25h36v14H14z M21 30v4 M28 30v4 M36 30v4 M43 30v4',
+    haptic_hands:'M24 48V31l-5-8 M24 31V17 M30 30V13 M36 30V15 M42 32V21 M24 48h16l2-16 M28 40h2 M34 40h2',
+    haptic_feet:'M26 13h10v22l11 6v7H22V23z M27 42h2 M34 42h2 M41 42h2',
+    haptic_face:'M14 26h36v9a7 7 0 0 1-7 7H21a7 7 0 0 1-7-7z M21 34h2 M31 34h2 M41 34h2',
+    haptic_glove:'M24 48V31l-5-8 M24 31V17 M30 30V13 M36 30V15 M42 32V21 M24 48h16l2-16 M24 42h18',
+    // Quick actions (Controls' actions, as the Bracer offers them).
+    play_pause:'M18 21v22l15-11z M40 21v22 M47 21v22',
+    next_track:'M16 21v22l14-11z M30 21v22l14-11z M48 21v22',
+    previous_track:'M48 21v22L34 32z M34 21v22L20 32z M16 21v22',
+    camera:'M14 23h9l3-5h12l3 5h9v23H14z M32 27a7 7 0 1 1 0 14a7 7 0 1 1 0-14z',
+    // Capture's record button: a ring with a dot to start, a square to stop.
+    record:'M32 16a16 16 0 1 1 0 32a16 16 0 1 1 0-32z M32 26a6 6 0 1 1 0 12a6 6 0 1 1 0-12z',
+    record_stop:'M32 16a16 16 0 1 1 0 32a16 16 0 1 1 0-32z M27 27h10v10H27z',
+    recenter:'M32 18a14 14 0 1 1 0 28a14 14 0 1 1 0-28z M32 29a3 3 0 1 1 0 6a3 3 0 1 1 0-6z M32 11v7 M32 46v7 M11 32h7 M46 32h7',
+    // Playspaces: Travel Mode (a car) and SteamVR's floor-height step.
+    travel:'M13 42v-9l6-12h26l6 12v9z M13 33h38 M14 42v5h7v-5 M43 42v5h7v-5 M21 37h.01 M43 37h.01',
+    floor:'M12 49h40 M32 14v26 M25 21l7-7 7 7 M25 33l7 7 7-7',
+    graph:'M15 47h34 M17 41l9-11 7 6 13-16 M40 20h6v6',
+    brightness:'M32 24a8 8 0 1 1 0 16a8 8 0 1 1 0-16z M32 13v5 M32 46v5 M13 32h5 M46 32h5 M18.6 18.6l3.5 3.5 M41.9 41.9l3.5 3.5 M45.4 18.6l-3.5 3.5 M22.1 41.9l-3.5 3.5',
+    visor:'M12 26c6-5 13-7 20-7s14 2 20 7v9c-4 6-9 8-14 8l-6-6-6 6c-5 0-10-2-14-8z',
+    terminal:'M14 18h36v28H14z M21 27l7 5-7 5 M31 39h12',
+    // Keyboards: the Keyboard tab's (a slider under it), Type on PC's (to the PC's screen) and PC
+    // Keyboard to Frame's (to the headset).
+    keyboard_settings:'M14 12h36v18H14z M20 18h2 M27 18h2 M34 18h2 M41 18h2 M23 24h18 M16 43h11 M37 43h11 M32 38a5 5 0 1 1 0 10a5 5 0 1 1 0-10z',
+    keyboard_to_pc:'M20 11h24v15H20z M32 26v3 M14 34h36v16H14z M20 40h2 M27 40h2 M34 40h2 M41 40h2 M24 45h16',
+    keyboard_to_frame:'M18.5 12h27a3 3 0 0 1 3 3v7.5a3 3 0 0 1-3 3H38l-3-4.5h-6l-3 4.5h-7.5a3 3 0 0 1-3-3V15a3 3 0 0 1 3-3z M14 34h36v16H14z M20 40h2 M27 40h2 M34 40h2 M41 40h2 M24 45h16',
+    // Mirror Audio: two speakers back to back.
+    audio_mirror:'M28 27h-6l-10-8v26l10-8h6z M36 27h6l10-8v26l-10-8h-6z',
+    // Passthrough Style: the view's corners round a half-filled square (see-through or room only).
+    passthrough_style:'M15 22v-6h8 M41 16h8v6 M49 42v6h-8 M23 48h-8v-6 M23 23h18v18H23z M23 41L41 23',
+    chat_mute:'M16 18h32v20H30l-8 7v-7h-6z M14 50L50 14',
+    playspace_next:'M11 47l9-13h24l9 13z M20 22h22 M36 16l6 6-6 6',
+    boundary:'M11 47l9-13h24l9 13z M32 13v14 M25 20h14',
+    seated:'M21 12l3 23h18v15 M24 35v15',
+    // The Visor's: its interaction (a pointer), its Diagnostics card (a pulse), its eye tracking check.
+    visor_touch:'M12 20c6-5 13-7 20-7s14 2 20 7v9c-4 6-9 8-14 8l-6-6-6 6c-5 0-10-2-14-8z M36 34l13 5-6 2 5 7-3 2-5-7-4 4z',
+    visor_diagnostics:'M12 26c6-5 13-7 20-7s14 2 20 7v9c-4 6-9 8-14 8l-6-6-6 6c-5 0-10-2-14-8z M17 29h7l3-5 5 9 3-4h12',
+    eye_check:'M10 27s7-10 18-10 18 10 18 10-7 10-18 10-18-10-18-10z M28 23a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M37 45l5 5 10-11',
+    // The Panel: its rail beside its page.
+    panel:'M14 16h36v32H14z M24 16v32 M19 23v.5 M19 32v.5 M19 41v.5',
+  };
   // ── ui/02-state.js ──
   // The page's state: the panel element, which page and tab are open, each module's last answer and
   // the polls that keep the open page current. Every part below reads and sets these.
@@ -1245,18 +1498,18 @@
     for (const child of tree[2]) add(svg, child);
     return svg;
   }
-  // Small icons drawn without the octagon frame, for Control Strip chips.
-  const PLAIN_GLYPHS = new Set(['plug', 'plug_bolt', 'plug_check', 'battery', 'chevron_up', 'chevron_down', 'alert']);
-  // `shapes` draws SteamVR's own 36x36 icon (filled paths) inside the octagon frame instead of
-  // a FrameWork drawing; `fill` is its colour, FrameWork's gradient by default.
-  function glyph(kind, shapes = null, fill = '') {
+  // An icon from ICONS (02-icons.js), by the feature's name there, in its octagon frame. `shapes`
+  // draws SteamVR's own 36x36 icon (filled paths) inside the frame instead of FrameWork's drawing;
+  // `fill` is its colour, FrameWork's gradient by default.
+  function glyph(name, shapes = null, fill = '') {
+    const kind = iconDrawing(name);
     const id = 'fw-glyph-' + ++glyphSequence;
     const svg = svgNode('svg', {viewBox:'0 0 64 64',class:'fw-symbol','aria-hidden':'true'});
     const gradient = svgNode('linearGradient', {id,x1:'0%',y1:'0%',x2:'100%',y2:'100%'});
     append(gradient, svgNode('stop', {offset:'0%','stop-color':'var(--fw-accent-blue)'}),
       svgNode('stop', {offset:'100%','stop-color':'var(--fw-accent)'}));
     svg.appendChild(append(svgNode('defs'), gradient));
-    if (kind !== 'trash' && !PLAIN_GLYPHS.has(kind)) svg.appendChild(svgNode('path',
+    if (!PLAIN_DRAWINGS.has(kind)) svg.appendChild(svgNode('path',
       {d:'M20 3H44L61 20V44L44 61H20L3 44V20Z',fill:'var(--fw-surface)',
         stroke:`url(#${id})`,'stroke-width':'3'}));
     const artwork = MODULE_ARTWORK[kind];
@@ -1264,91 +1517,6 @@
       svg.appendChild(drawIcon(svgNode('g'), artwork));
       return svg;
     }
-    const target = kind === 'apps'
-      ? svg.appendChild(svgNode('g', {transform:'translate(7.7 7.7) scale(0.76)'})) : svg;
-    const paths = {
-      lock:'M24 29V24a8 8 0 0 1 16 0v5 M22 29h20v17H22z M32 36v5',
-      unlock:'M24 29V24a8 8 0 0 1 15-4 M22 29h20v17H22z M32 36v5',
-      move:'M32 16v32 M16 32h32 M26 22l6-6 6 6 M26 42l6 6 6-6 M22 26l-6 6 6 6 M42 26l6 6-6 6',
-      reset:'M20 28a14 14 0 1 1 0 12 M20 18v10h10',
-      plus:'M32 20v24 M20 32h24',
-      refresh:'M45 26a14 14 0 1 0 1 10 M46 15v11H35',
-      close:'M23 23l18 18 M41 23L23 41',
-      attach:'M20 20v24 M45 32H26 M33 25l-7 7 7 7',
-      clock:'M32 14a18 18 0 1 1 0 36a18 18 0 1 1 0-36 M32 22v10l7 5',
-      battery_card:'M17 24h27v16H17z M44 29h4v6h-4 M21 28h11v8H21z',
-      // The Panel's dock (an arrow into a side) turned to point down: the Command Bar onto the Panel.
-      dock_bar:'M20 44h24 M32 19v19 M25 31l7 7 7-7',
-      back:'M39 21L27 32l12 11',
-      trash:'M20 20h24 M25 20l2 31h10l2-31 M28 16h8 M30 26v18 M34 26v18',
-      apps:'M17 17h12v12H17z M35 17h12v12H35z M17 35h12v12H17z M35 35h12v12H35z',
-      pencil:'M18 46l3-11 19-19 8 8-19 19z M37 19l8 8 M21 35l8 8',
-      bluetooth:'M22 23l20 18-10 9V14l10 9-20 18',
-      keyboard:'M14 22h36v20H14z M20 28h2 M27 28h2 M34 28h2 M41 28h2 M22 36h20',
-      mouse:'M22 26a10 10 0 0 1 20 0v12a10 10 0 0 1-20 0z M32 16v10',
-      gamepad:'M18 26h28l5 15a4 4 0 0 1-7 3l-5-6H25l-5 6a4 4 0 0 1-7-3z M24 30v6 M21 33h6 M40 31h1 M44 34h1',
-      headphones:'M18 40v-6a14 14 0 0 1 28 0v6 M16 38h6v10h-6z M42 38h6v10h-6z',
-      speaker:'M18 27h7l10-8v26l-10-8h-7z M41 25a10 10 0 0 1 0 14',
-      phone:'M24 14h16v36H24z M30 45h4',
-      computer:'M15 18h34v22H15z M26 46h12 M32 40v6',
-      search:'M39 28a11 11 0 1 1-22 0a11 11 0 1 1 22 0z M36 36l11 11',
-      wifi:'M14 29a26 26 0 0 1 36 0 M20 36a17 17 0 0 1 24 0 M26 43a8 8 0 0 1 12 0 M32 49v.5',
-      airplane:'M32 13c2 0 3 2 3 5v9l14 8v4l-14-4v8l5 4v3l-8-2-8 2v-3l5-4v-8l-14 4v-4l14-8v-9c0-3 1-5 3-5z',
-      room_view:'M15 22v-6h8 M41 16h8v6 M49 42v6h-8 M23 48h-8v-6 M19 32s5-8 13-8 13 8 13 8-5 8-13 8-13-8-13-8z M32 29.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z',
-      playspace:'M11 47l9-13h24l9 13z M32 17a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M32 25v13 M26 31h12',
-      pin:'M32 51s-13-13-13-23a13 13 0 0 1 26 0c0 10-13 23-13 23z M32 24a4 4 0 1 1 0 8a4 4 0 1 1 0-8z',
-      stream_pc:'M16 19h32v21H16z M26 46h12 M32 40v6 M25 31a10 10 0 0 1 14 0 M29 35a4 4 0 0 1 6 0',
-      plug:'M26 12v11 M38 12v11 M21 23h22v8a11 11 0 0 1-22 0z M32 42v10',
-      plug_bolt:'M12 14v10 M24 14v10 M8 24h20v7a10 10 0 0 1-20 0z M18 41v11 M50 12L38 33h10l-5 19 14-24H46z',
-      plug_check:'M12 14v10 M24 14v10 M8 24h20v7a10 10 0 0 1-20 0z M18 41v11 M36 34l7 8 14-18',
-      remove:'M22 24h20 M25 24l1.6 23h10.8l1.6-23 M29 19h6 M30 30v11 M34 30v11',
-      save:'M18 17h22l7 7v23H18z M25 17v9h13v-9 M25 47V37h14v10',
-      eye:'M12 32s8-12 20-12 20 12 20 12-8 12-20 12-20-12-20-12z M32 26.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11z',
-      speaker_off:'M18 27h7l10-8v26l-10-8h-7z M14 50L48 14',
-      microphone:'M26 19a6 6 0 0 1 12 0v12a6 6 0 0 1-12 0z M20 30a12 12 0 0 0 24 0 M32 42v7 M26 49h12',
-      microphone_off:'M26 19a6 6 0 0 1 12 0v12a6 6 0 0 1-12 0z M20 30a12 12 0 0 0 24 0 M32 42v7 M26 49h12 M16 49L48 15',
-      bell:'M32 14a3 3 0 0 1 3 3v1.5a11 11 0 0 1 8 10.5v7l4 5v2H17v-2l4-5v-7a11 11 0 0 1 8-10.5V17a3 3 0 0 1 3-3z M28 46a4 4 0 0 0 8 0',
-      check:'M20 33l8 8 16-17',
-      star:'M32 14l5.3 11.3 12.4 1.5-9.1 8.6 2.4 12.3L32 41.6l-11 6.1 2.4-12.3-9.1-8.6 12.4-1.5z',
-      gift:'M17 26h30v8H17z M19 34h26v13H19z M32 26v21 M32 26c-4-8-12-6-9-1 M32 26c4-8 12-6 9-1',
-      friend:'M32 17a7 7 0 1 1 0 14a7 7 0 1 1 0-14z M19 47a13 13 0 0 1 26 0',
-      family:'M25 19a5 5 0 1 1 0 10a5 5 0 1 1 0-10z M40 21a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M15 45a10 10 0 0 1 20 0 M33 45a8 8 0 0 1 16 0',
-      sale:'M17 31V17h14l17 17-14 14z M24 24h.5',
-      comment:'M16 18h32v20H30l-8 7v-7h-6z',
-      trade:'M18 26h26 M38 20l6 6-6 6 M46 40H20 M26 34l-6 6 6 6',
-      clip:'M16 20h32v24H16z M16 27h32 M22 20l4 7 M32 20l4 7 M42 20l4 7',
-      item:'M18 25l14-7 14 7v16l-14 7-14-7z M18 25l14 7 14-7 M32 32v16',
-      battery:'M10 22h38v20H10z M48 28h5v8h-5',
-      chevron_up:'M20 38l12-12 12 12',
-      chevron_down:'M20 26l12 12 12-12',
-      alert:'M32 12l22 38H10z M32 26v12 M32 44v1',
-      vr_headset:'M14 24h36a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H40l-4-6h-8l-4 6H14a4 4 0 0 1-4-4V28a4 4 0 0 1 4-4z',
-      vr_controller:'M21 23a11 11 0 1 1 22 0 M28 26h8v20a4 4 0 0 1-8 0z M31 32h2',
-      vr_tracker:'M32 17l16 8v6l-16 8-16-8v-6z M32 39v8 M24 48h16',
-      vr_base_station:'M20 15h24v24H20z M26 21h12v12H26z M32 39v8 M24 48h16',
-      haptic_vest:'M24 14l-8 6v30h32V20l-8-6-8 6z M32 20v30 M22 28h3 M39 28h3 M22 36h3 M39 36h3 M22 44h3 M39 44h3',
-      haptic_arms:'M14 25h36v14H14z M21 30v4 M28 30v4 M36 30v4 M43 30v4',
-      haptic_hands:'M24 48V31l-5-8 M24 31V17 M30 30V13 M36 30V15 M42 32V21 M24 48h16l2-16 M28 40h2 M34 40h2',
-      haptic_feet:'M26 13h10v22l11 6v7H22V23z M27 42h2 M34 42h2 M41 42h2',
-      haptic_face:'M14 26h36v9a7 7 0 0 1-7 7H21a7 7 0 0 1-7-7z M21 34h2 M31 34h2 M41 34h2',
-      haptic_glove:'M24 48V31l-5-8 M24 31V17 M30 30V13 M36 30V15 M42 32V21 M24 48h16l2-16 M24 42h18',
-      // The Bracer's Controls actions (BRACER_RUN).
-      play_pause:'M18 21v22l15-11z M40 21v22 M47 21v22',
-      next_track:'M16 21v22l14-11z M30 21v22l14-11z M48 21v22',
-      previous_track:'M48 21v22L34 32z M34 21v22L20 32z M16 21v22',
-      camera:'M14 23h9l3-5h12l3 5h9v23H14z M32 27a7 7 0 1 1 0 14a7 7 0 1 1 0-14z',
-      // Capture's record button: a ring with a dot to start, a square to stop.
-      record:'M32 16a16 16 0 1 1 0 32a16 16 0 1 1 0-32z M32 26a6 6 0 1 1 0 12a6 6 0 1 1 0-12z',
-      record_stop:'M32 16a16 16 0 1 1 0 32a16 16 0 1 1 0-32z M27 27h10v10H27z',
-      recenter:'M32 18a14 14 0 1 1 0 28a14 14 0 1 1 0-28z M32 29a3 3 0 1 1 0 6a3 3 0 1 1 0-6z M32 11v7 M32 46v7 M11 32h7 M46 32h7',
-      // Playspaces: Travel Mode (a car) and SteamVR's floor-height step.
-      travel:'M13 42v-9l6-12h26l6 12v9z M13 33h38 M14 42v5h7v-5 M43 42v5h7v-5 M21 37h.01 M43 37h.01',
-      floor:'M12 49h40 M32 14v26 M25 21l7-7 7 7 M25 33l7 7 7-7',
-      graph:'M15 47h34 M17 41l9-11 7 6 13-16 M40 20h6v6',
-      brightness:'M32 24a8 8 0 1 1 0 16a8 8 0 1 1 0-16z M32 13v5 M32 46v5 M13 32h5 M46 32h5 M18.6 18.6l3.5 3.5 M41.9 41.9l3.5 3.5 M45.4 18.6l-3.5 3.5 M22.1 41.9l-3.5 3.5',
-      visor:'M12 26c6-5 13-7 20-7s14 2 20 7v9c-4 6-9 8-14 8l-6-6-6 6c-5 0-10-2-14-8z',
-      terminal:'M14 18h36v28H14z M21 27l7 5-7 5 M31 39h12',
-    };
     if (kind === 'gear') {
       // A simple eight-tooth silhouette reads clearly at the header's small size.
       svg.appendChild(svgNode('path', {d:'M29 14h6l1.4 5.2 4.1 1.7 4.7-2.7 4.2 4.2-2.7 4.7 1.7 4.1L54 32v6l-5.2 1.4-1.7 4.1 2.7 4.7-4.2 4.2-4.7-2.7-4.1 1.7L35 57h-6l-1.4-5.2-4.1-1.7-4.7 2.7-4.2-4.2 2.7-4.7-1.7-4.1L10 38v-6l5.2-1.4 1.7-4.1-2.7-4.7 4.2-4.2 4.7 2.7 4.1-1.7z',
@@ -1358,21 +1526,21 @@
       // The dot and three arcs, lit from the inside out by signal strength.
       ['M32 49v.5', 'M26 43a8 8 0 0 1 12 0', 'M20 36a17 17 0 0 1 24 0', 'M14 29a26 26 0 0 1 36 0'].forEach((d, index) => {
         const lit = shapes.level == null || index <= shapes.level;
-        target.appendChild(svgNode('path', {d, fill:'none', stroke:lit ? `url(#${id})` : 'var(--fw-inactive)',
+        svg.appendChild(svgNode('path', {d, fill:'none', stroke:lit ? `url(#${id})` : 'var(--fw-inactive)',
           'stroke-opacity':lit ? 1 : 0.3, 'stroke-width':'4', 'stroke-linecap':'round', 'stroke-linejoin':'round'}));
       });
     } else if (kind === 'speaker' && shapes?.volume !== undefined) {
       // Volume: the speaker, then a dot and up to three waves, each larger, for the level.
       const level = volumeLevel(shapes.volume);
       ['M12 27h6l9-8v26l-9-8h-6z', 'M33 32v.5', 'M37 26a8 8 0 0 1 0 12', 'M41 21a14 14 0 0 1 0 22',
-       'M45 16a20 20 0 0 1 0 32'].slice(0, 1 + level).forEach((d, index) => target.appendChild(svgNode('path', {d,
+       'M45 16a20 20 0 0 1 0 32'].slice(0, 1 + level).forEach((d, index) => svg.appendChild(svgNode('path', {d,
         fill:'none', stroke:`url(#${id})`, 'stroke-width':'4', 'stroke-linecap':'round', 'stroke-linejoin':'round',
         ...(index ? {'data-fw-wave':index} : {})})));
     } else if (shapes?.length) {
-      const group = target.appendChild(svgNode('g', {transform:'translate(14 14)'}));
+      const group = svg.appendChild(svgNode('g', {transform:'translate(14 14)'}));
       for (const shape of shapes) group.appendChild(svgNode('path', {d:shape.d, fill:fill || `url(#${id})`,
         ...(shape.evenodd ? {'fill-rule':'evenodd','clip-rule':'evenodd'} : {})}));
-    } else if (paths[kind]) target.appendChild(svgNode('path', {d:paths[kind],fill:'none',
+    } else if (DRAWINGS[kind]) svg.appendChild(svgNode('path', {d:DRAWINGS[kind],fill:'none',
       // Stop shows only while recording: red in the artwork itself, so icons drawn outside the
       // page's styles (the Bracer's, sent to the overlay as SVG) match the Command Bar's fw-recording.
       stroke:kind === 'record_stop' ? '#ff5a5f' : `url(#${id})`,
@@ -1431,14 +1599,14 @@
   }
   function primaryStar(primary, name, kind, choose, disabled = false) {
     const label = primary ? name + ' is the primary ' + kind : 'Make ' + name + ' the primary ' + kind;
-    const star = iconAction('star', label, () => { if (!primary) choose(); },
+    const star = iconAction('primary', label, () => { if (!primary) choose(); },
       'fw-state fw-primary-star' + (primary ? ' fw-on' : ''));
     star.setAttribute('aria-pressed', String(primary));
     star.disabled = !!disabled;
     return star;
   }
   function eyeButton(label, click, disabled = false) {
-    const btn = iconAction('eye', label, click, 'fw-icon-eye'); btn.disabled = !!disabled; return btn;
+    const btn = iconAction('view', label, click, 'fw-icon-eye'); btn.disabled = !!disabled; return btn;
   }
   function trashButton(label, click, disabled = false, armed = false) {
     const btn = iconAction('remove', armed ? 'Tap again to confirm: ' + label : label, click,
@@ -1452,7 +1620,7 @@
     const label = charging ? 'Plugged in, charging' : 'Plugged in, not charging';
     const wrap = node('span', null, 'fw-power-mark'); wrap.title = label;
     wrap.setAttribute('role', 'img'); wrap.setAttribute('aria-label', label);
-    const mark = glyph(charging ? 'plug_bolt' : 'plug_check');
+    const mark = glyph(charging ? 'charging' : 'plugged');
     mark.style.width = '100%'; mark.style.height = '100%';
     wrap.appendChild(mark);
     return wrap;
@@ -2223,7 +2391,7 @@
     const fill = !present ? 'var(--fw-inactive)' : links >= 2 ? 'var(--fw-accent)' : 'var(--fw-accent-blue)';
     const label = desktopPreview && frameOffline ? 'PC Streaming' : !present ? 'Not streaming from a PC' :
       `${tray.streaming?.label || 'PC streaming'}${links >= 2 ? ' · Multi-Link' : links === 1 ? ' · single link' : ''}`;
-    const btn = stripButton('stream_pc', label, present && (streamLive(status) || stripCard === 'stream'),
+    const btn = stripButton('streaming', label, present && (streamLive(status) || stripCard === 'stream'),
       () => { toggleCard('stream'); stopArmed = false; updateStrip(); }, '', !present, tray.streaming?.icon, fill);
     btn.className += links >= 2 ? ' fw-stream-multi' : links === 1 ? ' fw-stream-single' : '';
     if (links > 0) {
@@ -2269,7 +2437,7 @@
       const arcs = !link.connected ? 0 : ({Excellent:3, Good:2, Poor:1})[link.quality] || 0;
       append(head, steamIcon(/wi-?fi/i.test(link.name) ? 'wifi' : 'adapter', arcs), node('span', link.name, 'fw-stream-name'),
         node('span', link.connected ? 'Active' : 'Inactive', 'fw-stream-state' + (link.connected ? ' fw-live' : '')),
-        glyph(open ? 'chevron_up' : 'chevron_down'));
+        glyph(open ? 'collapse' : 'expand'));
       card.appendChild(head);
       if (open) {
         const body = node('div', null, 'fw-stream-body');
@@ -2321,9 +2489,9 @@
   function wifiGlyph(level) { return glyph('wifi', {level}); }
   // Marks beside the speaker: 0 at 0%, a dot up to 25%, then one more wave per quarter.
   function volumeLevel(volume) { return volume > 0 ? Math.min(4, Math.ceil(volume / 25)) : 0; }
-  function speakerGlyph(audio) { return audio.muted ? glyph('speaker_off') : glyph('speaker', {volume:audio.volume}); }
+  function speakerGlyph(audio) { return audio.muted ? glyph('audio_muted') : glyph('audio', {volume:audio.volume}); }
   let speakerButton = null;
-  function micGlyph(mic) { return glyph(mic.muted ? 'microphone_off' : 'microphone'); }
+  function micGlyph(mic) { return glyph(mic.muted ? 'microphone_muted' : 'microphone'); }
   // A level follows its slider while it moves: one request at a time per control, always the
   // latest value next. Releasing the slider sends the final value and rereads the bar.
   const liveLevels = {};
@@ -2406,7 +2574,7 @@
     toggle.disabled = busy;
     toggle.addEventListener('change', () =>
       stripAction('pc_audio_mirror', 'strip_action', {name:'pc_audio_mirror', enabled:toggle.checked}));
-    const rows = [append(row, glyph('speaker'), append(node('span', null, 'fw-mirror-label'), node('span', 'Mirror Audio'),
+    const rows = [append(row, glyph('audio_mirror'), append(node('span', null, 'fw-mirror-label'), node('span', 'Mirror Audio'),
       node('small', pcMirrorDetail(mirror))), toggle)];
     if (mirror.devices) {
       const setOpen = open => { mirrorDeviceOpen = open; updateStrip(); };
@@ -2420,8 +2588,6 @@
   // Steam's notifications: a bell left of the battery (a badge counts unread ones) that opens
   // FrameWork's notifications card in the bar.
   let notesAll = false, dismissArmed = '', dismissTimer = 0;
-  const NOTE_ICONS = {gift:'gift', friend:'friend', family:'family', sale:'sale', comment:'comment', trade:'trade',
-    game:'gamepad', clip:'clip', item:'item', steam:'bell'};
   function noteAction(what, id) {
     stripAction('notification', 'strip_action', {name:'notification', do:what, ...(id ? {id} : {})});
   }
@@ -2430,7 +2596,7 @@
     const label = desktopPreview && frameOffline ? 'Notifications' : !notes.available ? 'Notifications are unavailable' :
       unread ? `Notifications: ${unread} unread` : 'Notifications';
     const open = stripCard === 'notes';
-    const btn = stripButton('bell', label, open, () => {
+    const btn = stripButton('notifications', label, open, () => {
       toggleCard('notes'); notesAll = false; dismissArmed = '';
       // Opening the list is what Steam counts as seeing it: its own bell stops calling.
       if (stripCard === 'notes' && notes.unviewed > 0) noteAction('viewed'); else updateStrip();
@@ -2453,7 +2619,7 @@
     const wrap = node('div', null, 'fw-note-panel');
     wrap.setAttribute('role', 'group'); wrap.setAttribute('aria-label', 'Notifications');
     const busy = stripBusy === 'notification';
-    const head = append(node('div', null, 'fw-note-head'), glyph('bell'), node('span', 'Notifications', 'fw-note-title'));
+    const head = append(node('div', null, 'fw-note-head'), glyph('notifications'), node('span', 'Notifications', 'fw-note-title'));
     if (notes.unread) head.appendChild(action('Mark All Read', () => noteAction('read_all'), '', busy));
     wrap.appendChild(head);
     if (!notes.available) {
@@ -2471,7 +2637,7 @@
       // Every notification has the same two buttons, sized and highlighted like the bar's own:
       // the eye opens it (its page in Steam, marking it read), X dismisses it (two taps).
       const armed = dismissArmed === item.id;
-      const view = iconAction('eye', 'View', () => noteAction('view', item.id), 'fw-strip-btn fw-note-act');
+      const view = iconAction('view', 'View', () => noteAction('view', item.id), 'fw-strip-btn fw-note-act');
       const dismiss = iconAction('close', armed ? 'Tap again to dismiss' : 'Dismiss', () => {
         if (!armed) {
           dismissArmed = item.id; clearTimeout(dismissTimer);
@@ -2481,7 +2647,7 @@
         dismissArmed = ''; noteAction('dismiss', item.id);
       }, 'fw-strip-btn fw-note-act' + (armed ? ' fw-armed' : ''));
       view.disabled = dismiss.disabled = busy;
-      append(card, glyph(NOTE_ICONS[item.kind] || 'bell'), text, view, dismiss);
+      append(card, glyph(Object.hasOwn(ICONS, 'note:' + item.kind) ? 'note:' + item.kind : 'note:steam'), text, view, dismiss);
       wrap.appendChild(card);
     }
     if (items.length > 5) wrap.appendChild(action(notesAll ? 'Show Fewer' : `Show All (${items.length})`,
@@ -2663,7 +2829,7 @@
         airplane ? '' : 'Tap again to turn on airplane mode. Wi-Fi, Bluetooth and PC streaming stop.') : null,
       audio:() => {
         if (!hasAudio) return null;
-        const speaker = stripButton(audio?.muted ? 'speaker_off' : 'speaker',
+        const speaker = stripButton(audio?.muted ? 'audio_muted' : 'audio',
           preview?'Audio controls':audio?`Volume ${audio.volume}%${audio.muted ? ', muted' : ''}`:'Audio controls', stripCard === 'volume', () => { toggleCard('volume'); updateStrip(); });
         speaker.replaceChildren(speakerGlyph(audio||{volume:0,muted:false}));
         speaker.dataset.fwVolumeLevel = audio?.muted ? 'muted' : String(volumeLevel(audio?.volume||0));
@@ -2702,7 +2868,7 @@
       if (made) strip.appendChild(made);
     }
     if (!preview && status.pc_stuck) {
-      const fix = chip('alert', 'Fix PC Desktop', () => { repairConfirm = false; showTab('manage', 'general'); openPage('manage'); });
+      const fix = chip('fix_pc_desktop', 'Fix PC Desktop', () => { repairConfirm = false; showTab('manage', 'general'); openPage('manage'); });
       fix.className += ' fw-alert-chip'; strip.appendChild(fix);
     }
     strip.appendChild(node('span', null, 'fw-strip-spacer'));
@@ -3161,7 +3327,7 @@
         // Pointer events only: HTML5 drag is cancelled by Qt's offscreen platform.
         entry.addEventListener('dragstart', event => event.preventDefault());
         // Unlocked: every tile offers its name and icon for editing.
-        entry.appendChild(iconAction('pencil', 'Edit ' + member.label, () => {
+        entry.appendChild(iconAction('edit', 'Edit ' + member.label, () => {
           edit = {location,key:member.key}; editName = member.label; resetIconPicker(); page = 'edit'; render();
         }, 'fw-tile-edit'));
       }
@@ -3215,7 +3381,7 @@
         button.addEventListener('dragstart', event => event.preventDefault());
       }
       row.appendChild(button);
-      if (layoutUnlocked) row.appendChild(iconAction('gear', 'Folder settings for ' + folder.name, () => {
+      if (layoutUnlocked) row.appendChild(iconAction('folder_settings', 'Folder settings for ' + folder.name, () => {
         folderEditId = folder.id; folderEditName = folder.name; page = 'folder_edit'; render();
       }, 'fw-folder-gear'));
       content.appendChild(row);
@@ -3410,7 +3576,7 @@
     toggle.setAttribute('aria-expanded', String(coolingPickerOpen));
     row.appendChild(toggle);
     if (selected !== 'stock' || editing) {
-      const pencil = iconAction('pencil', editing ? 'Stop editing' : active ? 'Edit ' + active.name :
+      const pencil = iconAction('edit', editing ? 'Stop editing' : active ? 'Edit ' + active.name :
         selected === 'custom' ? 'Name and edit this curve' : 'Edit a copy of ' + name, () => {
         if (editing) { stopCoolingEdit(); render(); } else startCoolingEdit();
       }, 'fw-state' + (editing ? ' fw-on' : ''));
@@ -3605,7 +3771,7 @@
       tool('travel', travel ? 'Travel Mode: on' : 'Travel Mode: off', 'playspace_travel', {enabled:!travel},
         typeof travel !== 'boolean' || status?.travel_wait > 0, travel === true),
       tool('floor', 'Floor height (SteamVR)', 'playspace_setup', {step:'floor'}, !live.awake),
-      tool('playspace', 'New boundary (SteamVR)', 'playspace_setup', {step:'full'}, !live.awake));
+      tool('boundary', 'New boundary (SteamVR)', 'playspace_setup', {step:'full'}, !live.awake));
     if (withSave) {
       // A room not saved yet is saved as Room-scale, then a Seated one; its editor opens to name it.
       // Travel Mode tracks in a room of its own, never saved as a room.
@@ -3636,13 +3802,14 @@
     pick.setAttribute('aria-label', (active ? 'In use: ' : 'Use ') + item.name);
     const detail = [item.kind === 'seated' ? 'Seated' : 'Room-scale', ...(item.travel ? ['Travel Mode'] : []),
       ...(usable ? [] : ['another room']), ...(playspacesBusy === item.id ? ['switching…'] : [])].join(' · ');
-    append(pick, glyph(item.kind === 'seated' ? 'travel' : 'playspace'),
+    const seated = item.kind === 'seated';
+    append(pick, glyph(seated ? 'playspace:seated' : 'playspace:room'),
       append(node('span', null, 'fw-playspace-text'), node('span', item.name, 'fw-playspace-name'),
         node('span', detail, 'fw-playspace-detail')));
     row.appendChild(pick);
     if (!compact) {
       const open = playspaceEdit === item.id;
-      const pencil = iconAction('pencil', open ? 'Stop editing' : 'Edit ' + item.name, () => {
+      const pencil = iconAction('edit', open ? 'Stop editing' : 'Edit ' + item.name, () => {
         playspaceEdit = open ? '' : item.id; playspaceName = item.name; playspaceRemoveArmed = ''; render();
       }, 'fw-state' + (open ? ' fw-on' : ''));
       pencil.setAttribute('aria-pressed', String(open));
@@ -3660,7 +3827,7 @@
     name.addEventListener('input', () => { playspaceName = name.value; save.disabled = !canSave() || !!playspacesBusy; });
     const live = status?.live;
     // This is the room: it names the room the Frame is in now (after a new scan gave it a new id, say).
-    const here = iconAction('pin', 'This is the room I’m in', () => playspaceAction('playspace_room', {id:item.id}, 'room'));
+    const here = iconAction('this_room', 'This is the room I’m in', () => playspaceAction('playspace_room', {id:item.id}, 'room'));
     here.disabled = frameOffline || !live?.universe || item.universe === live.universe || !!playspacesBusy ||
       (item.kind === 'room' && !!status?.room && status.room !== item.id);
     const armed = playspaceRemoveArmed === item.id;
@@ -4419,7 +4586,7 @@
           controls:[removed?action('Restore',()=>screenAction('restore',{value:d.source}),'fw-compact-action',screensBusy):
             d.source&&primaryStar(false,d.name,'monitor',()=>screenAction('primary',{value:d.source}),screensBusy)]});
       }
-      const add = iconAction('plus','Add Virtual Monitor',()=>screenAction('virtual_add'));
+      const add = iconAction('add','Add Virtual Monitor',()=>screenAction('virtual_add'));
       add.disabled = screensBusy||pending||connected&&(!features.multiple_virtual||!streaming)||
         virtuals>=8||virtuals+monitors.filter(s=>kindOf(s)!=='virtual').length>=8;
       const choose = action(windows?'Restore Removed Monitors':'Choose Monitors…',()=>screenAction('select'),'',screensBusy);
@@ -4932,7 +5099,7 @@
       switchSetting(desktopControls ? 'Recording' : 'Recording Capture',parts.record,record=>setCaptureParts({record}),
         {aria:'Enable Recording Capture',icon:desktopControls ? '' : 'record',indicator:desktopControls});
       switchSetting(desktopControls ? 'Screenshots' : 'Screenshot Capture',parts.screenshots,screenshots=>setCaptureParts({screenshots}),
-        {aria:'Enable Screenshot Capture',icon:desktopControls ? '' : 'camera',indicator:desktopControls});
+        {aria:'Enable Screenshot Capture',icon:desktopControls ? '' : 'screenshot',indicator:desktopControls});
     });
     const tabs=[...(parts.record?[['recording','Recording']]:[]),...(parts.screenshots?[['screenshots','Screenshots']]:[])];
     if(!tabs.length)return;
@@ -5034,11 +5201,8 @@
     vr_tracker:'Tracker', vr_base_station:'Base station', haptic_vest:'bHaptics vest',
     haptic_arms:'bHaptics sleeves', haptic_hands:'bHaptics hands', haptic_feet:'bHaptics feet',
     haptic_face:'bHaptics face', haptic_glove:'bHaptics glove'};
-  const KIND_GLYPHS = {phone:'phone', computer:'computer', headset:'headphones', headphones:'headphones',
-    speaker:'speaker', audio:'speaker', mouse:'mouse', joystick:'gamepad', gamepad:'gamepad', keyboard:'keyboard',
-    vr_headset:'vr_headset', vr_controller:'vr_controller', vr_tracker:'vr_tracker', vr_base_station:'vr_base_station',
-    haptic_vest:'haptic_vest', haptic_arms:'haptic_arms', haptic_hands:'haptic_hands', haptic_feet:'haptic_feet',
-    haptic_face:'haptic_face', haptic_glove:'haptic_glove'};
+  // A device's icon (ICONS' device: entries), or `other` for a kind without one.
+  function deviceIcon(kind, other) { return Object.hasOwn(ICONS, 'device:' + kind) ? 'device:' + kind : other; }
   const SIDE_LABELS = {left:'Left', right:'Right'};
   // The kind, side and power of a device: "bHaptics sleeves · Left · Connected" then its
   // battery meter, with the plug mark while it is plugged in or charging.
@@ -5067,7 +5231,7 @@
     const text = append(node('div', null, 'fw-device-text'), node('span', device.name, 'fw-device-name'),
       deviceStatus(device, parts));
     const row = append(node('div', null, 'fw-device' + (device.kind.startsWith('haptic_') ? ' fw-haptic' : '')),
-      glyph(KIND_GLYPHS[device.kind] || 'gamepad'), text);
+      glyph(deviceIcon(device.kind, 'device:gamepad')), text);
     row.dataset.fwDevice = device.id;
     return row;
   }
@@ -5094,7 +5258,7 @@
       buttons.appendChild(act('Pair', 'pair', 'fw-primary'));
     }
     return append(node('div', null, 'fw-device' + (device.kind?.startsWith('haptic_') ? ' fw-haptic' : '')),
-      glyph(KIND_GLYPHS[device.kind] || 'bluetooth'), text, buttons);
+      glyph(deviceIcon(device.kind, 'bluetooth')), text, buttons);
   }
   function renderDevices() {
     const status = devicesStatus;
@@ -5597,9 +5761,9 @@
       block(cards);
       const shown = themes.find(theme => theme.id === selected);
       const resetting = !!shown?.edited && themeResetConfirm === shown.id;
-      const add = iconAction('plus', 'Add theme', () => openThemeEditor(null));
+      const add = iconAction('add', 'Add theme', () => openThemeEditor(null));
       add.disabled = !!applyingTheme || themes.filter(theme => theme.builtin === false).length >= 20;
-      const edit = iconAction('pencil', 'Edit selected theme', () => openThemeEditor(selected));
+      const edit = iconAction('edit', 'Edit selected theme', () => openThemeEditor(selected));
       edit.disabled = !shown || !!applyingTheme;
       actions(shown?.edited ? action(resetting ? 'Confirm Reset' : 'Reset to Default', async () => {
           if (!resetting) { themeResetConfirm = shown.id; render(); return; }
@@ -6088,9 +6252,9 @@
     const lock = arrangeLock(barItemsUnlocked, 'Command Bar order', () => { barItemsUnlocked = !barItemsUnlocked; render(); });
     group('Command Bar Items', () => {
       const items = ids => ids.map(id => {
-        const [label, icon] = STRIP_ITEM_NAMES[id];
+        const label = STRIP_ITEM_NAMES[id];
         return [id, label, stripItem(id), enabled => request('set_strip_item', {item:id, enabled}),
-          {aria:`Show ${label} on the Command Bar`, data:{fwStripItem:id}, icon}];
+          {aria:`Show ${label} on the Command Bar`, data:{fwStripItem:id}, icon:id}];
       });
       block(node('div', 'Cards', 'fw-subhead'));
       arrangeGrid(items(stripOrder('cards')), barItemsUnlocked, order => request('set_strip_order', {kind:'cards', order}));
@@ -6100,11 +6264,10 @@
         order => request('set_strip_order', {kind:'buttons', order:withHidden(order, stripOrder('buttons'))}));
     }, lock);
   }
-  // The Command Bar's items: their names and icons (as the bar draws them).
-  const STRIP_ITEM_NAMES = {clock:['Clock', 'clock'], battery:['Battery', 'battery_card'], wifi:['Wi-Fi', 'wifi'],
-    bluetooth:['Bluetooth', 'bluetooth'], airplane:['Airplane Mode', 'airplane'], audio:['Audio', 'speaker'],
-    room_view:['Room View', 'room_view'], playspace:['Playspace', 'playspace'], streaming:['PC Streaming', 'stream_pc'],
-    record:['Record', 'record'], notifications:['Notifications', 'bell']};
+  // The Command Bar's items: their names. Each one's icon is its ICONS entry, by the same id.
+  const STRIP_ITEM_NAMES = {clock:'Clock', battery:'Battery', wifi:'Wi-Fi', bluetooth:'Bluetooth', airplane:'Airplane Mode',
+    audio:'Audio', room_view:'Room View', playspace:'Playspace', streaming:'PC Streaming', record:'Record',
+    notifications:'Notifications'};
   function renderBarDocking(native) {
     group('Docking', () => {
       gapSetting('bar_gap', 'Command Bar Gap');
@@ -6566,10 +6729,9 @@
         text(right, ph / 2, percent >= 0 ? percent + '%' : none, ph * 0.36, {'text-anchor':'end', fill:'var(--fw-accent)'});
         battery(right - ph * 1.65, ph * 0.34, ph * 0.5, ph * 0.32, percent);
       }
-      const glyphs = {wifi:'wifi', bluetooth:'bluetooth', airplane:'airplane', audio:'speaker', room_view:'room_view',
-        playspace:'playspace', record:'record', notifications:'bell'};
-      const kinds = stripOrder('buttons').filter(key => glyphs[key] && stripItem(key) && (key !== 'record' || recordingEnabled()))
-        .map(key => glyphs[key]);
+      // Its buttons' icons (PC Streaming's is Steam's own, left out here).
+      const drawn = ['wifi', 'bluetooth', 'airplane', 'audio', 'room_view', 'playspace', 'record', 'notifications'];
+      const kinds = stripOrder('buttons').filter(key => drawn.includes(key) && stripItem(key) && (key !== 'record' || recordingEnabled()));
       const size = ph * 0.66, from = time ? ph * 0.4 + time.length * ph * 0.25 : ph * 0.3;
       const room = (stripItem('battery') ? right - ph * 1.9 : right) - from;
       const shown = kinds.slice(0, Math.max(0, Math.floor(room / (size * 1.12))));
@@ -7492,7 +7654,7 @@
     const commands=(catalog?.status?.catalog||[]).filter(item=>item.id.startsWith('command:')&&!on.has('run:'+item.id));
     const own=commands.map(item=>chip('run:'+item.id,item.label,'Runs '+item.label+' on the Frame.'));
     const create=action(null,()=>{bracerCommandForm=!bracerCommandForm;render();},'fw-cuff-chip fw-cuff-new'+(bracerCommandForm?' fw-on':''));
-    append(create,glyph('plus'),node('span','New Command'));create.setAttribute('aria-expanded',String(bracerCommandForm));
+    append(create,glyph('add'),node('span','New Command'));create.setAttribute('aria-expanded',String(bracerCommandForm));
     create.title='A program or command line of your own, run on the Frame when the button is pressed: another app, a script, anything.';
     section('Your Own',[...own,create]);
     if(!catalog)block(node('p','Reading your commands…','fw-muted'));
@@ -7989,32 +8151,33 @@
   const BRACER_NAMES = {accessibility:'Keyboard',
     ...Object.fromEntries(PANEL_MODULES.map(id => [id, PANEL_MODULE_INFO[id].label])), manage:'Settings',
     bracer_lock:'Edit / Lock Bracer', bracer_home:'Reset Bracer', panel_toggle:'Toggle Panel'};
-  // Controls' actions a Bracer button can run (rail key `run:<id>`): a short name for the button,
-  // its artwork and what it does. The user's own commands are `run:command:<id>`, named by Controls.
+  // Controls' actions a Bracer button can run (rail key `run:<id>`): a short name for the button and
+  // what it does. Each one's icon is its ICONS entry (02-icons.js), by the same id. The user's own
+  // commands are `run:command:<id>`, named by Controls.
   const BRACER_RUN={
-    passthrough_toggle:['Passthrough','room_view','Turns passthrough on or off.'],
-    passthrough_style:['Passthrough Style','eye','Switches passthrough between see-through and room only.'],
-    mic_mute_toggle:['Mute Mic','microphone_off','Mutes or unmutes the headset’s microphone.'],
-    audio_mirror_toggle:['Mirror Audio','speaker','Plays the sound streamed from your PC in the headset and on the PC’s speakers together.'],
-    vrchat_mute:['VRChat Mute','microphone_off','Sends VRChat’s mute over OSC to the PC.'],
-    media_play_pause:['Play / Pause','play_pause','Plays or pauses the media playing on the Frame.'],
-    media_next:['Next Track','next_track','Skips to the next track.'],
-    media_previous:['Previous Track','previous_track','Goes back to the previous track.'],
-    screenshot:['Screenshot','camera','Takes a screenshot (saved as set in Capture → Screenshots).'],
-    record_toggle:['Record','record','Starts or stops recording what you see (Capture).'],
-    recenter:['Recenter','recenter','Sets Home where you are, facing where you face (SteamVR’s Recenter).'],
-    playspace_next:['Next Playspace','playspace','Switches to the next playspace usable where you are (Playspaces).'],
-    travel_toggle:['Travel Mode','travel','Turns Valve’s Travel Mode on or off, for a moving car, train or plane.'],
-    dashboard_open:['SteamVR Dashboard','vr_headset','Opens the SteamVR dashboard.'],
-    pc_keyboard:['Type on PC','keyboard','Opens the keyboard to type on your PC’s desktop (Monitors), or closes it.'],
-    frame_keyboard:['PC Keyboard','keyboard','While streaming, your PC’s keyboard types on the Frame; again gives it back.'],
-    perf_graph_toggle:['Performance Graph','graph','Shows or hides SteamVR’s performance graph.'],
-    brightness_cycle:['Brightness','brightness','Steps through the brightness levels set in Controls.'],
-    visor_access:['Visor Access','visor','Turns interaction with the Visor on or off.'],
-    visor_unlock:['Move Visor Modules','move','Unlocks or locks the Visor’s modules for moving.'],
-    visor_diagnostics:['Visor Diagnostics','module:diagnostics','Shows or hides the Visor’s Diagnostics card.'],
-    visor_toggle:['Visor On/Off','visor','Turns the Visor on or off.'],
-    visor_quick_check:['Eye Tracking Check','eye','Starts the eye tracking Quick Check.']};
+    passthrough_toggle:['Passthrough','Turns passthrough on or off.'],
+    passthrough_style:['Passthrough Style','Switches passthrough between see-through and room only.'],
+    mic_mute_toggle:['Mute Mic','Mutes or unmutes the headset’s microphone.'],
+    audio_mirror_toggle:['Mirror Audio','Plays the sound streamed from your PC in the headset and on the PC’s speakers together.'],
+    vrchat_mute:['VRChat Mute','Sends VRChat’s mute over OSC to the PC.'],
+    media_play_pause:['Play / Pause','Plays or pauses the media playing on the Frame.'],
+    media_next:['Next Track','Skips to the next track.'],
+    media_previous:['Previous Track','Goes back to the previous track.'],
+    screenshot:['Screenshot','Takes a screenshot (saved as set in Capture → Screenshots).'],
+    record_toggle:['Record','Starts or stops recording what you see (Capture).'],
+    recenter:['Recenter','Sets Home where you are, facing where you face (SteamVR’s Recenter).'],
+    playspace_next:['Next Playspace','Switches to the next playspace usable where you are (Playspaces).'],
+    travel_toggle:['Travel Mode','Turns Valve’s Travel Mode on or off, for a moving car, train or plane.'],
+    dashboard_open:['SteamVR Dashboard','Opens the SteamVR dashboard.'],
+    pc_keyboard:['Type on PC','Opens the keyboard to type on your PC’s desktop (Monitors), or closes it.'],
+    frame_keyboard:['PC Keyboard','While streaming, your PC’s keyboard types on the Frame; again gives it back.'],
+    perf_graph_toggle:['Performance Graph','Shows or hides SteamVR’s performance graph.'],
+    brightness_cycle:['Brightness','Steps through the brightness levels set in Controls.'],
+    visor_access:['Visor Access','Turns interaction with the Visor on or off.'],
+    visor_unlock:['Move Visor Modules','Unlocks or locks the Visor’s modules for moving.'],
+    visor_diagnostics:['Visor Diagnostics','Shows or hides the Visor’s Diagnostics card.'],
+    visor_toggle:['Visor On/Off','Turns the Visor on or off.'],
+    visor_quick_check:['Eye Tracking Check','Starts the eye tracking Quick Check.']};
   const BRACER_RUN_KEY=/^run:(command:)?[a-z0-9_-]{1,32}$/;
   function bracerRunId(key){return typeof key==='string'&&key.startsWith('run:')?key.slice(4):'';}
   function bracerKnown(key){return !!BRACER_NAMES[key]||BRACER_RUN_KEY.test(key);}
@@ -8028,11 +8191,12 @@
   function bracerGlyph(key){
     const id=bracerRunId(key);
     if(id==='record_toggle'&&captureState().recording)return 'record_stop';  // recording: the button stops it
-    return id?BRACER_RUN[id]?.[1]||'terminal':WRIST_GLYPHS[key]||'settings';
+    if(id)return BRACER_RUN[id]?id:'command';
+    return BRACER_QUICK[key]?key:'module:'+key;
   }
   function bracerTip(key){
     const id=bracerRunId(key);if(!id)return BRACER_QUICK[key]||'';
-    return BRACER_RUN[id]?.[2]||'Runs '+bracerName(key)+' on the Frame.';
+    return BRACER_RUN[id]?.[1]||'Runs '+bracerName(key)+' on the Frame.';
   }
   // The rail's order: the saved one, then any module added since (PANEL_MODULES, 04-requests.js).
   function panelModuleOrder(){
@@ -8454,7 +8618,7 @@
       const keyboard = id === 'customization' && !customizationOn;
       if (!(PANEL_MODULE_INFO[id].enabled() || (keyboard && keyboardSettings().takeover))) continue;
       const active = id === 'home' ? APP_PAGES.includes(page) : page === id, live = id === 'capture' && recording;
-      const tab = iconAction(keyboard ? 'keyboard' : 'module:' + id,
+      const tab = iconAction(keyboard ? 'keyboard_settings' : 'module:' + id,
         keyboard ? 'Keyboard' : live ? 'Capture: recording' : PANEL_MODULE_INFO[id].label, () => {
           if (collapseIfOpen(active)) return;
           if (id === 'home') { appPickerOpen = false; locationOpen = false; }
@@ -8468,7 +8632,7 @@
     const canDock = !!native || !!snapshot?.panel_attachment;
     const dockAvailable = !!native || !!snapshot?.panel_attachment?.available;
     const attached = native ? !!native.attached : !!snapshot?.panel_attachment?.attached;
-    const dockTab = canDock ? iconAction('attach', !dockAvailable ?
+    const dockTab = canDock ? iconAction('dock_panel', !dockAvailable ?
       'Dock is unavailable while the dashboard fallback is in use' : attached ?
       'Detach from the active window' : 'Dock beside the active window', async () => {
         if (native) native.attach(!attached);
@@ -8509,7 +8673,7 @@
     if (diagnosticsTimeElement) header.classList.add('fw-diagnostics-head');
     const appPage = APP_PAGES.includes(page);
     const back = appPage && page !== 'home' ? iconAction('back', 'Back to Apps', () => { page = 'home'; render(); }, '', 'tab') : null;
-    const add = iconAction('plus', 'Add app or folder', () => { page = 'add'; addMode = 'app'; addChoice = ''; addName = ''; addIcon = null; resetIconPicker(); error = ''; appPickerOpen = false; locationOpen = false; render(); }, 'fw-tab' + (page === 'add' ? ' fw-active' : ''), 'tab');
+    const add = iconAction('add', 'Add app or folder', () => { page = 'add'; addMode = 'app'; addChoice = ''; addName = ''; addIcon = null; resetIconPicker(); error = ''; appPickerOpen = false; locationOpen = false; render(); }, 'fw-tab' + (page === 'add' ? ' fw-active' : ''), 'tab');
     const close = iconAction('close', 'Close ' + title.textContent + ' module', () => {
       leavePage();
       slidePanel(false, () => { setModuleClosed(true); render(); });
@@ -8731,10 +8895,6 @@
   // The wrist's arm buttons: for each module asked for, whether it is enabled and its rail icon
   // as a standalone SVG in the theme's colours (its face left as FWSURFACE for the helper to
   // colour per look).
-  const WRIST_GLYPHS = {
-    ...Object.fromEntries(Object.keys(MODULE_ARTWORK).map(kind => [kind.slice('module:'.length), kind])),
-    bracer_lock:'lock', bracer_home:'reset', panel_toggle:'apps',
-  };
   const WRIST_ENABLED = {accessibility:() => true,
     ...Object.fromEntries(PANEL_MODULES.map(id => [id, PANEL_MODULE_INFO[id].enabled])), manage:() => true};
   // The helper asks every few seconds; the icons are only drawn again when something they show

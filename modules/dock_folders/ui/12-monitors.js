@@ -459,7 +459,7 @@
           controls:[removed?action('Restore',()=>screenAction('restore',{value:d.source}),'fw-compact-action',screensBusy):
             d.source&&primaryStar(false,d.name,'monitor',()=>screenAction('primary',{value:d.source}),screensBusy)]});
       }
-      const add = iconAction('plus','Add Virtual Monitor',()=>screenAction('virtual_add'));
+      const add = iconAction('add','Add Virtual Monitor',()=>screenAction('virtual_add'));
       add.disabled = screensBusy||pending||connected&&(!features.multiple_virtual||!streaming)||
         virtuals>=8||virtuals+monitors.filter(s=>kindOf(s)!=='virtual').length>=8;
       const choose = action(windows?'Restore Removed Monitors':'Choose Monitors…',()=>screenAction('select'),'',screensBusy);

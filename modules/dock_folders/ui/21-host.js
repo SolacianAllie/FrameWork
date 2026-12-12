@@ -122,10 +122,6 @@
   // The wrist's arm buttons: for each module asked for, whether it is enabled and its rail icon
   // as a standalone SVG in the theme's colours (its face left as FWSURFACE for the helper to
   // colour per look).
-  const WRIST_GLYPHS = {
-    ...Object.fromEntries(Object.keys(MODULE_ARTWORK).map(kind => [kind.slice('module:'.length), kind])),
-    bracer_lock:'lock', bracer_home:'reset', panel_toggle:'apps',
-  };
   const WRIST_ENABLED = {accessibility:() => true,
     ...Object.fromEntries(PANEL_MODULES.map(id => [id, PANEL_MODULE_INFO[id].enabled])), manage:() => true};
   // The helper asks every few seconds; the icons are only drawn again when something they show

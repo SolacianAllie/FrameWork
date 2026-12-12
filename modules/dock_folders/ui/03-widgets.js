@@ -144,18 +144,18 @@
     for (const child of tree[2]) add(svg, child);
     return svg;
   }
-  // Small icons drawn without the octagon frame, for Control Strip chips.
-  const PLAIN_GLYPHS = new Set(['plug', 'plug_bolt', 'plug_check', 'battery', 'chevron_up', 'chevron_down', 'alert']);
-  // `shapes` draws SteamVR's own 36x36 icon (filled paths) inside the octagon frame instead of
-  // a FrameWork drawing; `fill` is its colour, FrameWork's gradient by default.
-  function glyph(kind, shapes = null, fill = '') {
+  // An icon from ICONS (02-icons.js), by the feature's name there, in its octagon frame. `shapes`
+  // draws SteamVR's own 36x36 icon (filled paths) inside the frame instead of FrameWork's drawing;
+  // `fill` is its colour, FrameWork's gradient by default.
+  function glyph(name, shapes = null, fill = '') {
+    const kind = iconDrawing(name);
     const id = 'fw-glyph-' + ++glyphSequence;
     const svg = svgNode('svg', {viewBox:'0 0 64 64',class:'fw-symbol','aria-hidden':'true'});
     const gradient = svgNode('linearGradient', {id,x1:'0%',y1:'0%',x2:'100%',y2:'100%'});
     append(gradient, svgNode('stop', {offset:'0%','stop-color':'var(--fw-accent-blue)'}),
       svgNode('stop', {offset:'100%','stop-color':'var(--fw-accent)'}));
     svg.appendChild(append(svgNode('defs'), gradient));
-    if (kind !== 'trash' && !PLAIN_GLYPHS.has(kind)) svg.appendChild(svgNode('path',
+    if (!PLAIN_DRAWINGS.has(kind)) svg.appendChild(svgNode('path',
       {d:'M20 3H44L61 20V44L44 61H20L3 44V20Z',fill:'var(--fw-surface)',
         stroke:`url(#${id})`,'stroke-width':'3'}));
     const artwork = MODULE_ARTWORK[kind];
@@ -163,91 +163,6 @@
       svg.appendChild(drawIcon(svgNode('g'), artwork));
       return svg;
     }
-    const target = kind === 'apps'
-      ? svg.appendChild(svgNode('g', {transform:'translate(7.7 7.7) scale(0.76)'})) : svg;
-    const paths = {
-      lock:'M24 29V24a8 8 0 0 1 16 0v5 M22 29h20v17H22z M32 36v5',
-      unlock:'M24 29V24a8 8 0 0 1 15-4 M22 29h20v17H22z M32 36v5',
-      move:'M32 16v32 M16 32h32 M26 22l6-6 6 6 M26 42l6 6 6-6 M22 26l-6 6 6 6 M42 26l6 6-6 6',
-      reset:'M20 28a14 14 0 1 1 0 12 M20 18v10h10',
-      plus:'M32 20v24 M20 32h24',
-      refresh:'M45 26a14 14 0 1 0 1 10 M46 15v11H35',
-      close:'M23 23l18 18 M41 23L23 41',
-      attach:'M20 20v24 M45 32H26 M33 25l-7 7 7 7',
-      clock:'M32 14a18 18 0 1 1 0 36a18 18 0 1 1 0-36 M32 22v10l7 5',
-      battery_card:'M17 24h27v16H17z M44 29h4v6h-4 M21 28h11v8H21z',
-      // The Panel's dock (an arrow into a side) turned to point down: the Command Bar onto the Panel.
-      dock_bar:'M20 44h24 M32 19v19 M25 31l7 7 7-7',
-      back:'M39 21L27 32l12 11',
-      trash:'M20 20h24 M25 20l2 31h10l2-31 M28 16h8 M30 26v18 M34 26v18',
-      apps:'M17 17h12v12H17z M35 17h12v12H35z M17 35h12v12H17z M35 35h12v12H35z',
-      pencil:'M18 46l3-11 19-19 8 8-19 19z M37 19l8 8 M21 35l8 8',
-      bluetooth:'M22 23l20 18-10 9V14l10 9-20 18',
-      keyboard:'M14 22h36v20H14z M20 28h2 M27 28h2 M34 28h2 M41 28h2 M22 36h20',
-      mouse:'M22 26a10 10 0 0 1 20 0v12a10 10 0 0 1-20 0z M32 16v10',
-      gamepad:'M18 26h28l5 15a4 4 0 0 1-7 3l-5-6H25l-5 6a4 4 0 0 1-7-3z M24 30v6 M21 33h6 M40 31h1 M44 34h1',
-      headphones:'M18 40v-6a14 14 0 0 1 28 0v6 M16 38h6v10h-6z M42 38h6v10h-6z',
-      speaker:'M18 27h7l10-8v26l-10-8h-7z M41 25a10 10 0 0 1 0 14',
-      phone:'M24 14h16v36H24z M30 45h4',
-      computer:'M15 18h34v22H15z M26 46h12 M32 40v6',
-      search:'M39 28a11 11 0 1 1-22 0a11 11 0 1 1 22 0z M36 36l11 11',
-      wifi:'M14 29a26 26 0 0 1 36 0 M20 36a17 17 0 0 1 24 0 M26 43a8 8 0 0 1 12 0 M32 49v.5',
-      airplane:'M32 13c2 0 3 2 3 5v9l14 8v4l-14-4v8l5 4v3l-8-2-8 2v-3l5-4v-8l-14 4v-4l14-8v-9c0-3 1-5 3-5z',
-      room_view:'M15 22v-6h8 M41 16h8v6 M49 42v6h-8 M23 48h-8v-6 M19 32s5-8 13-8 13 8 13 8-5 8-13 8-13-8-13-8z M32 29.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z',
-      playspace:'M11 47l9-13h24l9 13z M32 17a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M32 25v13 M26 31h12',
-      pin:'M32 51s-13-13-13-23a13 13 0 0 1 26 0c0 10-13 23-13 23z M32 24a4 4 0 1 1 0 8a4 4 0 1 1 0-8z',
-      stream_pc:'M16 19h32v21H16z M26 46h12 M32 40v6 M25 31a10 10 0 0 1 14 0 M29 35a4 4 0 0 1 6 0',
-      plug:'M26 12v11 M38 12v11 M21 23h22v8a11 11 0 0 1-22 0z M32 42v10',
-      plug_bolt:'M12 14v10 M24 14v10 M8 24h20v7a10 10 0 0 1-20 0z M18 41v11 M50 12L38 33h10l-5 19 14-24H46z',
-      plug_check:'M12 14v10 M24 14v10 M8 24h20v7a10 10 0 0 1-20 0z M18 41v11 M36 34l7 8 14-18',
-      remove:'M22 24h20 M25 24l1.6 23h10.8l1.6-23 M29 19h6 M30 30v11 M34 30v11',
-      save:'M18 17h22l7 7v23H18z M25 17v9h13v-9 M25 47V37h14v10',
-      eye:'M12 32s8-12 20-12 20 12 20 12-8 12-20 12-20-12-20-12z M32 26.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11z',
-      speaker_off:'M18 27h7l10-8v26l-10-8h-7z M14 50L48 14',
-      microphone:'M26 19a6 6 0 0 1 12 0v12a6 6 0 0 1-12 0z M20 30a12 12 0 0 0 24 0 M32 42v7 M26 49h12',
-      microphone_off:'M26 19a6 6 0 0 1 12 0v12a6 6 0 0 1-12 0z M20 30a12 12 0 0 0 24 0 M32 42v7 M26 49h12 M16 49L48 15',
-      bell:'M32 14a3 3 0 0 1 3 3v1.5a11 11 0 0 1 8 10.5v7l4 5v2H17v-2l4-5v-7a11 11 0 0 1 8-10.5V17a3 3 0 0 1 3-3z M28 46a4 4 0 0 0 8 0',
-      check:'M20 33l8 8 16-17',
-      star:'M32 14l5.3 11.3 12.4 1.5-9.1 8.6 2.4 12.3L32 41.6l-11 6.1 2.4-12.3-9.1-8.6 12.4-1.5z',
-      gift:'M17 26h30v8H17z M19 34h26v13H19z M32 26v21 M32 26c-4-8-12-6-9-1 M32 26c4-8 12-6 9-1',
-      friend:'M32 17a7 7 0 1 1 0 14a7 7 0 1 1 0-14z M19 47a13 13 0 0 1 26 0',
-      family:'M25 19a5 5 0 1 1 0 10a5 5 0 1 1 0-10z M40 21a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M15 45a10 10 0 0 1 20 0 M33 45a8 8 0 0 1 16 0',
-      sale:'M17 31V17h14l17 17-14 14z M24 24h.5',
-      comment:'M16 18h32v20H30l-8 7v-7h-6z',
-      trade:'M18 26h26 M38 20l6 6-6 6 M46 40H20 M26 34l-6 6 6 6',
-      clip:'M16 20h32v24H16z M16 27h32 M22 20l4 7 M32 20l4 7 M42 20l4 7',
-      item:'M18 25l14-7 14 7v16l-14 7-14-7z M18 25l14 7 14-7 M32 32v16',
-      battery:'M10 22h38v20H10z M48 28h5v8h-5',
-      chevron_up:'M20 38l12-12 12 12',
-      chevron_down:'M20 26l12 12 12-12',
-      alert:'M32 12l22 38H10z M32 26v12 M32 44v1',
-      vr_headset:'M14 24h36a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H40l-4-6h-8l-4 6H14a4 4 0 0 1-4-4V28a4 4 0 0 1 4-4z',
-      vr_controller:'M21 23a11 11 0 1 1 22 0 M28 26h8v20a4 4 0 0 1-8 0z M31 32h2',
-      vr_tracker:'M32 17l16 8v6l-16 8-16-8v-6z M32 39v8 M24 48h16',
-      vr_base_station:'M20 15h24v24H20z M26 21h12v12H26z M32 39v8 M24 48h16',
-      haptic_vest:'M24 14l-8 6v30h32V20l-8-6-8 6z M32 20v30 M22 28h3 M39 28h3 M22 36h3 M39 36h3 M22 44h3 M39 44h3',
-      haptic_arms:'M14 25h36v14H14z M21 30v4 M28 30v4 M36 30v4 M43 30v4',
-      haptic_hands:'M24 48V31l-5-8 M24 31V17 M30 30V13 M36 30V15 M42 32V21 M24 48h16l2-16 M28 40h2 M34 40h2',
-      haptic_feet:'M26 13h10v22l11 6v7H22V23z M27 42h2 M34 42h2 M41 42h2',
-      haptic_face:'M14 26h36v9a7 7 0 0 1-7 7H21a7 7 0 0 1-7-7z M21 34h2 M31 34h2 M41 34h2',
-      haptic_glove:'M24 48V31l-5-8 M24 31V17 M30 30V13 M36 30V15 M42 32V21 M24 48h16l2-16 M24 42h18',
-      // The Bracer's Controls actions (BRACER_RUN).
-      play_pause:'M18 21v22l15-11z M40 21v22 M47 21v22',
-      next_track:'M16 21v22l14-11z M30 21v22l14-11z M48 21v22',
-      previous_track:'M48 21v22L34 32z M34 21v22L20 32z M16 21v22',
-      camera:'M14 23h9l3-5h12l3 5h9v23H14z M32 27a7 7 0 1 1 0 14a7 7 0 1 1 0-14z',
-      // Capture's record button: a ring with a dot to start, a square to stop.
-      record:'M32 16a16 16 0 1 1 0 32a16 16 0 1 1 0-32z M32 26a6 6 0 1 1 0 12a6 6 0 1 1 0-12z',
-      record_stop:'M32 16a16 16 0 1 1 0 32a16 16 0 1 1 0-32z M27 27h10v10H27z',
-      recenter:'M32 18a14 14 0 1 1 0 28a14 14 0 1 1 0-28z M32 29a3 3 0 1 1 0 6a3 3 0 1 1 0-6z M32 11v7 M32 46v7 M11 32h7 M46 32h7',
-      // Playspaces: Travel Mode (a car) and SteamVR's floor-height step.
-      travel:'M13 42v-9l6-12h26l6 12v9z M13 33h38 M14 42v5h7v-5 M43 42v5h7v-5 M21 37h.01 M43 37h.01',
-      floor:'M12 49h40 M32 14v26 M25 21l7-7 7 7 M25 33l7 7 7-7',
-      graph:'M15 47h34 M17 41l9-11 7 6 13-16 M40 20h6v6',
-      brightness:'M32 24a8 8 0 1 1 0 16a8 8 0 1 1 0-16z M32 13v5 M32 46v5 M13 32h5 M46 32h5 M18.6 18.6l3.5 3.5 M41.9 41.9l3.5 3.5 M45.4 18.6l-3.5 3.5 M22.1 41.9l-3.5 3.5',
-      visor:'M12 26c6-5 13-7 20-7s14 2 20 7v9c-4 6-9 8-14 8l-6-6-6 6c-5 0-10-2-14-8z',
-      terminal:'M14 18h36v28H14z M21 27l7 5-7 5 M31 39h12',
-    };
     if (kind === 'gear') {
       // A simple eight-tooth silhouette reads clearly at the header's small size.
       svg.appendChild(svgNode('path', {d:'M29 14h6l1.4 5.2 4.1 1.7 4.7-2.7 4.2 4.2-2.7 4.7 1.7 4.1L54 32v6l-5.2 1.4-1.7 4.1 2.7 4.7-4.2 4.2-4.7-2.7-4.1 1.7L35 57h-6l-1.4-5.2-4.1-1.7-4.7 2.7-4.2-4.2 2.7-4.7-1.7-4.1L10 38v-6l5.2-1.4 1.7-4.1-2.7-4.7 4.2-4.2 4.7 2.7 4.1-1.7z',
@@ -257,21 +172,21 @@
       // The dot and three arcs, lit from the inside out by signal strength.
       ['M32 49v.5', 'M26 43a8 8 0 0 1 12 0', 'M20 36a17 17 0 0 1 24 0', 'M14 29a26 26 0 0 1 36 0'].forEach((d, index) => {
         const lit = shapes.level == null || index <= shapes.level;
-        target.appendChild(svgNode('path', {d, fill:'none', stroke:lit ? `url(#${id})` : 'var(--fw-inactive)',
+        svg.appendChild(svgNode('path', {d, fill:'none', stroke:lit ? `url(#${id})` : 'var(--fw-inactive)',
           'stroke-opacity':lit ? 1 : 0.3, 'stroke-width':'4', 'stroke-linecap':'round', 'stroke-linejoin':'round'}));
       });
     } else if (kind === 'speaker' && shapes?.volume !== undefined) {
       // Volume: the speaker, then a dot and up to three waves, each larger, for the level.
       const level = volumeLevel(shapes.volume);
       ['M12 27h6l9-8v26l-9-8h-6z', 'M33 32v.5', 'M37 26a8 8 0 0 1 0 12', 'M41 21a14 14 0 0 1 0 22',
-       'M45 16a20 20 0 0 1 0 32'].slice(0, 1 + level).forEach((d, index) => target.appendChild(svgNode('path', {d,
+       'M45 16a20 20 0 0 1 0 32'].slice(0, 1 + level).forEach((d, index) => svg.appendChild(svgNode('path', {d,
         fill:'none', stroke:`url(#${id})`, 'stroke-width':'4', 'stroke-linecap':'round', 'stroke-linejoin':'round',
         ...(index ? {'data-fw-wave':index} : {})})));
     } else if (shapes?.length) {
-      const group = target.appendChild(svgNode('g', {transform:'translate(14 14)'}));
+      const group = svg.appendChild(svgNode('g', {transform:'translate(14 14)'}));
       for (const shape of shapes) group.appendChild(svgNode('path', {d:shape.d, fill:fill || `url(#${id})`,
         ...(shape.evenodd ? {'fill-rule':'evenodd','clip-rule':'evenodd'} : {})}));
-    } else if (paths[kind]) target.appendChild(svgNode('path', {d:paths[kind],fill:'none',
+    } else if (DRAWINGS[kind]) svg.appendChild(svgNode('path', {d:DRAWINGS[kind],fill:'none',
       // Stop shows only while recording: red in the artwork itself, so icons drawn outside the
       // page's styles (the Bracer's, sent to the overlay as SVG) match the Command Bar's fw-recording.
       stroke:kind === 'record_stop' ? '#ff5a5f' : `url(#${id})`,
@@ -330,14 +245,14 @@
   }
   function primaryStar(primary, name, kind, choose, disabled = false) {
     const label = primary ? name + ' is the primary ' + kind : 'Make ' + name + ' the primary ' + kind;
-    const star = iconAction('star', label, () => { if (!primary) choose(); },
+    const star = iconAction('primary', label, () => { if (!primary) choose(); },
       'fw-state fw-primary-star' + (primary ? ' fw-on' : ''));
     star.setAttribute('aria-pressed', String(primary));
     star.disabled = !!disabled;
     return star;
   }
   function eyeButton(label, click, disabled = false) {
-    const btn = iconAction('eye', label, click, 'fw-icon-eye'); btn.disabled = !!disabled; return btn;
+    const btn = iconAction('view', label, click, 'fw-icon-eye'); btn.disabled = !!disabled; return btn;
   }
   function trashButton(label, click, disabled = false, armed = false) {
     const btn = iconAction('remove', armed ? 'Tap again to confirm: ' + label : label, click,
@@ -351,7 +266,7 @@
     const label = charging ? 'Plugged in, charging' : 'Plugged in, not charging';
     const wrap = node('span', null, 'fw-power-mark'); wrap.title = label;
     wrap.setAttribute('role', 'img'); wrap.setAttribute('aria-label', label);
-    const mark = glyph(charging ? 'plug_bolt' : 'plug_check');
+    const mark = glyph(charging ? 'charging' : 'plugged');
     mark.style.width = '100%'; mark.style.height = '100%';
     wrap.appendChild(mark);
     return wrap;

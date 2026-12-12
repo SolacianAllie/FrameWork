@@ -142,9 +142,9 @@
     const lock = arrangeLock(barItemsUnlocked, 'Command Bar order', () => { barItemsUnlocked = !barItemsUnlocked; render(); });
     group('Command Bar Items', () => {
       const items = ids => ids.map(id => {
-        const [label, icon] = STRIP_ITEM_NAMES[id];
+        const label = STRIP_ITEM_NAMES[id];
         return [id, label, stripItem(id), enabled => request('set_strip_item', {item:id, enabled}),
-          {aria:`Show ${label} on the Command Bar`, data:{fwStripItem:id}, icon}];
+          {aria:`Show ${label} on the Command Bar`, data:{fwStripItem:id}, icon:id}];
       });
       block(node('div', 'Cards', 'fw-subhead'));
       arrangeGrid(items(stripOrder('cards')), barItemsUnlocked, order => request('set_strip_order', {kind:'cards', order}));
@@ -154,11 +154,10 @@
         order => request('set_strip_order', {kind:'buttons', order:withHidden(order, stripOrder('buttons'))}));
     }, lock);
   }
-  // The Command Bar's items: their names and icons (as the bar draws them).
-  const STRIP_ITEM_NAMES = {clock:['Clock', 'clock'], battery:['Battery', 'battery_card'], wifi:['Wi-Fi', 'wifi'],
-    bluetooth:['Bluetooth', 'bluetooth'], airplane:['Airplane Mode', 'airplane'], audio:['Audio', 'speaker'],
-    room_view:['Room View', 'room_view'], playspace:['Playspace', 'playspace'], streaming:['PC Streaming', 'stream_pc'],
-    record:['Record', 'record'], notifications:['Notifications', 'bell']};
+  // The Command Bar's items: their names. Each one's icon is its ICONS entry, by the same id.
+  const STRIP_ITEM_NAMES = {clock:'Clock', battery:'Battery', wifi:'Wi-Fi', bluetooth:'Bluetooth', airplane:'Airplane Mode',
+    audio:'Audio', room_view:'Room View', playspace:'Playspace', streaming:'PC Streaming', record:'Record',
+    notifications:'Notifications'};
   function renderBarDocking(native) {
     group('Docking', () => {
       gapSetting('bar_gap', 'Command Bar Gap');
@@ -620,10 +619,9 @@
         text(right, ph / 2, percent >= 0 ? percent + '%' : none, ph * 0.36, {'text-anchor':'end', fill:'var(--fw-accent)'});
         battery(right - ph * 1.65, ph * 0.34, ph * 0.5, ph * 0.32, percent);
       }
-      const glyphs = {wifi:'wifi', bluetooth:'bluetooth', airplane:'airplane', audio:'speaker', room_view:'room_view',
-        playspace:'playspace', record:'record', notifications:'bell'};
-      const kinds = stripOrder('buttons').filter(key => glyphs[key] && stripItem(key) && (key !== 'record' || recordingEnabled()))
-        .map(key => glyphs[key]);
+      // Its buttons' icons (PC Streaming's is Steam's own, left out here).
+      const drawn = ['wifi', 'bluetooth', 'airplane', 'audio', 'room_view', 'playspace', 'record', 'notifications'];
+      const kinds = stripOrder('buttons').filter(key => drawn.includes(key) && stripItem(key) && (key !== 'record' || recordingEnabled()));
       const size = ph * 0.66, from = time ? ph * 0.4 + time.length * ph * 0.25 : ph * 0.3;
       const room = (stripItem('battery') ? right - ph * 1.9 : right) - from;
       const shown = kinds.slice(0, Math.max(0, Math.floor(room / (size * 1.12))));
