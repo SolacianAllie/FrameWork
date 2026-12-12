@@ -1612,7 +1612,8 @@
   }
   // A setting that is on or off: the usual slider switch at the row's right.
   const switchChanges = new Map();
-  function switchSetting(label, checked, apply, {hint = '', disabled = false, aria = label, locked = false, data = {}, icon = '', indicator = false} = {}) {
+  function switchSetting(label, checked, apply, {hint = '', disabled = false, aria = label, locked = false, data = {}, icon = '', indicator = false,
+    why = ''} = {}) {
     const target = page === 'screens' ? screensSelected : page === 'bracer' ? bracerSelection : '';
     const key = page + ':' + target + ':' + aria;
     const toggle = switchInput(checked, aria);
@@ -1688,7 +1689,7 @@
         }
       }
     });
-    const row = setting(label, [status, toggle], hint, {label:true, locked,
+    const row = setting(label, [status, toggle], hint, {label:true, locked, why,
       cls:dot ? 'fw-switch-row fw-module-toggle' : 'fw-switch-row', icon});
     if (dot) {
       const title = row.children[0].children[0];
@@ -5826,8 +5827,9 @@
         {hint:'The headset keyboard types on your PC.'});
       if (pc.available) {
         switchSetting('PC Keyboard to Frame', pc.to_frame, on => pcKeyboardRequest('pc_keyboard_switch', {on}),
-          {hint:pc.streaming ? `Your PC’s keyboard types here. ${pc.hotkey || 'Its hotkey'} on the PC gives it back.`
-            : 'While streaming from your PC.', disabled:!pc.streaming && !pc.to_frame});
+          {hint:pc.streaming ? `Your PC’s keyboard types here. ${pc.hotkey || 'Its hotkey'} on the PC gives it back. ` +
+            'Clicking a text field on the PC opens Type on PC.' : 'While streaming from your PC.',
+          disabled:!pc.streaming && !pc.to_frame, why:pc.text_fields_reason || ''});
         switchSetting('Keep on Frame', pc.keep, keep => pcKeyboardRequest('pc_keyboard_keep', {keep}),
           {hint:'Stays here through breaks until you give it back.'});
       }

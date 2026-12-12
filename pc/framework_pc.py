@@ -49,6 +49,7 @@ import storage  # noqa: E402
 import stream_budget  # noqa: E402
 import vrsettings  # noqa: E402
 key_passthrough = None if hostos.WINDOWS else __import__('key_passthrough')  # evdev: Linux only
+text_fields = None if hostos.WINDOWS else __import__('text_fields')  # AT-SPI: Linux only
 
 VERSION = '1.2.1'
 PORT = int(os.environ.get('FRAMEWORK_PC_PORT', '47621'))
@@ -858,13 +859,15 @@ class Service:
         self.audio_mirror = None if hostos.WINDOWS else audio_mirror.AudioMirror(Path(state) / 'audio_mirror.json')
         self.audio_mirror_at = 0.
         self.keys = key_passthrough.KeyPassthrough(Path(state) / 'keyboard.json') if key_passthrough else None
+        # A text field focused here while the keyboard is the Frame's opens its keyboard typing here.
+        self.text_fields = text_fields.TextFields(state, self.keys.text_field) if self.keys else None
 
     def keyboard_status(self):
         """Keyboard to Frame: this PC's keyboard typing on the Frame while streaming, switched from the headset."""
         if self.keys is None:
             return {'available': False, 'enabled': False, 'on': False, 'hotkey': '', 'listening': False,
                     'keyboards': 0, 'reason': 'Keyboard to Frame is for Linux PCs for now'}
-        return self.keys.public()
+        return {**self.keys.public(), 'text_fields': self.text_fields.public()}
 
     def audio_mirror_status(self):
         """Mirror Audio: {'on', 'active', 'speakers', 'reason'}, and on Linux the Mirror Device: 'device'
@@ -1062,9 +1065,9 @@ class Service:
 
     @route('POST /keyboard/events')
     def _keyboard_events(self, body):
-        if set(body) != {'after', 'on', 'wait'}:
+        if not {'after', 'on', 'wait'} <= set(body) <= {'after', 'on', 'wait', 'field'}:
             raise ValueError('Invalid keyboard request')
-        return self._keys().events(body['after'], body['on'], body['wait'])
+        return self._keys().events(body['after'], body['on'], body['wait'], body.get('field'))
 
     @route('POST /keyboard/switch')  # from the headset: a controller or a Bracer button
     def _keyboard_switch(self, body):
@@ -1174,7 +1177,9 @@ class Service:
         try:
             while not stop.is_set():
                 self.keys.step()
+                self.text_fields.want(self.keys.watching_fields())
         finally:
+            self.text_fields.close()
             self.keys.close()
 
     def held_loop(self, stop):

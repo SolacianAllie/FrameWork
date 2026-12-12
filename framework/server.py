@@ -157,7 +157,7 @@ class FrameWork(MonitorDockMixin, *MIXINS):
         self.playspaces = Playspaces(self)  # named SteamVR playspaces and Travel Mode
         # Keyboard to Frame: the paired PC's keyboard typing here while streaming from it.
         self.pc_keys = PcKeys(lambda *args: self.pc.call(*args),
-                              lambda: self.health.streaming is True and self.pc.paired())
+                              lambda: self.health.streaming is True and self.pc.paired(), text_field=self.pc_text_field)
         self.recordings = RecordingCopier(self.pc, self.store.path.parent / 'recordings_sent.json',
                                           self.recording_copy_settings)
         self.pc_stuck = False  # last PC Desktop capture verdict, for the Tweaks badge
@@ -935,7 +935,19 @@ class FrameWork(MonitorDockMixin, *MIXINS):
         return {'paired': True, 'type_on_pc': self.framework_keyboard.mode == 'desktop',
                 'streaming': self.pc_keys.streaming(), 'to_frame': keyboard.get('on') is True or self.pc_keys.on,
                 'available': keyboard.get('available') is True and keyboard.get('enabled') is not False,
-                'keep': keyboard.get('keep') is True, 'hotkey': str(keyboard.get('hotkey') or '')}
+                'keep': keyboard.get('keep') is True, 'hotkey': str(keyboard.get('hotkey') or ''),
+                # Why a text field focused on the PC cannot open the keyboard (the PC's text field watcher).
+                'text_fields_reason': str((keyboard.get('text_fields') or {}).get('reason') or '')[:200]}
+
+    async def pc_text_field(self):
+        """A text field focused on the PC while its keyboard is here: the keyboard opens, typing there."""
+        if self.framework_keyboard.mode == 'desktop':
+            return  # already open, typing on the PC
+        try:
+            await self.rpc('main', {'action': 'desktop_keyboard', 'arg': {'on': True}})
+            LOG.info('PC text field focused: the keyboard opened typing on the PC')
+        except (ValueError, ConnectionError, LookupError) as exc:
+            LOG.info('PC text field focused, keyboard not opened: %s', exc)
 
     def keep_pc_keyboard(self, reply):
         """The PC's answer to a keyboard switch or setting: its keyboard status."""

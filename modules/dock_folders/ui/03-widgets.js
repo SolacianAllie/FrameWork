@@ -511,7 +511,8 @@
   }
   // A setting that is on or off: the usual slider switch at the row's right.
   const switchChanges = new Map();
-  function switchSetting(label, checked, apply, {hint = '', disabled = false, aria = label, locked = false, data = {}, icon = '', indicator = false} = {}) {
+  function switchSetting(label, checked, apply, {hint = '', disabled = false, aria = label, locked = false, data = {}, icon = '', indicator = false,
+    why = ''} = {}) {
     const target = page === 'screens' ? screensSelected : page === 'bracer' ? bracerSelection : '';
     const key = page + ':' + target + ':' + aria;
     const toggle = switchInput(checked, aria);
@@ -587,7 +588,7 @@
         }
       }
     });
-    const row = setting(label, [status, toggle], hint, {label:true, locked,
+    const row = setting(label, [status, toggle], hint, {label:true, locked, why,
       cls:dot ? 'fw-switch-row fw-module-toggle' : 'fw-switch-row', icon});
     if (dot) {
       const title = row.children[0].children[0];

@@ -693,8 +693,9 @@
         {hint:'The headset keyboard types on your PC.'});
       if (pc.available) {
         switchSetting('PC Keyboard to Frame', pc.to_frame, on => pcKeyboardRequest('pc_keyboard_switch', {on}),
-          {hint:pc.streaming ? `Your PC’s keyboard types here. ${pc.hotkey || 'Its hotkey'} on the PC gives it back.`
-            : 'While streaming from your PC.', disabled:!pc.streaming && !pc.to_frame});
+          {hint:pc.streaming ? `Your PC’s keyboard types here. ${pc.hotkey || 'Its hotkey'} on the PC gives it back. ` +
+            'Clicking a text field on the PC opens Type on PC.' : 'While streaming from your PC.',
+          disabled:!pc.streaming && !pc.to_frame, why:pc.text_fields_reason || ''});
         switchSetting('Keep on Frame', pc.keep, keep => pcKeyboardRequest('pc_keyboard_keep', {keep}),
           {hint:'Stays here through breaks until you give it back.'});
       }

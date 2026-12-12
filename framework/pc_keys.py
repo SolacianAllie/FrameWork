@@ -6,6 +6,11 @@ and types them on a keyboard of its own: a uinput device ("FrameWork PC Keyboard
 hands its keyboard over and removed when it takes it back, so it is seen as a keyboard plugged into
 the Frame (Steam's fields, the Frame's desktop). Every key still down is let go whenever the link
 ends. /dev/uinput is the `input` group's, which the steamos user is in: nothing on the Frame changes.
+
+While the PC's keyboard is here, a text field focused on the PC (clicked with a controller) opens the
+Frame's keyboard typing on the PC: the PC's answers count them (`field`), and `text_field()` (from
+the service) runs for each new one. The poll asks with `field` only once the PC has answered with
+one (older companions refuse the key).
 """
 import asyncio
 import fcntl
@@ -80,17 +85,19 @@ class PcKeys:
     """Collects the PC's keys while streaming from it; `streaming()` and `call(method, path, body)`
     come from the service."""
 
-    def __init__(self, call, streaming, keyboard=None):
-        self.call, self.streaming = call, streaming
+    def __init__(self, call, streaming, keyboard=None, text_field=None):
+        self.call, self.streaming, self.text_field = call, streaming, text_field
         self.keyboard = keyboard or VirtualKeyboard()
         self.after, self.on = 0, False
+        self.field = None  # the PC's count of text fields focused, once it sends one
         self.error = ''
 
     def status(self):
         return {'on': self.on, 'error': self.error}
 
     def apply(self, reply):
-        """One answer from the PC: its keys typed, the keyboard made or removed with its switch."""
+        """One answer from the PC: its keys typed, the keyboard made or removed with its switch.
+        True when a text field was focused on the PC since the last answer (while its keyboard is here)."""
         if not isinstance(reply, dict) or type(reply.get('on')) is not bool or \
                 isinstance(reply.get('next'), bool) or not isinstance(reply.get('next'), int):
             raise ValueError('Invalid keyboard reply')
@@ -105,10 +112,17 @@ class PcKeys:
         if self.on and not reply['on']:
             self.keyboard.close()
         self.on = reply['on']
+        field = reply.get('field')
+        if isinstance(field, bool) or not isinstance(field, int):
+            return False
+        focused = self.field is not None and field != self.field and self.on
+        self.field = field
+        return focused
 
     def end(self):
         self.keyboard.close()
         self.on = False
+        self.field = None  # asked again without it: the PC may have been updated or replaced
 
     async def run(self, stop):
         while not stop.is_set():
@@ -117,10 +131,14 @@ class PcKeys:
                 await asyncio.sleep(IDLE)
                 continue
             try:
-                reply = await asyncio.to_thread(self.call, 'POST', '/keyboard/events',
-                                                {'after': self.after, 'on': self.on, 'wait': WAIT})
-                self.apply(reply)
+                body = {'after': self.after, 'on': self.on, 'wait': WAIT}
+                if self.field is not None:
+                    body['field'] = self.field
+                reply = await asyncio.to_thread(self.call, 'POST', '/keyboard/events', body)
+                focused = self.apply(reply)
                 self.error = ''
+                if focused and self.text_field:
+                    await self.text_field()
             except (ConnectionError, LookupError, OSError, ValueError) as exc:
                 # Not reached, an older companion, or a Windows PC: let go and look again later.
                 if self.error != str(exc)[:200]:

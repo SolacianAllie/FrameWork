@@ -105,7 +105,7 @@ class PassthroughTests(unittest.TestCase):
         keys.events(0, False, 0)
         self.assertTrue(keys.switch(True)['on'])
         self.assertEqual(self.grabs, [1])
-        self.assertEqual(keys.events(0, False, 0), {'on': True, 'next': 0, 'reset': False, 'events': []})
+        self.assertEqual(keys.events(0, False, 0), {'on': True, 'next': 0, 'reset': False, 'events': [], 'field': 0})
         # Typing: each key down and up, in order; repeats are left to the Frame.
         self.press((A, 1), (A, 2), (A, 0))
         self.assertEqual(keys.events(0, True, 0)['events'], [[1, A, 1], [2, A, 0]])
@@ -175,6 +175,25 @@ class PassthroughTests(unittest.TestCase):
         again = key_passthrough.KeyPassthrough(Path(self.tmp.name) / 'keyboard.json', find=lambda: [self.reader_path])
         self.assertTrue(again.keep)
 
+    def test_a_text_field_focused_on_the_pc_is_told_to_the_frame_while_it_has_the_keyboard(self):
+        keys = self.keys
+        keys.events(0, False, 0)
+        keys.text_field()  # the keyboard is the PC's: not the Frame's business
+        self.assertFalse(keys.watching_fields())
+        self.assertEqual(keys.events(0, False, 0)['field'], 0)
+        keys.switch(True)
+        self.assertTrue(keys.watching_fields())
+        keys.text_field()
+        # The Frame's poll that knew of none is answered at once (a long wait would come back by the clock).
+        self.assertEqual(keys.events(0, True, 2, field=0)['field'], 1)
+        self.assertEqual(keys.events(0, True, 0, field=1)['field'], 1)
+        for bad in ('1', True, 1.5):
+            with self.assertRaises(ValueError):
+                keys.events(0, True, 0, field=bad)
+        # The Frame gone quiet: no longer watched.
+        self.clock.now += key_passthrough.LISTENING + 1
+        self.assertFalse(keys.watching_fields())
+
     def test_settings_are_kept_and_off_refuses(self):
         self.assertEqual(self.keys.configure({'hotkey': 'Meta+F5'})['hotkey'], 'Meta+F5')
         self.assertFalse(self.keys.configure({'enabled': False})['enabled'])
@@ -214,6 +233,34 @@ class FrameKeyboardTests(unittest.TestCase):
             self.assertIsNone(board.fd)
             with self.assertRaises(ValueError):
                 keys.apply({'on': 'yes', 'next': 1})
+
+    def test_a_text_field_focused_on_the_pc_opens_the_keyboard_typing_there(self):
+        import asyncio
+        board = mock.Mock()
+        replies = [{'on': True, 'next': 0, 'events': [], 'field': 4},   # the first count: only learnt
+                   {'on': True, 'next': 0, 'events': [], 'field': 5},   # a field focused
+                   {'on': True, 'next': 0, 'events': [], 'field': 5},
+                   {'on': False, 'next': 0, 'events': [], 'field': 6}]  # handed back meanwhile: nothing
+        bodies, opened = [], []
+        stop = asyncio.Event()
+
+        def call(method, path, body):
+            bodies.append(dict(body))
+            if len(bodies) == len(replies):
+                stop.set()
+            return replies[len(bodies) - 1]
+
+        async def text_field():
+            opened.append(len(bodies))
+        keys = pc_keys.PcKeys(call=call, streaming=lambda: True, keyboard=board, text_field=text_field)
+        asyncio.run(keys.run(stop))
+        self.assertEqual(opened, [2])
+        self.assertNotIn('field', bodies[0], 'a companion before text fields refuses the key')
+        self.assertEqual([b.get('field') for b in bodies[1:]], [4, 5, 5])
+        # An older companion's answer (no count): nothing opens, and it is never asked with one.
+        keys = pc_keys.PcKeys(call=None, streaming=lambda: True, keyboard=board)
+        self.assertFalse(keys.apply({'on': True, 'next': 0}))
+        self.assertIsNone(keys.field)
 
 
 if __name__ == '__main__':

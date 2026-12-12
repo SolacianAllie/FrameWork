@@ -12,6 +12,10 @@ unless Keep on Frame is set: then they stay the Frame's until the action or the 
 typed while the Frame is away is dropped, not sent later. Nothing read is kept beyond the queue the
 Frame empties. Off (the PC App's setting), the Frame's request is refused.
 
+While the keyboards are the Frame's, a text field focused on this PC (text_fields.py) counts up
+`field`, which the long poll answers at once: the Frame opens its keyboard typing here (Type on PC).
+The Frame asks with `field` once it has seen one in an answer (companions before it refuse the key).
+
 Standard library only."""
 import fcntl
 import os
@@ -99,6 +103,7 @@ class KeyPassthrough:
         self.on = False          # the keyboards go to the Frame
         self.want = None         # True/False: switch once every key is up
         self.queue, self.seq = deque(maxlen=QUEUE), 0
+        self.field = 0           # text fields focused on the PC while the keyboards are the Frame's
         self.polled = None       # when the Frame last collected
         self.held = set()        # keys down on the PC's keyboards
         self.sent = set()        # keys the Frame has been told are down
@@ -165,21 +170,36 @@ class KeyPassthrough:
     def listening(self):
         return self.polled is not None and self.clock() - self.polled < LISTENING
 
-    def events(self, after, on, wait):
+    def events(self, after, on, wait, field=None):
         """The Frame's long poll: key events after `after`, at once when there are some or when
-        `on` (what the Frame thinks) is out of date, else within `wait` seconds."""
+        `on` or `field` (what the Frame knows) is out of date, else within `wait` seconds."""
         if isinstance(after, bool) or not isinstance(after, int) or type(on) is not bool or \
-                isinstance(wait, bool) or not isinstance(wait, (int, float)):
+                isinstance(wait, bool) or not isinstance(wait, (int, float)) or \
+                (field is not None and (isinstance(field, bool) or not isinstance(field, int))):
             raise ValueError('Invalid keyboard request')
         deadline = self.clock() + max(0.0, min(float(wait), MAX_WAIT))
         with self.cond:
             self.polled = self.clock()
-            while self.seq <= after and self.on == on and (left := deadline - self.clock()) > 0:
+            while self.seq <= after and self.on == on and field in (None, self.field) and \
+                    (left := deadline - self.clock()) > 0:
                 self.cond.wait(left)
                 self.polled = self.clock()
             first = self.queue[0][0] if self.queue else self.seq + 1
             return {'on': self.on, 'next': self.seq, 'reset': after + 1 < first and after < self.seq,
-                    'events': [[seq, code, value] for seq, code, value in self.queue if seq > after]}
+                    'events': [[seq, code, value] for seq, code, value in self.queue if seq > after],
+                    'field': self.field}
+
+    def text_field(self):
+        """A text field was focused on this PC (text_fields.py): told to the Frame while it has the keyboards."""
+        with self.cond:
+            if self.on:
+                self.field += 1
+                self.cond.notify_all()
+
+    def watching_fields(self):
+        """Whether text fields are watched now: the keyboards are the Frame's and it is listening."""
+        with self.cond:
+            return self.on and self.listening()
 
     # ---- the keyboards -------------------------------------------------------------------
     def step(self, timeout=0.5):

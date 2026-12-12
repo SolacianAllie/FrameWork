@@ -225,7 +225,7 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
         self.app.health.streaming = True
         status = await self.app.rpc('main', {'action': 'pc_keyboard_status'})
         self.assertEqual(status, {'paired': True, 'type_on_pc': False, 'streaming': True, 'to_frame': False,
-                                  'available': True, 'keep': False, 'hotkey': 'Ctrl+Alt+K'})
+                                  'available': True, 'keep': False, 'hotkey': 'Ctrl+Alt+K', 'text_fields_reason': ''})
         status = await self.app.rpc('main', {'action': 'pc_keyboard_switch', 'arg': {'on': True}})
         self.assertTrue(status['to_frame'])
         status = await self.app.rpc('main', {'action': 'pc_keyboard_keep', 'arg': {'keep': True}})
@@ -234,6 +234,20 @@ class RpcTests(unittest.IsolatedAsyncioTestCase):
         for action, arg in (('pc_keyboard_switch', {'on': 'yes'}), ('pc_keyboard_keep', {}), ('pc_keyboard_keep', {'keep': 1})):
             with self.assertRaises(ValueError):
                 await self.app.rpc('main', {'action': action, 'arg': arg})
+
+    async def test_a_text_field_focused_on_the_pc_opens_the_keyboard_typing_there(self):
+        from unittest.mock import AsyncMock
+        self.assertEqual(self.app.pc_keys.text_field, self.app.pc_text_field)
+        self.app.rpc = AsyncMock(return_value=None)
+        self.app.framework_keyboard.mode = 'text'
+        await self.app.pc_text_field()
+        self.app.rpc.assert_awaited_once_with('main', {'action': 'desktop_keyboard', 'arg': {'on': True}})
+        self.app.framework_keyboard.mode = 'desktop'  # already typing on the PC: left as it is
+        await self.app.pc_text_field()
+        self.assertEqual(self.app.rpc.await_count, 1)
+        self.app.framework_keyboard.mode = 'text'
+        self.app.rpc.side_effect = ValueError('Restart SteamVR and approve desktop keyboard access')
+        await self.app.pc_text_field()  # logged, not raised into the key poll
 
     async def test_status_follows_enabled_modules_and_is_cached(self):
         status = await self.app.rpc('main', {'action': 'strip_status'})

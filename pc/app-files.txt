@@ -14,6 +14,7 @@ pc/screensctl.py
 pc/stream_budget.py
 pc/audio_mirror.py
 pc/key_passthrough.py
+pc/text_fields.py
 pc/desktop_layout.py
 # Shared with the Frame: standard-library modules that run on their own.
 framework/storage.py
