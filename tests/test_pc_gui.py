@@ -670,7 +670,9 @@ class PcGuiTests(unittest.TestCase):
         os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
         from PySide6.QtWidgets import QApplication, QWidget
         app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as root, patch('pc_gui.common.STATE_DIR', Path(root)):
+        # PAIRING_FILE is set from STATE_DIR on import: patched too, or the test reads the real one.
+        with tempfile.TemporaryDirectory() as root, patch('pc_gui.common.STATE_DIR', Path(root)), \
+                patch('pc_gui.common.PAIRING_FILE', Path(root) / 'pairing.json'):
             parent = QWidget()
             parent.frame_host = 'steamos@frame'
             dialog = FrameInstallDialog(parent)
@@ -1041,7 +1043,8 @@ class PcGuiTests(unittest.TestCase):
         app = QApplication.instance() or QApplication([])
         with self.assertRaises(ValueError):
             FrameInstallDialog(QWidget(), None, {'frame', 'pc'})  # a first install is the Frame alone
-        with tempfile.TemporaryDirectory() as root, patch('pc_gui.common.STATE_DIR', Path(root) / 'state'):
+        with tempfile.TemporaryDirectory() as root, patch('pc_gui.common.STATE_DIR', Path(root) / 'state'), \
+                patch('pc_gui.common.PAIRING_FILE', Path(root) / 'state/pairing.json'):
             (Path(root) / 'state').mkdir()
             (Path(root) / 'state/pairing.json').write_text('{}')
             (Path(root) / 'source/pc').mkdir(parents=True)

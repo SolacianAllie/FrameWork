@@ -82,12 +82,12 @@ _API = None
 
 
 def api():
-    """user32, kernel32, ole32, oleacc and the callback types, set up once."""
+    """user32, kernel32, ole32, oleaut32, oleacc and the callback types, set up once."""
     global _API
     if _API is None:
         user32 = ctypes.WinDLL('user32', use_last_error=True)
         kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
-        ole32, oleacc = ctypes.WinDLL('ole32'), ctypes.WinDLL('oleacc')
+        ole32, oleaut32, oleacc = ctypes.WinDLL('ole32'), ctypes.WinDLL('oleaut32'), ctypes.WinDLL('oleacc')
         hook_proc = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, ctypes.c_size_t, ctypes.c_ssize_t)
         event_proc = ctypes.WINFUNCTYPE(None, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_long,
                                         ctypes.c_long, ctypes.c_ulong, ctypes.c_ulong)
@@ -110,12 +110,12 @@ def api():
                 (kernel32, 'GetModuleHandleW', ctypes.c_void_p, [ctypes.c_wchar_p]),
                 (ole32, 'CoInitializeEx', ctypes.c_long, [ctypes.c_void_p, ctypes.c_ulong]),
                 (ole32, 'CoUninitialize', None, []),
-                (ole32, 'VariantClear', ctypes.c_long, [ctypes.POINTER(VARIANT)]),
+                (oleaut32, 'VariantClear', ctypes.c_long, [ctypes.POINTER(VARIANT)]),  # OLE Automation's, not ole32's
                 (oleacc, 'AccessibleObjectFromEvent', ctypes.c_long, [ctypes.c_void_p, ctypes.c_long, ctypes.c_long,
                                                                      ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(VARIANT)])):
             function = getattr(dll, name)
             function.restype, function.argtypes = restype, argtypes
-        _API = {'user32': user32, 'kernel32': kernel32, 'ole32': ole32, 'oleacc': oleacc,
+        _API = {'user32': user32, 'kernel32': kernel32, 'ole32': ole32, 'oleaut32': oleaut32, 'oleacc': oleacc,
                 'hook_proc': hook_proc, 'event_proc': event_proc}
     return _API
 
@@ -277,9 +277,9 @@ def accessible(hwnd, id_object, id_child):
             value = VARIANT()
             ok = get(table[slot])(obj, child, ctypes.byref(value)) >= 0 and value.vt == VT_I4
             found.append(value.value.lVal & 0xFFFFFFFF if ok else None)
-            windows['ole32'].VariantClear(ctypes.byref(value))
+            windows['oleaut32'].VariantClear(ctypes.byref(value))
     finally:
-        windows['ole32'].VariantClear(ctypes.byref(child))
+        windows['oleaut32'].VariantClear(ctypes.byref(child))
         ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(table[RELEASE])(obj)
     return tuple(found)
 
