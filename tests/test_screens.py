@@ -904,6 +904,7 @@ static bool getSetting(void *,const char *section,const char *key,vr::EVRSetting
   if(strcmp(section,"dashboard") || strcmp(key,"enableLTCReflections"))std::abort();*error=vr::VRSettingsError_None;return floorReflections;}
 static void setSetting(void *,const char *section,const char *key,bool value,vr::EVRSettingsError *error){
   if(strcmp(section,"dashboard") || strcmp(key,"enableLTCReflections") || value)std::abort();floorReflections=value;*error=vr::VRSettingsError_None;log("floor-reflections-disabled");}
+static long long universeFile();
 static bool poll(void *, vr::VREvent_t *event, uint32_t) {
   static bool delivered = false;
   static bool recentered = false;
@@ -911,6 +912,14 @@ static bool poll(void *, vr::VREvent_t *event, uint32_t) {
   const char *scene = getenv("FRAMEWORK_TEST_VR_SCENE");
   if (!sceneChanged && scene && access(scene, F_OK) == 0) {
     sceneChanged = true; event->eventType = vr::VREvent_SceneApplicationChanged; log("scene-changed"); return true;
+  }
+  static long long universeSeen = -1;
+  if (getenv("FRAMEWORK_TEST_UNIVERSE_FILE")) {
+    const long long now = universeFile();
+    if (universeSeen < 0) universeSeen = now;
+    else if (now > 0 && now != universeSeen) {
+      universeSeen = now; event->eventType = vr::VREvent_ChaperoneUniverseHasChanged; log("universe-changed"); return true;
+    }
   }
   const char *recenter = getenv("FRAMEWORK_TEST_VR_RECENTER");
   if (!recentered && recenter && access(recenter, F_OK) == 0) {
@@ -931,9 +940,18 @@ static void devicePoses(void *,vr::ETrackingUniverseOrigin,float,vr::TrackedDevi
   poses[0].mDeviceToAbsoluteTracking=m;poses[0].bPoseIsValid=poses[0].bDeviceIsConnected=true;
 }
 static vr::HmdMatrix34_t rawZero(void *){vr::HmdMatrix34_t m{{{1,0,0,0},{0,1,0,0},{0,0,1,0}}};return m;}
+// The universe: FRAMEWORK_TEST_UNIVERSE_FILE's number when set (a change there is a new universe,
+// see poll), else FRAMEWORK_TEST_UNIVERSE.
+static long long universeFile(){
+  const char *path=getenv("FRAMEWORK_TEST_UNIVERSE_FILE");FILE *file=path?fopen(path,"r"):nullptr;long long value=-1;
+  if(file){if(fscanf(file,"%lld",&value)!=1)value=-1;fclose(file);}
+  return value;
+}
 static uint64_t universe(void *,vr::TrackedDeviceIndex_t,vr::ETrackedDeviceProperty property,vr::ETrackedPropertyError *error){
   if(error)*error=vr::TrackedProp_Success;const char *value=getenv("FRAMEWORK_TEST_UNIVERSE");
-  return property==vr::Prop_CurrentUniverseId_Uint64 && value?strtoull(value,nullptr,10):0;
+  if(property!=vr::Prop_CurrentUniverseId_Uint64)return 0;
+  if(getenv("FRAMEWORK_TEST_UNIVERSE_FILE")){const long long u=universeFile();return u>0?uint64_t(u):0;}
+  return value?strtoull(value,nullptr,10):0;
 }
 static float refresh(void *, ...) {const char *marker=getenv("FRAMEWORK_TEST_HMD_144");if(marker && access(marker,F_OK)==0)return 144.f;const char *hz=getenv("FRAMEWORK_TEST_HMD_HZ");return hz?float(atof(hz)):90.f;}
 static vr::EVROverlayError curve(void *,vr::VROverlayHandle_t,float value){if(value<0 || value>0.35f)std::abort();if(value>0)log("curvature-set");return vr::VROverlayError_None;}
@@ -1935,12 +1953,13 @@ extern "C" void *VR_GetGenericInterface(const char *name, EVRInitError *error) {
             space = config.parent / 'screens_space.json'
             space.write_text(json.dumps({'schema_version': 1, 'universe': '7', 'origin': [0, 0, 0]}))
             (base / 'head').write_text('1 1.7 -1 90')
+            (base / 'universe').write_text('8')
             env.update(
                 {
                     'FRAMEWORK_TEST_CREATE_OVERLAY': '1',
                     'FRAMEWORK_TEST_PORTAL_LOG': str(base / 'portal.log'),
                     'FRAMEWORK_TEST_HMD_POSE': str(base / 'head'),
-                    'FRAMEWORK_TEST_UNIVERSE': '8',
+                    'FRAMEWORK_TEST_UNIVERSE_FILE': str(base / 'universe'),
                 }
             )
             daemon = subprocess.Popen(
@@ -1985,8 +2004,9 @@ extern "C" void *VR_GetGenericInterface(const char *name, EVRInitError *error) {
                 self.assertAlmostEqual(monitor['yaw'], 90.0, places=2)
                 self.assertEqual(monitor['width'], 2.0)
                 recorded = json.loads(space.read_text())
-                self.assertEqual(recorded['universe'], '8')
-                self.assertEqual([round(v, 3) for v in recorded['viewer']], [1.0, 1.7, -1.0, 90.0])
+                self.assertEqual([entry['universe'] for entry in recorded['spaces']], ['8', '7'], 'the one left kept')
+                self.assertEqual([round(v, 3) for v in recorded['spaces'][0]['viewer']], [1.0, 1.7, -1.0, 90.0])
+                self.assertEqual([round(v, 3) for v in recorded['spaces'][1]['placements']['monitor-0'][:4]], [0.0, 1.4, 3.0, 180.0])
                 # A reset in the same playspace (nothing moved) leaves the placement alone.
                 (base / 'recenter').touch()
                 wait_for(lambda r: r['docking']['space_revision'] == 1)
@@ -2003,6 +2023,18 @@ extern "C" void *VR_GetGenericInterface(const char *name, EVRInitError *error) {
                 self.assertAlmostEqual(monitor['y'], 1.5, places=3)
                 self.assertAlmostEqual(monitor['yaw'], 0.0, places=2)
                 self.assertEqual(wait_for(lambda r: True)['placement']['carried'], 2)
+                placed_here = saved()
+                # Back in the first playspace: the monitor goes back to where it was there, not carried.
+                (base / 'universe').write_text('7')
+                wait_for(lambda r: r['placement']['restored'] == 1)
+                self.assertEqual([round(saved()[k], 3) for k in ('x', 'y', 'z', 'yaw')], [0.0, 1.4, 3.0, 180.0])
+                self.assertEqual(saved()['width'], 2.0)
+                # And to the second again: where Bring In Front of Me put it there.
+                (base / 'universe').write_text('8')
+                report = wait_for(lambda r: r['placement']['restored'] == 2)
+                self.assertEqual(report['placement']['carried'], 2, 'restored, never carried')
+                for key in ('x', 'y', 'z', 'yaw'):
+                    self.assertAlmostEqual(saved()[key], placed_here[key], places=3)
                 (base / 'quit').touch()
                 stdout, stderr = process.communicate(timeout=5)
                 self.assertEqual(process.returncode, 0, (stdout, stderr))

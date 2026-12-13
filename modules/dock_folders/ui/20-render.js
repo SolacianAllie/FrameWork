@@ -229,7 +229,7 @@
   function dispose() {
     if (stopped) return;
     clearTimeout(screensRemoveTimer);
-    stopped = true; clearTimeout(frameUpdatesPoll); clearInterval(watchdog); clearInterval(coolingPoll); clearInterval(diagnosticsPoll); clearInterval(tweaksPoll); clearInterval(devicesPoll); clearInterval(playspacesPoll); clearInterval(recordingClock); clearInterval(controlsPoll); clearInterval(screensPoll); clearInterval(desktopPoll); clearInterval(stripPoll);
+    stopped = true; keyboardChannel?.close(); clearTimeout(frameUpdatesPoll); clearInterval(watchdog); clearInterval(coolingPoll); clearInterval(diagnosticsPoll); clearInterval(tweaksPoll); clearInterval(devicesPoll); clearInterval(playspacesPoll); clearInterval(recordingClock); clearInterval(controlsPoll); clearInterval(screensPoll); clearInterval(desktopPoll); clearInterval(stripPoll);
     onPointerCancel(); markDrop(null);
     callbacks.forEach(cb => cb({ok:false,error:'unloaded'})); callbacks.clear();
     for (const change of switchChanges.values()) clearTimeout(change.timer);

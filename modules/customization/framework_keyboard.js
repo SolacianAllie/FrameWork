@@ -116,6 +116,9 @@
   // The Type on key (FrameWork's own keyboard): where the keys go, the PC or the Frame. Pressed, it
   // sends FrameWork's own code (framework/desktop_keys.py SWITCH_TARGET) and the service switches it.
   const TARGET = 'Target', SWITCH_TARGET = `${CSI}57600u`;
+  // A Steam field's keyboard (text mode) cannot send FrameWork a key: its key tells the Panel's page
+  // (modules/dock_folders/ui/21-host.js), which asks for Type on PC.
+  const HAND_TO_PC = 'FrameWork:type_on_pc', KEYBOARD_CHANNEL = 'framework-keyboard';
   const typingOnPc = config.target?.to === 'pc';
   const NO_REPEAT = new Set([TARGET, 'Enter', 'KP_Enter', 'Escape', 'Hide', 'Tab', 'CapsLock', 'NumLock', 'ScrollLock', 'Pause',
     'PrintScreen', 'Menu', 'Fn', 'Insert', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12']);
@@ -135,7 +138,10 @@
     const mods = bits();
     if (key === 'Hide') return 'VKClose';
     // To the Frame always; to the PC only while streaming from it.
-    if (key === TARGET) return desktop && (typingOnPc || config.target?.switchable) ? SWITCH_TARGET : null;
+    if (key === TARGET) {
+      if (!desktop) return config.target?.switchable ? HAND_TO_PC : null;
+      return typingOnPc || config.target?.switchable ? SWITCH_TARGET : null;
+    }
     if (!desktop) {
       if (key === 'NumLock') return null;   // a switch here (press)
       if (!latch.num && NAV[key]) key = NAV[key];
@@ -400,6 +406,14 @@
     if (!desktop && target(id) === 'NumLock') { latch.num = !latch.num; paint(); return; }
     const text = meaning(id);
     if (text === null) return;
+    if (text === HAND_TO_PC) {
+      try {
+        const channel = new BroadcastChannel(KEYBOARD_CHANNEL);
+        channel.postMessage({type:'type_on_pc'});
+        channel.close();
+      } catch (_) {}
+      return;
+    }
     if (type(text) === false) return;
     clearOneShots();
     paint();

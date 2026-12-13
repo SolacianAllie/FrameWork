@@ -143,6 +143,13 @@
       return {page:target, enabled:bracerInstant(target)||!WRIST_ENABLED[target]?true:WRIST_ENABLED[target](), svg};
     }));
   }
+  // A Steam field's keyboard hands typing to the PC (its Type on key: modules/customization/
+  // framework_keyboard.js). FrameWork's own keyboard opens in its place, typing on the PC.
+  const keyboardChannel = !window.FrameWorkDesktop && typeof BroadcastChannel === 'function' ?
+    new BroadcastChannel('framework-keyboard') : null;
+  if (keyboardChannel) keyboardChannel.onmessage = event => {
+    if (event.data?.type === 'type_on_pc' && !stopped) request('desktop_keyboard', {on:true});
+  };
   const api = {receive,receiveState,toggleMenu,openPage,setView,refreshTweaks,dispose,relayout,connection,barPayload,barEvent,
     selectBracer:which => selectBracer(which,false),
     shareMonitors:receiveMonitors,toggleEditLock,

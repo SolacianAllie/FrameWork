@@ -22,7 +22,10 @@ into key presses.
 
 Target: FrameWork's own keyboard types on the PC or on the Frame. Its Type on key (beside Space)
 switches between them; it opens typing on the PC while streaming from one (and always for Type on PC),
-otherwise on the Frame, where a keyboard of FrameWork's own types into whatever has focus.
+otherwise on the Frame, where a keyboard of FrameWork's own types into whatever has focus. A keyboard a
+Steam field or a game opened ('text') has the key too, reading Frame: while streaming, it hands typing
+to the PC (the page tells the Panel's page over a BroadcastChannel, which asks for Type on PC, and
+FrameWork's own keyboard opens in place of that one).
 """
 import hashlib
 import json
@@ -78,7 +81,7 @@ def takeover_config(customization, theme, enabled=True, mode='text', docked=Fals
         layout_id = keyboard['bracer_layout']
     mode = mode if mode in MODES else 'text'
     layout, labels = KEYBOARD_LAYOUTS['layouts'][layout_id], KEYBOARD_LAYOUTS['labels']
-    if mode == 'desktop' and target and target.get('to') in TARGETS:
+    if target and target.get('to') in TARGETS:
         layout = with_target_key(layout)
         labels = {**labels, TARGET_KEY: 'PC' if target['to'] == 'pc' else 'Frame'}
     config = {'layout_id': layout_id, 'layout': layout, 'labels': labels, 'shifted': KEYBOARD_LAYOUTS['shifted'],
@@ -86,7 +89,7 @@ def takeover_config(customization, theme, enabled=True, mode='text', docked=Fals
               'look': {'style': keyboard['style'], 'roundness': keyboard['roundness'],
                        'key_opacity': keyboard['key_opacity'], 'background_opacity': keyboard['background_opacity'],
                        'colors': resolved_colors(keyboard, theme)}}
-    if mode == 'desktop' and target and target.get('to') in TARGETS:
+    if target and target.get('to') in TARGETS:
         config['target'] = {'to': target['to'], 'switchable': target.get('switchable') is True}
     config['hash'] = hashlib.sha256((json.dumps(config, sort_keys=True) + SOURCE_DIGEST).encode()).hexdigest()[:16]
     return config
@@ -118,7 +121,11 @@ class FrameworkKeyboard(SystemTheme):
 
     def configure(self, customization, theme, enabled=True):
         self.settings = (customization, theme, enabled)
-        target = {'to': self.target, 'switchable': self.switchable} if self.mode == 'desktop' else None
+        if self.mode != 'desktop':
+            self.switchable = self.pc_streaming() is True
+        # A Steam field's keyboard types on the Frame; its key hands typing to the PC while streaming.
+        to = self.target if self.mode == 'desktop' else 'frame'
+        target = {'to': to, 'switchable': self.switchable}
         self.want(takeover_config(customization, theme, enabled, self.mode, self.docked, target))
 
     def _changed(self):
@@ -184,7 +191,7 @@ class FrameworkKeyboard(SystemTheme):
         return result
 
     async def sync(self, now, force=False):
-        if self.mode == 'desktop' and self.switchable != (self.pc_streaming() is True):
+        if self.switchable != (self.pc_streaming() is True):
             # Streaming started or stopped: the Type on key is usable or not (it stays on the PC, whose
             # keys then go nowhere, rather than typing PC keystrokes into the Frame unasked).
             self.switchable = not self.switchable

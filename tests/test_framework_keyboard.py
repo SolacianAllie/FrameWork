@@ -70,6 +70,8 @@ window.SteamClient = {OpenVR:{VROverlay:{RegisterForCursorMovement(fn) {
 doc.elementFromPoint = () => underCursor;
 global.innerWidth = 854; global.innerHeight = 280;
 global.MutationObserver = class { constructor(f) { this.f = f; } observe() {} disconnect() {} };
+const posted = [];  // what the page told other Steam pages (its Type on key in a field's keyboard)
+global.BroadcastChannel = class { constructor(name) { this.name = name; } postMessage(data) { posted.push([this.name, data]); } close() {} };
 const run = config => eval('(' + source + ')')(config);
 const key = id => doc.documentElement.all().find(e => e.dataset.key === id);
 const out = [];
@@ -94,7 +96,7 @@ for (const step of steps) {
       (k.handlers.pointerdown || []).forEach(f => f({preventDefault() {}}));
       (k.handlers.pointerup || []).forEach(f => f({}));
     }
-    out.push({typed: typed.splice(0)});
+    out.push(posted.length ? {typed: typed.splice(0), posted: posted.splice(0)} : {typed: typed.splice(0)});
   } else if (step.look) {
     const k = key(step.look);
     out.push({label: k && k.textContent, off: k && k.cls.has('off'), on: k && k.cls.has('on')});
@@ -293,9 +295,15 @@ class PageTest(unittest.TestCase):
                         {'look': 'Target'}, {'press': ['Target']}])
         self.assertEqual(out[1], {'label': 'Type onFrame', 'off': True, 'on': False})
         self.assertEqual(out[2]['typed'], [])
-        # Steam's own keyboard for a field (text mode) has no Type on key.
-        out = run_page([{'config': config_for('60', 'text', {'to': 'pc', 'switchable': True})}, {'press': ['Target']}])
-        self.assertEqual(out[1], {'missing': 'Target'})
+        # A Steam field's keyboard (text mode) types on the Frame; while streaming its key types nothing
+        # into the field and asks the Panel's page for Type on PC instead.
+        out = run_page([{'config': config_for('60', 'text', {'to': 'frame', 'switchable': True})},
+                        {'look': 'Target'}, {'press': ['Target']}])
+        self.assertEqual(out[1], {'label': 'Type onFrame', 'off': False, 'on': False})
+        self.assertEqual(out[2], {'typed': [], 'posted': [['framework-keyboard', {'type': 'type_on_pc'}]]})
+        out = run_page([{'config': config_for('60', 'text', {'to': 'frame', 'switchable': False})},
+                        {'look': 'Target'}, {'press': ['Target']}])
+        self.assertEqual((out[1]['off'], out[2]), (True, {'typed': []}), 'no PC: dimmed')
 
     def test_keys_stay_clear_of_the_grab_handle(self):
         # Inside the area Steam's own keys take (SteamVR's grab handle is on the strip below them).
@@ -342,7 +350,7 @@ class TargetTest(unittest.TestCase):
                                       for item in (row if isinstance(row, list) else row['keys'])) for row in rows]
             self.assertEqual(width(plain), width(keyed), layout_id)
             self.assertIn(['Target', 1.25], keyed[-1], layout_id)
-        self.assertNotIn('target', config_for('60', 'text', {'to': 'pc'}))
+        self.assertNotIn('target', config_for('60', 'text'), 'no target given: no key')
 
     def test_opens_on_the_pc_while_streaming_otherwise_on_the_frame(self):
         streaming, targets, now = [False], [], [0.0]
@@ -385,6 +393,19 @@ class TargetTest(unittest.TestCase):
         streaming[0] = True
         asyncio.run(keyboard.sync(0))
         self.assertEqual(keyboard.wanted['target'], {'to': 'frame', 'switchable': True})
+
+    def test_a_steam_fields_keyboard_has_the_key_on_the_frame(self):
+        # It types into that field (the Frame); usable only while streaming, to hand typing to the PC.
+        streaming = [False]
+        keyboard = FrameworkKeyboard(list_pages=lambda port: asyncio.sleep(0, []), pc_streaming=lambda: streaming[0])
+        conf = {'theme': 'ember', 'keyboard': {'takeover': True}}
+        keyboard.configure(conf, theme_colors(conf))
+        self.assertEqual((keyboard.wanted['mode'], keyboard.wanted['target']), ('text', {'to': 'frame', 'switchable': False}))
+        self.assertEqual(keyboard.wanted['labels']['Target'], 'Frame')
+        streaming[0] = True
+        asyncio.run(keyboard.sync(0))
+        self.assertEqual(keyboard.wanted['target'], {'to': 'frame', 'switchable': True})
+        self.assertIsNone(keyboard.switch_target(), 'the switch itself is the Panel page\'s Type on PC')
 
 
 class FrameTypingTest(unittest.TestCase):

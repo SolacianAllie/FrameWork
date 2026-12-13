@@ -1,14 +1,17 @@
 #pragma once
 #include "screens_arrange.hpp"
+#include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 // Monitors are saved in SteamVR's standing space, so they stay where they were put for as long as
 // the playspace is the same one. When it is not (a new room setup, a reset or recentred origin, a
 // different universe), the saved coordinates no longer mean anything to the wearer, so the whole
-// arrangement is carried, unchanged in its own shape, to where the wearer now stands and looks.
+// arrangement is carried, unchanged in its own shape, to where the wearer now stands and looks;
+// unless they had been in that playspace before, whose own placement comes back (KnownSpace).
 namespace screens {
 // Where the wearer stood: eye position and heading, as the yaw of a monitor facing them.
 struct Viewer {float x=0,y=1.6f,z=0,yaw=0;};
@@ -50,6 +53,32 @@ inline Layout carry(Layout l,const Viewer &from,const Viewer &to) {
   l.y=std::clamp(l.y+to.y-from.y,0.f,5.f);
   l.yaw=std::remainder(l.yaw+turn,360.f);
   return l;
+}
+// Each playspace keeps its own placement: leaving one remembers where every monitor was in it,
+// coming back to it puts them there again (a playspace never seen gets them carried into view).
+// A placement is a monitor's id and layout; the id "" is the defaults new monitors start from.
+struct Placement {std::string id;Layout layout;};
+struct KnownSpace {Space space;std::optional<Viewer> viewer;std::vector<Placement> placements;};
+constexpr std::size_t kKnownSpaces=16;  // the most recently left ones; older are forgotten
+inline int findSpace(const std::vector<KnownSpace> &known,const Space &now) {
+  for(std::size_t i=0;i<known.size();++i)if(sameSpace(known[i].space,now))return int(i);
+  return -1;
+}
+// `left` first, replacing any other entry for that playspace, at most kKnownSpaces.
+inline void remember(std::vector<KnownSpace> &known,KnownSpace left) {
+  known.erase(std::remove_if(known.begin(),known.end(),[&](const KnownSpace &k){return sameSpace(k.space,left.space);}),known.end());
+  known.insert(known.begin(),std::move(left));
+  if(known.size()>kKnownSpaces)known.resize(kKnownSpaces);
+}
+// Where a monitor goes back to: its place and tilt from the playspace's placement; its size and
+// curve stay as they are now (those were changed for every playspace alike).
+inline Layout placedBack(Layout now,const Layout &kept) {
+  now.x=kept.x;now.y=kept.y;now.z=kept.z;now.yaw=kept.yaw;now.pitch=kept.pitch;now.roll=kept.roll;
+  return now;
+}
+inline const Placement *placementFor(const std::vector<Placement> &placements,const std::string &id) {
+  for(const auto &p:placements)if(p.id==id)return &p;
+  return nullptr;
 }
 // A newly added monitor: upright, facing the wearer, in front of them, or as close beside that as
 // leaves the monitors already shown uncovered (alternating right and left).

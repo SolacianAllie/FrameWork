@@ -3,6 +3,8 @@ Direct PipeWire links copy the default output (VR Link's, or the speakers that w
 before it) to the other, channel by channel: made only while wanted and while VR Link's output is
 there, found again after a restart, never doubled, one direction only, and always to a real device
 (an effects app's virtual sink is never taken for the speakers)."""
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -119,6 +121,23 @@ class AudioMirrorTests(unittest.TestCase):
         # Off: removed; other people's links are left alone.
         self.assertFalse(again.set(False)['active'])
         self.assertEqual(pw.links, {(f'{EFFECTS}:monitor_FL', 'ee_soe_spectrum:input_FL')})
+
+    def test_each_change_of_the_copy_is_one_journal_line(self):
+        # A device stayed silent in a headset test with nothing to say which links were made.
+        pw, err = self.pw, io.StringIO()
+        mirror = audio_mirror.AudioMirror(self.path, run=pw)
+        pw.stream(True)
+        with contextlib.redirect_stderr(err):
+            mirror.set(True)
+            mirror.sync()  # nothing changed: no line
+            mirror.set_device(SPDIF)
+            mirror.set(False)
+        self.assertEqual(err.getvalue().splitlines(), [
+            'FrameWork PC: Mirror Audio copying Steam Frame (Steam Link) to FiiO K5 Pro; Mirror Device Automatic: FiiO K5 Pro',
+            'FrameWork PC: Mirror Audio copying Steam Frame (Steam Link) to Digital Stereo (IEC958); '
+            'Mirror Device Digital Stereo (IEC958)',
+            'FrameWork PC: Mirror Audio no copy (Plays while the Frame streams from this PC); '
+            'Mirror Device Digital Stereo (IEC958)'])
 
     def test_an_effects_apps_sink_is_never_the_speakers(self):
         """EasyEffects' sink (listed first, the default at times) was taken for the speakers: the

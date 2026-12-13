@@ -253,7 +253,7 @@ int main(int argc,char **argv) {
   qint64 sequence=0, spaceRevision=0;bool capturePaused=false;
   // The playspace is checked once the headset is tracked: at start, and after SteamVR reports a
   // reset or a changed universe (screens_space.hpp).
-  bool spacePending=true;qint64 placementCarries=0;
+  bool spacePending=true;qint64 placementCarries=0,placementRestores=0;
   QJsonObject tracking;int64_t trackingAt=0;
   auto passive=[&](vr::VROverlayHandle_t h) {
     if (overlay->SetOverlayInputMethod(h,vr::VROverlayInputMethod_None)!=vr::VROverlayError_None ||
@@ -409,18 +409,58 @@ int main(int argc,char **argv) {
   auto rememberViewer=[&](const screens::Viewer &head){
     auto saved=readSpace();if(!saved)return;saved->viewer=head;writeSpace(*saved);
   };
-  // Same playspace: the saved placement stands. Another one (or a reset): carry the arrangement
-  // from where the wearer last arranged it, or else from in front of its main monitor, into view.
+  auto layoutOf=[](const auto &s){return screens::Layout{s.x,s.y,s.z,s.yaw,s.width,s.curvature,s.pitch,s.roll};};
+  auto setLayout=[](auto &s,const screens::Layout &l){s.x=l.x;s.y=l.y;s.z=l.z;s.yaw=l.yaw;s.pitch=l.pitch;s.roll=l.roll;};
+  // Where every monitor (and the defaults new ones start from, id "") is now: unsaved moves included.
+  auto placementsNow=[&]{
+    auto fresh=readConfig();
+    for(auto &m:monitors)if(!m->state->retired && m->dirty)for(auto &s:fresh.screens)if(s.id==m->settings.id)copyGeometry(s,m->settings);
+    std::vector<screens::Placement> out{{"",layoutOf(fresh)}};
+    for(const auto &s:fresh.screens)out.push_back({s.id.toStdString(),layoutOf(s)});
+    return out;
+  };
+  // Back in a playspace the monitors were in before: each goes back to its place there. One added
+  // since is carried from where the wearer stood to where they stand, as in a new playspace.
+  auto placeBack=[&](const std::vector<screens::Placement> &kept,const std::optional<screens::Viewer> &from,const screens::Viewer &to){
+    auto fresh=readConfig();
+    for(auto &m:monitors)if(!m->state->retired && m->dirty)for(auto &s:fresh.screens)if(s.id==m->settings.id)copyGeometry(s,m->settings);
+    auto put=[&](auto &s,const std::string &id){
+      if(const auto *p=screens::placementFor(kept,id))setLayout(s,screens::placedBack(layoutOf(s),p->layout));
+      else if(from)setLayout(s,screens::carry(layoutOf(s),*from,to));
+    };
+    put(fresh,"");for(auto &s:fresh.screens)put(s,s.id.toStdString());
+    writeConfig(fresh);config=fresh;++placementRestores;
+    for(auto &m:monitors){
+      if(m->arranger)m->arranger->cancel();
+      for(const auto &s:fresh.screens)if(s.id==m->settings.id){copyGeometry(m->settings,s);m->dirty=false;}
+      if(!m->state->retired)m->apply(overlay);
+    }
+  };
+  // Same playspace: the saved placement stands. Another one (or a reset): the one left keeps where
+  // the monitors were in it; a playspace they were in before gets its own placement back, any other
+  // the arrangement carried from where the wearer last arranged it (or from in front of its main
+  // monitor) into view.
   auto checkSpace=[&]{
     if(!spacePending)return;
     const auto head=headNow();if(!head)return;
     const auto current=spaceNow();if(!current)return;
     spacePending=false;
     try{
-      const auto saved=readSpace();SavedSpace next{*current,saved?saved->viewer:std::nullopt};
+      const auto saved=readSpace();
+      SavedSpace next{*current,saved?saved->viewer:std::nullopt,saved?saved->others:std::vector<screens::KnownSpace>{}};
       if(saved && !screens::sameSpace(saved->space,*current)){
-        const auto reference=referenceLayout(config);
-        if(saved->viewer || reference){carryAll(saved->viewer?*saved->viewer:screens::facing(*reference),*head);next.viewer=*head;}
+        const screens::KnownSpace left{saved->space,saved->viewer,placementsNow()};
+        const int known=screens::findSpace(next.others,*current);
+        if(known>=0){
+          const auto back=next.others[known];next.others.erase(next.others.begin()+known);
+          const std::optional<screens::Viewer> from=saved->viewer;
+          placeBack(back.placements,from,*head);next.viewer=back.viewer?back.viewer:std::optional<screens::Viewer>(*head);
+          std::fprintf(stderr,"Monitor playspace: back in one seen before, its placement restored\n");
+        }else{
+          const auto reference=referenceLayout(config);
+          if(saved->viewer || reference){carryAll(saved->viewer?*saved->viewer:screens::facing(*reference),*head);next.viewer=*head;}
+        }
+        screens::remember(next.others,left);
       }
       writeSpace(next);
     }catch(const std::exception &e){std::fprintf(stderr,"Monitor playspace: %s\n",e.what());}
@@ -637,7 +677,7 @@ int main(int argc,char **argv) {
         {"selection_pending",config.selectionRevision!=selectionRevision},
         {"rate_budget",QJsonObject{{"stream_limit_mbps",networkBudget.limit()},{"network_guard_ready",networkBudgetReady},{"primary",config.primaryScreen},{"pixel_budget_mpps",config.pixelBudget},{"secondary_fps_cap",ratePolicy.degraded?std::min(30,config.secondaryFps):config.secondaryFps},{"transport",transportBudget}}},
         {"features",QJsonObject{{"framework_feedback",true},{"workspace_visibility",true},{"monitor_budget",true},{"per_monitor_fps",true},{"max_monitor_fps",144},{"headset_grip",true},{"headset_pointer",true},{"headset_occlusion",true},{"resolution",true},{"external_controls",true},{"stream_pause",true},{"monitor_linking",true},{"vertical_linking",true},{"chrome_theme",true},{"chrome_palette",true},{"quick_hide",true},{"monitor_remove",true},{"multi_monitor",true},{"per_monitor_controls",true},{"scaling",true},{"placement_lock",true},{"portal_virtual_capture",true},{"curvature",true},{"grab_handles",true},{"bend_handles",true},{"multiple_virtual",true},{"shared_vulkan_device",true},{"ray_pointer",true},{"orientation",true},{"persistent_visibility",true},{"center_view",true},{"bottom_controls",true},{"mounting",true},{"view_angle",true},{"lock_place",true},{"secondary_fps_max",144},{"min_width",double(monitor_controls::minWidth)},{"opacity_button",true},{"bracer_mounts",true}}},
-        {"placement",QJsonObject{{"playspace_checked",!spacePending},{"carried",placementCarries}}},
+        {"placement",QJsonObject{{"playspace_checked",!spacePending},{"carried",placementCarries},{"restored",placementRestores}}},
         {"input",QJsonObject{{"controller_arrangement",true},{"arrange_enabled",config.arrange},
             {"requested_mode",laser.active()?"laser":"none"},{"laser_requested",laser.active()},{"dragging",anyDragging},
             {"laser_mode_changes",qint64(laser.modeChanges())},{"laser_flag_failures",qint64(laser.flagFailures())},
@@ -706,7 +746,12 @@ int main(int argc,char **argv) {
           try{const auto head=headNow();if(!head)throw std::runtime_error("Put the headset on to bring the monitors in front of you");
             const auto reference=referenceLayout(config);if(!reference)throw std::runtime_error("There are no monitors to bring into view");
             carryAll(screens::facing(*reference),*head);
-            if(spacePending){if(const auto current=spaceNow()){spacePending=false;writeSpace({*current,*head});}}else rememberViewer(*head);
+            if(spacePending){
+              if(const auto current=spaceNow()){
+                spacePending=false;const auto saved=readSpace();
+                writeSpace({*current,*head,saved?saved->others:std::vector<screens::KnownSpace>{}});  // the playspaces left before stay known
+              }
+            }else rememberViewer(*head);
             reply=report();
           }catch(const std::exception &e){reply={{"ok",false},{"error",QString::fromUtf8(e.what())}};}
         }else if(doc.isObject() && action=="vertical_curve"){

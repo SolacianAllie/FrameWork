@@ -250,26 +250,68 @@ inline ScreenConfig &bindScreen(Config &c, const QString &sourceId) {
   }
   c.screens.push_back(s); return c.screens.back();
 }
-// screens_space.json: the playspace the monitors were placed in and where the wearer stood when
-// they last arranged them (see screens_space.hpp). Written only by the helper; a missing or
-// unreadable file means "not known yet", which keeps the saved placement.
-struct SavedSpace {screens::Space space;std::optional<screens::Viewer> viewer;};
-inline std::optional<SavedSpace> readSpace() {
-  QFile file(stateDir()+"/screens_space.json");
-  if(QFileInfo(file).isSymLink() || !file.open(QIODevice::ReadOnly) || file.size()>4096)return std::nullopt;
-  const auto o=QJsonDocument::fromJson(file.readAll()).object();
+// screens_space.json: the playspace the monitors are placed in now and where the wearer stood when
+// they last arranged them (see screens_space.hpp), then the playspaces left before, each with where
+// the monitors were in it. Written only by the helper; a missing or unreadable file means "not known
+// yet", which keeps the saved placement. Schema 1 (the current playspace alone) still reads.
+struct SavedSpace {screens::Space space;std::optional<screens::Viewer> viewer;std::vector<screens::KnownSpace> others;};
+namespace space_file {
+inline float number(const QJsonValue &v,double limit,bool &good) {
+  const double n=v.toDouble(NAN);good=good && std::isfinite(n) && std::abs(n)<=limit;return float(n);
+}
+inline std::optional<screens::KnownSpace> read(const QJsonObject &o) {
   const auto origin=o.value("origin").toArray(),viewer=o.value("viewer").toArray();
   bool ok=false;const auto universe=o.value("universe").toString().toULongLong(&ok);
-  if(o.value("schema_version").toInt()!=1 || !ok || origin.size()!=3)return std::nullopt;
-  auto number=[](const QJsonValue &v,double limit,bool &good){const double n=v.toDouble(NAN);good=good && std::isfinite(n) && std::abs(n)<=limit;return float(n);};
-  bool good=true;SavedSpace out{{universe,number(origin[0],1000,good),number(origin[1],1000,good),number(origin[2],360,good)},std::nullopt};
-  if(viewer.size()==4){bool seen=true;screens::Viewer v{number(viewer[0],10,seen),number(viewer[1],5,seen),number(viewer[2],10,seen),number(viewer[3],360,seen)};if(seen)out.viewer=v;}
-  return good?std::optional<SavedSpace>(out):std::nullopt;
+  if(!ok || origin.size()!=3)return std::nullopt;
+  bool good=true;
+  screens::KnownSpace out{{universe,number(origin[0],1000,good),number(origin[1],1000,good),number(origin[2],360,good)},std::nullopt,{}};
+  if(viewer.size()==4){
+    bool seen=true;screens::Viewer v{number(viewer[0],10,seen),number(viewer[1],5,seen),number(viewer[2],10,seen),number(viewer[3],360,seen)};
+    if(seen)out.viewer=v;
+  }
+  const auto placements=o.value("placements").toObject();
+  for(auto it=placements.begin();it!=placements.end() && out.placements.size()<64;++it){
+    const auto l=it.value().toArray();bool fine=l.size()==8;
+    if(!fine)continue;
+    const screens::Layout layout{number(l[0],10,fine),number(l[1],5,fine),number(l[2],10,fine),number(l[3],360,fine),
+                                 number(l[4],20,fine),number(l[5],1,fine),number(l[6],90,fine),number(l[7],180,fine)};
+    if(fine && it.key().size()<=64)out.placements.push_back({it.key().toStdString(),layout});
+  }
+  return good?std::optional<screens::KnownSpace>(out):std::nullopt;
+}
+inline QJsonObject write(const screens::KnownSpace &k) {
+  QJsonObject o{{"universe",QString::number(k.space.universe)},{"origin",QJsonArray{k.space.x,k.space.z,k.space.yaw}}};
+  if(k.viewer)o["viewer"]=QJsonArray{k.viewer->x,k.viewer->y,k.viewer->z,k.viewer->yaw};
+  QJsonObject placements;
+  for(const auto &p:k.placements){
+    const auto &l=p.layout;placements[QString::fromStdString(p.id)]=QJsonArray{l.x,l.y,l.z,l.yaw,l.width,l.curvature,l.pitch,l.roll};
+  }
+  if(!placements.isEmpty())o["placements"]=placements;
+  return o;
+}
+} // namespace space_file
+inline std::optional<SavedSpace> readSpace() {
+  QFile file(stateDir()+"/screens_space.json");
+  if(QFileInfo(file).isSymLink() || !file.open(QIODevice::ReadOnly) || file.size()>256*1024)return std::nullopt;
+  const auto o=QJsonDocument::fromJson(file.readAll()).object();
+  const int schema=o.value("schema_version").toInt();
+  if(schema==1){
+    const auto current=space_file::read(o);
+    return current?std::optional<SavedSpace>(SavedSpace{current->space,current->viewer,{}}):std::nullopt;
+  }
+  const auto spaces=o.value("spaces").toArray();
+  if(schema!=2 || spaces.isEmpty())return std::nullopt;
+  const auto current=space_file::read(spaces[0].toObject());
+  if(!current)return std::nullopt;
+  SavedSpace out{current->space,current->viewer,{}};
+  for(int i=1;i<spaces.size() && out.others.size()<screens::kKnownSpaces;++i)
+    if(const auto other=space_file::read(spaces[i].toObject()))out.others.push_back(*other);
+  return out;
 }
 inline void writeSpace(const SavedSpace &saved) {
-  QJsonObject o{{"schema_version",1},{"universe",QString::number(saved.space.universe)},
-      {"origin",QJsonArray{saved.space.x,saved.space.z,saved.space.yaw}}};
-  if(saved.viewer)o["viewer"]=QJsonArray{saved.viewer->x,saved.viewer->y,saved.viewer->z,saved.viewer->yaw};
+  QJsonArray spaces{space_file::write({saved.space,saved.viewer,{}})};
+  for(const auto &other:saved.others)spaces.append(space_file::write(other));
+  const QJsonObject o{{"schema_version",2},{"spaces",spaces}};
   QSaveFile file(stateDir()+"/screens_space.json");const auto bytes=QJsonDocument(o).toJson(QJsonDocument::Indented);
   if(!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFileDevice::ReadOwner|QFileDevice::WriteOwner) ||
       file.write(bytes)!=bytes.size() || !file.commit())throw std::runtime_error("could not save the monitor playspace");

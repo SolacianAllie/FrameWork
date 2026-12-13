@@ -282,6 +282,23 @@ int main() {
   const screens::Space home{7,0.1f,-0.2f,10};
   assert(screens::sameSpace(home,{7,0.3f,0,25}) && !screens::sameSpace(home,{8,0.1f,-0.2f,10}));
   assert(!screens::sameSpace(home,{7,0.7f,-0.2f,10}) && !screens::sameSpace(home,{7,0.1f,-0.2f,35}) && screens::sameSpace({7,0,0,179},{7,0,0,-179}));
+  {
+    // Each playspace keeps its own placement; the newest left first, one entry per playspace, 16 at most.
+    std::vector<screens::KnownSpace> known;
+    screens::remember(known,{home,std::nullopt,{{"monitor-0",{1,1.4f,-2,30,2}}}});
+    screens::remember(known,{{8,0,0,0},std::nullopt,{}});
+    assert(known.size()==2 && known[0].space.universe==8 && screens::findSpace(known,{7,0.2f,-0.1f,12})==1);
+    assert(screens::findSpace(known,{9,0,0,0})<0);
+    screens::remember(known,{{7,0.2f,-0.1f,12},std::nullopt,{{"monitor-0",{2,1.5f,-1,40,2}}}});
+    assert(known.size()==2 && known[0].space.universe==7 && known[0].placements[0].layout.x==2);
+    for(uint64_t u=100;u<130;++u)screens::remember(known,{{u,0,0,0},std::nullopt,{}});
+    assert(known.size()==screens::kKnownSpaces && known[0].space.universe==129);
+    // Back in a playspace: its place and tilt, today's size and curve.
+    const auto back=screens::placedBack({0,1,0,0,2.5f,0.2f,0,0},{1,1.4f,-2,30,2,0,10,-3});
+    assert(back.x==1 && back.y==1.4f && back.z==-2 && back.yaw==30 && back.pitch==10 && back.roll==-3 && back.width==2.5f && back.curvature==0.2f);
+    const std::vector<screens::Placement> kept{{"",{}},{"monitor-1",{}}};
+    assert(screens::placementFor(kept,"monitor-1")==&kept[1] && !screens::placementFor(kept,"monitor-2"));
+  }
   screens::Matrix head;const float heading=0.6f;
   head.m[0][0]=head.m[2][2]=std::cos(heading);head.m[0][2]=std::sin(heading);head.m[2][0]=-std::sin(heading);head.m[0][3]=1;head.m[1][3]=1.7f;head.m[2][3]=2;
   const auto eyes=screens::viewer(head);assert(eyes && std::abs(eyes->yaw-heading*180/float(M_PI))<0.01f && eyes->y==1.7f);

@@ -45,6 +45,12 @@ static vr::EVROverlayError rel(void*, vr::VROverlayHandle_t h, vr::TrackedDevice
 static vr::EVROverlayError abs_(void*, vr::VROverlayHandle_t h, vr::ETrackingUniverseOrigin, const vr::HmdMatrix34_t *m) {
   absolute[keys[h]] = *m; return vr::VROverlayError_None; }
 static vr::EVROverlayError width(void*, vr::VROverlayHandle_t h, float w) { widths[keys[h]] = w; return vr::VROverlayError_None; }
+static std::map<std::string, uint32_t> orders;
+static std::map<std::string, bool> inDashboard;
+static vr::EVROverlayError sortOrder(void*, vr::VROverlayHandle_t h, uint32_t order) { orders[keys[h]] = order; return vr::VROverlayError_None; }
+static vr::EVROverlayError flag(void*, vr::VROverlayHandle_t h, vr::VROverlayFlags f, bool on) {
+  if (f == vr::VROverlayFlags_VisibleInDashboard) inDashboard[keys[h]] = on;
+  return vr::VROverlayError_None; }
 static bool poll(void*, vr::VROverlayHandle_t, vr::VREvent_t*, uint32_t) { return false; }
 static vr::HmdMatrix34_t wand;          // a controller (device 1), and whether its trigger is down
 static bool trigger = false;
@@ -99,6 +105,7 @@ int main(int argc, char **argv) {
   table[HIDE] = reinterpret_cast<void*>(hide); table[REL] = reinterpret_cast<void*>(rel);
   table[ABS] = reinterpret_cast<void*>(abs_); table[POLL] = reinterpret_cast<void*>(poll);
   table[WIDTH] = reinterpret_cast<void*>(width);
+  table[ORDER] = reinterpret_cast<void*>(sortOrder); table[FLAG] = reinterpret_cast<void*>(flag);
   struct Fake { void **table; } fake{table};
   auto *overlay = reinterpret_cast<vr::IVROverlay*>(&fake);
   void *systemTable[256]; for (auto &p : systemTable) p = reinterpret_cast<void*>(noop);
@@ -110,6 +117,12 @@ int main(int argc, char **argv) {
   look(0);
 
   Visor visor(overlay, "ICON");
+  // Drawn with the Panel (4), the Command Bar (5) and the Bracers (7-11), all visible in the
+  // dashboard, and over them; without the flag every one of them covered it (seen worn, 2026-12-13).
+  for (const auto &[handle, key] : keys) {
+    assert(inDashboard[key] && orders[key] > 11);
+  }
+  assert(orders["com.framework.visor.gaze"] > 32 && orders["com.framework.visor.target"] > 32);  // over the keyboard's grip too
   QStringList cues;
   visor.cue = [&](const QString &kind) { cues << kind; };
   std::vector<LaserGate::Surface> surfaces;
@@ -845,6 +858,8 @@ class NativeVisorTest(unittest.TestCase):
                                ('ABS', 'IVROverlay', 'SetOverlayTransformAbsolute'),
                                ('POLL', 'IVROverlay', 'PollNextOverlayEvent'),
                                ('WIDTH', 'IVROverlay', 'SetOverlayWidthInMeters'),
+                               ('ORDER', 'IVROverlay', 'SetOverlaySortOrder'),
+                               ('FLAG', 'IVROverlay', 'SetOverlayFlag'),
                                ('POSES', 'IVRSystem', 'GetDeviceToAbsoluteTrackingPose'),
                                ('CLASS', 'IVRSystem', 'GetTrackedDeviceClass'),
                                ('STATE', 'IVRSystem', 'GetControllerState')):
@@ -856,7 +871,7 @@ class NativeVisorTest(unittest.TestCase):
             flags = shlex.split(subprocess.check_output(
                 ['pkg-config', '--cflags', '--libs', 'Qt6WebEngineWidgets', 'Qt6Svg', 'vulkan'], text=True))
             subprocess.run(['g++', '-std=c++17', '-O0', '-Wno-subobject-linkage', '-fPIC', '-pthread', '-I' + str(HEADERS),
-                            '-I' + str(ROOT / 'native'), str(dest / 'main.cpp'), *flags, '-L' + str(LIB), '-lopenvr_api',
+                            '-I' + str(ROOT / 'native'), '-I' + str(ROOT / 'native/overlay'), str(dest / 'main.cpp'), *flags, '-L' + str(LIB), '-lopenvr_api',
                             '-Wl,-rpath,' + str(LIB), '-o', str(dest / 'test')], check=True)
             result = subprocess.run([str(dest / 'test'), '-platform', 'offscreen'], capture_output=True, text=True,
                                     env={**os.environ, 'QT_QPA_PLATFORM': 'offscreen'}, timeout=60)

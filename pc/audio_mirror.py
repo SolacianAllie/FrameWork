@@ -25,6 +25,7 @@ Standard library only."""
 import json
 import re
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -171,6 +172,8 @@ class AudioMirror:
             listed.append({'name': self.device, 'label': self._label(self.device) + ' (not connected)'})
         self.state = {'active': bool(want), 'speakers': self._label(device) if device else None, 'devices': listed,
                       'reason': self._reason(want, headset, device, source, names.get(default, default))}
+        if want != ours:
+            self._log_change(want, source, names, device)
 
     def _reason(self, want, headset, device, source, default):
         if want:
@@ -184,6 +187,17 @@ class AudioMirror:
         if not source:
             return f'The PC plays to {default}, a virtual output: choose the headset or a device as the default'
         return 'The headset and the Mirror Device have no channel in common'
+
+    def _log_change(self, want, source, names, device):
+        """One journal line whenever the copy changes: where it goes, or why there is none."""
+        label = lambda name: names.get(name, name)
+        if want:
+            targets = sorted({port.rpartition(':')[0] for _, port in want})
+            text = f'copying {label(source)} to {", ".join(label(name) for name in targets)}'
+        else:
+            text = 'no copy' + (f' ({self.state["reason"]})' if self.state.get('reason') else '')
+        chosen = label(self.device) if self.device else f'Automatic: {label(device) if device else "none"}'
+        print(f'FrameWork PC: Mirror Audio {text}; Mirror Device {chosen}', file=sys.stderr, flush=True)
 
     def _label(self, name):
         return self.labels.get(name) or name

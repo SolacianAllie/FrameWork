@@ -47,11 +47,18 @@ WORN = (1, 2)
 STAND_IN = ('0', '424242')
 MAX_ACTIVE = 64
 BOUNDS_FILE = Path.home() / '.local/share/framework/seated-bounds.json'  # the wearer's boundary opacity
-HIDDEN = {'alpha': 0, 'perimeter': False, 'room_view': 0, 'chaperone_off': True}  # the boundary while seated
+# The boundary while seated: invisible, but SteamVR's Chaperone System stays as the wearer has it.
+# Switched off (1.2.2 before beta.1), the Frame drew its own walls in its place, opacity or not.
+HIDDEN = {'alpha': 0, 'perimeter': False, 'room_view': 0}
 BOUNDS_CHECK = 30.0  # seconds between looks for the wearer's own boundary opacity
 TRAVEL_GAP = 10.0  # seconds between Travel Mode switches (see Playspaces.set_travel)
 STEADY = 2.0  # seconds an unsaved room id must hold to count (Playspaces._steady)
 CALM = 1.5  # seconds tracking settles after a Travel Mode switch before a Recenter (Playspaces._take)
+
+
+def is_hidden(look):
+    """Whether a boundary look (steam_playspace.bounds_look) is the seated one, HIDDEN."""
+    return all(look.get(name) == value for name, value in HIDDEN.items())
 
 
 def default():
@@ -535,7 +542,7 @@ class Playspaces:
             look['room_view'] = saved['room_view']  # kept since 1.2.2-beta.1 (older files lack these)
         if type(saved.get('chaperone_off')) is bool:
             look['chaperone_off'] = saved['chaperone_off']
-        return look if type(look['perimeter']) is bool and look != HIDDEN else None
+        return look if type(look['perimeter']) is bool and not is_hidden(look) else None
 
     def _keep_look(self, look):
         storage.write_json(self.bounds_file, look)
@@ -577,7 +584,7 @@ class Playspaces:
             if missing:
                 # Hidden by an earlier FrameWork, before the rest was part of the look.
                 look = await steam_playspace.bounds_look()
-                if look is not None and all(look[name] == HIDDEN[name] for name in saved):
+                if look is not None and all(look[name] == HIDDEN[name] for name in saved if name in HIDDEN):
                     self._keep_look({**saved, **{name: look[name] for name in missing}})
                     await steam_playspace.set_bounds_look(**{name: HIDDEN[name] for name in missing})
                 return
@@ -587,22 +594,26 @@ class Playspaces:
                     return
                 self.bounds_checked = time.monotonic()
                 look = await steam_playspace.bounds_look()
-                if look is not None and look != HIDDEN:
+                if look is not None and not is_hidden(look):
                     LOG.info('Boundary look changed while hidden: the wearer\'s stays')
                     self.bounds_file.unlink(missing_ok=True)
                     self.bounds_yield = key
+                elif look is not None and saved.get('chaperone_off', look['chaperone_off']) != look['chaperone_off']:
+                    # Switched off by the build that hid it that way: the wearer's own setting back.
+                    await steam_playspace.set_bounds_look(chaperone_off=saved['chaperone_off'])
+                    LOG.info('Seated boundary: the Chaperone System back as the wearer had it')
                 return
             if wanted:
                 look = await steam_playspace.bounds_look()
                 if look is None:
                     return  # SteamVR's UI not there yet
-                if look == HIDDEN:
+                if is_hidden(look):
                     self.bounds_yield = key  # hidden already, by the wearer's own choice
                     return
                 self._keep_look(look)
                 await steam_playspace.set_bounds_look(**HIDDEN)
                 self.bounds_checked = time.monotonic()
-                LOG.info('Seated playspace in use: Chaperone System off, boundary hidden (kept: %s)', look)
+                LOG.info('Seated playspace in use: boundary hidden (kept: %s)', look)
             elif saved is not None:
                 await steam_playspace.set_bounds_look(**saved)
                 self.bounds_file.unlink(missing_ok=True)

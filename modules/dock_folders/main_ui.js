@@ -3863,7 +3863,7 @@
     // The room's boundary is off while a Seated playspace is in use (framework/playspaces.py sync_bounds).
     switchSetting('Hide the boundary while seated', snapshot?.config?.modules?.playspaces?.hide_seated_bounds !== false,
       on => playspaceAction('playspace_options', {changes:{hide_seated_bounds:on}}, 'options'),
-      {hint:'Turns SteamVR’s Chaperone System off: no walls and no passthrough at the boundary. A Room-scale playspace turns it back on'});
+      {hint:'The boundary’s walls and floor outline go invisible. A Room-scale playspace brings them back'});
     const items = playspaceItems();
     if (!items.length) { content.appendChild(node('p', 'No playspaces saved yet.', 'fw-muted')); return; }
     // Their order is the Command Bar card's and Next Playspace's. The lock at the title's right puts
@@ -8753,7 +8753,7 @@
   function dispose() {
     if (stopped) return;
     clearTimeout(screensRemoveTimer);
-    stopped = true; clearTimeout(frameUpdatesPoll); clearInterval(watchdog); clearInterval(coolingPoll); clearInterval(diagnosticsPoll); clearInterval(tweaksPoll); clearInterval(devicesPoll); clearInterval(playspacesPoll); clearInterval(recordingClock); clearInterval(controlsPoll); clearInterval(screensPoll); clearInterval(desktopPoll); clearInterval(stripPoll);
+    stopped = true; keyboardChannel?.close(); clearTimeout(frameUpdatesPoll); clearInterval(watchdog); clearInterval(coolingPoll); clearInterval(diagnosticsPoll); clearInterval(tweaksPoll); clearInterval(devicesPoll); clearInterval(playspacesPoll); clearInterval(recordingClock); clearInterval(controlsPoll); clearInterval(screensPoll); clearInterval(desktopPoll); clearInterval(stripPoll);
     onPointerCancel(); markDrop(null);
     callbacks.forEach(cb => cb({ok:false,error:'unloaded'})); callbacks.clear();
     for (const change of switchChanges.values()) clearTimeout(change.timer);
@@ -8918,6 +8918,13 @@
       return {page:target, enabled:bracerInstant(target)||!WRIST_ENABLED[target]?true:WRIST_ENABLED[target](), svg};
     }));
   }
+  // A Steam field's keyboard hands typing to the PC (its Type on key: modules/customization/
+  // framework_keyboard.js). FrameWork's own keyboard opens in its place, typing on the PC.
+  const keyboardChannel = !window.FrameWorkDesktop && typeof BroadcastChannel === 'function' ?
+    new BroadcastChannel('framework-keyboard') : null;
+  if (keyboardChannel) keyboardChannel.onmessage = event => {
+    if (event.data?.type === 'type_on_pc' && !stopped) request('desktop_keyboard', {on:true});
+  };
   const api = {receive,receiveState,toggleMenu,openPage,setView,refreshTweaks,dispose,relayout,connection,barPayload,barEvent,
     selectBracer:which => selectBracer(which,false),
     shareMonitors:receiveMonitors,toggleEditLock,

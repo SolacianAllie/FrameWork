@@ -292,7 +292,7 @@ Open **Customization → Keyboard** in the headset or **Modules → Customizatio
 
 - Steam places the keyboard. Grab the handle underneath to move it. It scales with the keyboard.
 - **Resize it** with the grip just outside its lower-right corner (two diagonal lines, like the Panel's). Point at it and push the thumbstick up to grow it or down to shrink it, or hold the trigger on it and move the laser - out and down to grow it, in and up to shrink it - then let go. The new size is saved in **Size**.
-- The Bracer's **Keyboard** button opens the keyboard, and closes it if it's already open. With FrameWork's keyboard on, it has a **Type on** key beside Space that shows where your keys go - **PC** or **Frame** - and switches between them. It starts on your PC while you're streaming from it, and on the Frame otherwise, where it types into whatever has focus.
+- The Bracer's **Keyboard** button opens the keyboard, and closes it if it's already open. With FrameWork's keyboard on, it has a **Type on** key beside Space that shows where your keys go - **PC** or **Frame** - and switches between them. It starts on your PC while you're streaming from it, and on the Frame otherwise, where it types into whatever has focus. The keyboard a Steam text box or a game opens has the key too, on **Frame**: while you're streaming, press it to type on your PC instead.
 - **No touching while a keyboard is open.** SteamVR hides your controllers from every other app while one of its keyboards is open, so the Bracer can't feel your finger. Use the laser - the Panel, Bracers and monitors still take laser clicks while a keyboard is open.
 - The Bracer stays out while the keyboard is open, even with **Retract After** or **Retract When Out of View** on.
 
@@ -475,7 +475,7 @@ With SteamVR closed, the list also shows your PC's own displays, virtual monitor
 
 **In VR**
 
-Use each monitor's handles and header controls to move, lock, hide, link or curve it. A locked monitor shows only its lock. **Lock Position** on the Monitors page puts that lock in the button row or just inside one of the monitor's corners (linked monitors share one). Monitors go down to 15 cm wide. **Bring In Front of Me** pulls everything back in front of you if a display ends up somewhere you can't reach, and **Lock All** locks them in place. **Stop Desktop Sharing** pauses the capture - if Monitors says **Desktop sharing stopped**, choose **Resume Desktop Sharing** to pick up where you left off. Quit SteamVR normally to let Monitors clean up after itself.
+Use each monitor's handles and header controls to move, lock, hide, link or curve it. A locked monitor shows only its lock. **Lock Position** on the Monitors page puts that lock in the button row or just inside one of the monitor's corners (linked monitors share one). Monitors go down to 15 cm wide. **Bring In Front of Me** pulls everything back in front of you if a display ends up somewhere you can't reach, and **Lock All** locks them in place. Each playspace remembers where your monitors were in it: switch back to one and they're back where you left them. In a playspace they haven't been in yet, they come along in front of you. **Stop Desktop Sharing** pauses the capture - if Monitors says **Desktop sharing stopped**, choose **Resume Desktop Sharing** to pick up where you left off. Quit SteamVR normally to let Monitors clean up after itself.
 
 **Docking a monitor**
 

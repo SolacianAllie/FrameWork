@@ -385,6 +385,7 @@ class SeatedBoundsTest(unittest.TestCase):
     """While a Seated playspace is in use the room's boundary and its floor outline are hidden; the
     wearer's own look comes back."""
     MINE = {'alpha': 153, 'perimeter': True, 'room_view': 153, 'chaperone_off': False}
+    SEATED = {**playspaces.HIDDEN, 'chaperone_off': False}  # the Chaperone System stays on
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -420,7 +421,7 @@ class SeatedBoundsTest(unittest.TestCase):
     def test_hidden_while_seated_and_back_after(self):
         self.use(self.desk)
         self.sync()
-        self.assertEqual((self.look, self.spaces._bounds_saved()), (playspaces.HIDDEN, self.MINE))
+        self.assertEqual((self.look, self.spaces._bounds_saved()), (self.SEATED, self.MINE))
         self.sync()
         self.assertEqual(self.writes, [playspaces.HIDDEN], 'once')
         self.use(self.room)
@@ -432,7 +433,7 @@ class SeatedBoundsTest(unittest.TestCase):
         self.sync()
         for state in ({'activity': 3}, {'activity': 1, 'universe': '424242'}, {'universe': ROOM}):
             self.sync(**state)
-            self.assertEqual(self.look, playspaces.HIDDEN, state)
+            self.assertEqual(self.look, self.SEATED, state)
         self.assertEqual(self.writes, [playspaces.HIDDEN])
 
     def test_back_in_another_room_when_switched_off_or_stopping(self):
@@ -461,7 +462,7 @@ class SeatedBoundsTest(unittest.TestCase):
     def test_the_wearers_own_change_stays(self):
         self.use(self.desk)
         self.sync()
-        self.look = {**playspaces.HIDDEN, 'perimeter': True}  # the floor outline back on, in SteamVR's settings
+        self.look = {**self.SEATED, 'perimeter': True}  # the floor outline back on, in SteamVR's settings
         self.spaces.bounds_checked = 0
         self.sync()
         self.spaces.bounds_checked = 0
@@ -471,17 +472,29 @@ class SeatedBoundsTest(unittest.TestCase):
         self.sync()
         self.use(self.desk)
         self.sync()
-        self.assertEqual(self.look, playspaces.HIDDEN, 'next time it is chosen')
+        self.assertEqual(self.look, self.SEATED, 'next time it is chosen')
 
     def test_a_look_hidden_by_an_earlier_framework_gains_room_view(self):
         self.use(self.desk)
         self.spaces.bounds_file.write_text(json.dumps({'alpha': 153, 'perimeter': True}))
         self.look = {**playspaces.HIDDEN, 'room_view': 153, 'chaperone_off': False}
         self.sync()
-        self.assertEqual((self.look, self.spaces._bounds_saved()), (playspaces.HIDDEN, self.MINE))
+        kept = {name: self.MINE[name] for name in playspaces.HIDDEN}  # the Chaperone System was never touched
+        self.assertEqual((self.look, self.spaces._bounds_saved()), (self.SEATED, kept))
         self.use(self.room)
         self.sync()
         self.assertEqual(self.look, self.MINE)
+
+    def test_the_chaperone_system_stays_on_and_one_switched_off_comes_back(self):
+        # Switched off, the Frame drew its own walls instead (seen worn, 2026-12-13).
+        self.use(self.desk)
+        self.sync()
+        self.assertNotIn('chaperone_off', self.writes[0])
+        self.look['chaperone_off'] = True  # as the build that switched it off left it
+        self.spaces.bounds_checked = 0
+        self.sync()
+        self.assertEqual((self.look, self.writes[-1]), (self.SEATED, {'chaperone_off': False}))
+        self.assertTrue(self.spaces.bounds_file.exists(), 'still hidden, the look still kept')
 
     def test_an_unset_chaperone_setting_reads_as_on(self):
         read = steam_playspace._look({'alpha': 153, 'perimeter': True, 'room_view': 153, 'chaperone_off': None})

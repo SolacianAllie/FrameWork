@@ -156,7 +156,7 @@
     // The room's boundary is off while a Seated playspace is in use (framework/playspaces.py sync_bounds).
     switchSetting('Hide the boundary while seated', snapshot?.config?.modules?.playspaces?.hide_seated_bounds !== false,
       on => playspaceAction('playspace_options', {changes:{hide_seated_bounds:on}}, 'options'),
-      {hint:'Turns SteamVR’s Chaperone System off: no walls and no passthrough at the boundary. A Room-scale playspace turns it back on'});
+      {hint:'The boundary’s walls and floor outline go invisible. A Room-scale playspace brings them back'});
     const items = playspaceItems();
     if (!items.length) { content.appendChild(node('p', 'No playspaces saved yet.', 'fw-muted')); return; }
     // Their order is the Command Bar card's and Next Playspace's. The lock at the title's right puts

@@ -97,10 +97,15 @@ class Visor {
   struct Controller { bool left = false; int percent = -1; bool charging = false; };
   std::function<void(std::vector<Controller> &)> readControllers;
 
+  // Sort orders: the Visor sits over every other FrameWork surface (Panel 4, Command Bar 5, Bracers
+  // 7-11), the gaze dot and the calibration target over all of them, the keyboard's grip included (31).
+  static constexpr uint32_t kOrderEdges = 20, kOrderCards = 21, kOrderControls = 22, kOrderHold = 23,
+                            kOrderTarget = 40, kOrderGaze = 41;
+
   Visor(vr::IVROverlay *overlay, const QString &iconPath) : overlay(overlay) {
     QFile file(iconPath);
     if (file.open(QIODevice::ReadOnly)) icon = QString::fromUtf8(file.readAll());
-    button = make("com.framework.visor.panel", "FrameWork Visor Panel Button", 12);
+    button = make("com.framework.visor.panel", "FrameWork Visor Panel Button", kOrderControls);
     // Each card: its module, its surface, its size (metres at a metre away) and its picture's pixels.
     cards = {{&clock, "clock", "Clock", 0.12f, 0.048f, 240, 96},
              {&battery, "battery", "Battery", 0.10f, 0.048f, 200, 96},
@@ -112,15 +117,15 @@ class Visor {
              {&recording, "recording", "Recording", 0.12f, 0.048f, 240, 96}};
     for (Card &c : cards) {
       const QByteArray key = QByteArray("com.framework.visor.") + c.name, name = "FrameWork Visor " + c.title.toUtf8();
-      c.handle = make(key.constData(), name.constData(), 11);
+      c.handle = make(key.constData(), name.constData(), kOrderCards);
       c.laserName = "the Visor's " + c.title.toLower().toStdString() + " card";
     }
-    ring = make("com.framework.visor.hold", "FrameWork Visor Hold", 13);
-    barSurface = make("com.framework.visor.bar", "FrameWork Visor Command Bar", 12);
-    guide = make("com.framework.visor.edges", "FrameWork Visor Edges", 10);
-    target = make("com.framework.visor.target", "FrameWork Visor Calibration Target", 16);
-    panelView = make("com.framework.visor.panelview", "FrameWork Visor Panel", 12);
-    cursor = make("com.framework.visor.gaze", "FrameWork Visor Gaze", 16);
+    ring = make("com.framework.visor.hold", "FrameWork Visor Hold", kOrderHold);
+    barSurface = make("com.framework.visor.bar", "FrameWork Visor Command Bar", kOrderControls);
+    guide = make("com.framework.visor.edges", "FrameWork Visor Edges", kOrderEdges);
+    target = make("com.framework.visor.target", "FrameWork Visor Calibration Target", kOrderTarget);
+    panelView = make("com.framework.visor.panelview", "FrameWork Visor Panel", kOrderControls);
+    cursor = make("com.framework.visor.gaze", "FrameWork Visor Gaze", kOrderGaze);
     // The Panel and the Command Bar take the laser, and the thumbstick scrolls what it is aimed at
     // (SteamVR sends scroll events only to surfaces that ask for them).
     for (vr::VROverlayHandle_t h : {panelView, barSurface}) {
@@ -956,6 +961,9 @@ class Visor {
     vr::VROverlayHandle_t h = vr::k_ulOverlayHandleInvalid;
     if (overlay->CreateOverlay(key, name, &h) != vr::VROverlayError_None) return vr::k_ulOverlayHandleInvalid;
     overlay->SetOverlayFlag(h, vr::VROverlayFlags_IsPremultiplied, true);
+    // Drawn with the Panel, the Command Bar and the Bracers (all visible in the dashboard), so the
+    // sort order below decides: without the flag, every one of them covered the Visor.
+    overlay->SetOverlayFlag(h, vr::VROverlayFlags_VisibleInDashboard, true);
     overlay->SetOverlaySortOrder(h, order);
     return h;
   }

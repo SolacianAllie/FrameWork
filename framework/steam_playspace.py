@@ -72,8 +72,8 @@ async def room_setup(step):
 # How the room's boundary looks (SteamVR → Settings → Chaperone): its opacity (0-255), the outline on
 # the floor, which the opacity does not reach, and its opacity drawn over Room View (the camera); and
 # whether SteamVR's Chaperone System is off (Settings → Developer; unset reads as on). Off, there is no
-# boundary and no Room View forced on outside it. Seated playspaces hide all of it
-# (playspaces.Playspaces.sync_bounds keeps the wearer's own).
+# boundary and no Room View forced on outside it. Seated playspaces make the boundary invisible but
+# leave the Chaperone System as it is (playspaces.HIDDEN; Playspaces.sync_bounds keeps the wearer's own).
 LOOK = {'alpha': ('collisionBounds', 'CollisionBoundsColorGammaA'),
         'perimeter': ('collisionBounds', 'CollisionBoundsGroundPerimeterOn'),
         'room_view': ('camera', 'cameraBoundsColorGammaA'),

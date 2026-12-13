@@ -1450,3 +1450,33 @@ test('the theme is applied before the panel is first opened (the Bracer button t
   assert.notEqual(panel.style.display, 'flex', 'still closed');
   assert.equal(panel.style['--fw-theme-accent'], '#ffae70');
 });
+
+test('a Steam field keyboard\'s Type on key asks the Panel page for Type on PC', async () => {
+  // modules/customization/framework_keyboard.js posts on this channel; the Panel page has the service.
+  const head = new Element('head'); const body = new Element('body');
+  const document = {head, body, createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag),
+    addEventListener() {}, removeEventListener() {}, documentElement:new Element('html'), currentScript:{src:'file:///fw/main_ui.js'}};
+  const state = {config:{modules:{dock_folders:{enabled:true, hide_grouped_icons:false, ignored_apps:[], root_members:[],
+    folders:[]}}}, themes:[], candidates:[], recovered:false};
+  const calls = [], channels = [];
+  class BroadcastChannel {
+    constructor(name) { this.name = name; this.closed = false; channels.push(this); }
+    close() { this.closed = true; }
+  }
+  const window = {frameworkCall(payload) {
+    const req = JSON.parse(payload);
+    calls.push([req.action, req.arg]);
+    queueMicrotask(() => window.FrameWorkUI.receive(req.id, {ok:true, value:req.action === 'desktop_keyboard' ? null : state}));
+  }};
+  vm.runInNewContext(source, {window, document, setInterval:() => 1, clearInterval() {}, setTimeout:() => 1,
+    clearTimeout() {}, Date, Math, Promise, JSON, BroadcastChannel});
+  await flush();
+  const channel = channels.find(c => c.name === 'framework-keyboard');
+  assert.ok(channel, 'listening');
+  channel.onmessage({data:{type:'something else'}});
+  channel.onmessage({data:{type:'type_on_pc'}});
+  await flush();
+  assert.deepEqual(calls.filter(([action]) => action === 'desktop_keyboard'), [['desktop_keyboard', {on:true}]]);
+  window.FrameWorkUI.dispose();
+  assert.equal(channel.closed, true, 'a replaced page stops listening');
+});
