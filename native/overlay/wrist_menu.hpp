@@ -56,7 +56,7 @@ class WristMenu {
   // The page for the module asked for is on the panel's texture: it may rise.
   void panelReady() { ready = !module.isEmpty(); }
   // The page's own close button.
-  void closeModule() { wanted.clear(); }
+  void closeModule() { wanted.clear(); activePage.clear(); }
   // From the PC's Bracer preview, as if pressed: `open` extends or retracts the arm, `page` shows
   // a module on the panel (none: closes the module; the arm stays out, as when its button is
   // pressed again), and `buzz` buzzes the hand it is on so the wearer can find it. It all shows
@@ -65,15 +65,21 @@ class WristMenu {
     if (!settings.on) return;
     if (request.contains("open")) {
       expanded = request.value("open").toBool();
-      if (!expanded) wanted.clear();
+      if (!expanded) { wanted.clear(); activePage.clear(); }
     }
     if (request.contains("page")) {
       const QString page = request.value("page").toString();
-      if (page.isEmpty()) wanted.clear();
+      if (page.isEmpty()) { wanted.clear(); activePage.clear(); }
       else if (settings.rail.contains(page)) {
         if(kQuickActions.contains(page) || page=="accessibility" || runPage(page)){
           for(size_t i=0;i<items.size();++i)if(items[i].page==page){pressItem(vr::VRSystem(),i,vr::k_unTrackedDeviceIndexInvalid,"preview");break;}
-        }else{expanded = true; wanted = page;}
+        }else{
+          expanded = true; wanted = page;
+          // A `run:` button can open a page of its own (the Bracer's Audio action): the page
+          // is still `tweaks`, but its own button is the one that lights up while it is open.
+          activePage = request.value("active").toString();
+          if (!settings.rail.contains(activePage)) activePage.clear();
+        }
       }
       log(page.isEmpty() ? QString("Bracer module closed from the PC") : QString("Bracer test from the PC: %1").arg(page));
     }
@@ -157,7 +163,7 @@ class WristMenu {
     shellDirty=true;
     for (Item &item : items) item.drawn = -1;
   }
-  // The arm's modules from the page: [{page, enabled, svg}] in the order chosen.
+  // The arm's modules from the page: [{page, enabled, svg, sound}] in the order chosen.
   void setRail(const QJsonArray &list) {
     const QString carried=grab==Grab::Rail && grabItem<items.size()?items[grabItem].page:QString();
     const QString held=holding==Hold::Item && holdItem<items.size()?items[holdItem].page:QString();
@@ -168,6 +174,7 @@ class WristMenu {
       Item item;
       item.page = o.value("page").toString();
       item.svg = o.value("svg").toString();
+      item.sound = o.value("sound").toString() == "tab" ? "tab" : "tap";
       for (Item &old : items)
         if (old.page == item.page) {
           item.handle = old.handle; old.handle = vr::k_ulOverlayHandleInvalid;
@@ -187,6 +194,8 @@ class WristMenu {
     if(!held.isEmpty()){const int i=index(held);if(i>=0)holdItem=size_t(i);else holding=Hold::None;}
     if (!wanted.isEmpty() && std::none_of(items.begin(), items.end(), [&](const Item &i) { return i.page == wanted; }))
       wanted.clear();
+    if (!activePage.isEmpty() && std::none_of(items.begin(), items.end(), [&](const Item &i) { return i.page == activePage; }))
+      activePage.clear();
   }
   // Settings changed: placed and sized again (the open module's page too).
   void apply() {
@@ -207,7 +216,7 @@ class WristMenu {
                                                                                      : vr::TrackedControllerRole_LeftHand);
       if (next != other) { other = next; findTip(system); }
     }
-    if (!settings.on) { expanded = false; wanted.clear(); }
+    if (!settings.on) { expanded = false; wanted.clear(); activePage.clear(); }
     else if(!settings.frameworkButton)expanded=true;
     if (buzzPending && hand < vr::k_unMaxTrackedDeviceCount) {
       buzzPending = false;
@@ -403,9 +412,10 @@ class WristMenu {
         item.armed = false; item.hover = false;
         if(holding==Hold::Item && holdItem==i)holding=Hold::None;
       }
-      const bool active = item.page=="bracer_lock"?!settings.locked:item.page == wanted && !wanted.isEmpty();
+      const QString active = activePage.isEmpty() ? wanted : activePage;
+      const bool isActive = item.page=="bracer_lock"?!settings.locked:item.page == active && !wanted.isEmpty();
       const int look = (!item.armed && uptime.elapsed() - item.pressedAt < 300) ? 3
-                       : item.hover ? 1 : active ? 2 : 0;
+                       : item.hover ? 1 : isActive ? 2 : 0;
       if (visible && look != item.drawn) drawItem(item, look);
       if (visible != item.shown) {
         if (visible) overlay->ShowOverlay(item.handle); else overlay->HideOverlay(item.handle);
@@ -567,13 +577,13 @@ class WristMenu {
   void retractIfIdle(qint64 unseen,qint64 idle){
     if(!expanded || !settings.frameworkButton || !settings.locked || grab!=Grab::None || holding!=Hold::None)return;
     if((settings.retractAway && unseen>1500) || (settings.retractAfter>0 && idle>qint64(settings.retractAfter*1000.f))){
-      expanded=false;wanted.clear();endTouch();log("Bracer retracted (out of view or idle)");
+      expanded=false;wanted.clear();activePage.clear();endTouch();log("Bracer retracted (out of view or idle)");
     }
   }
   QJsonObject reported;
   bool buzzPending = false;
   struct Item {
-    QString page, svg;
+    QString page, svg, sound = "tap";
     vr::VROverlayHandle_t handle = vr::k_ulOverlayHandleInvalid;
     vr::HmdMatrix34_t pose{};
     float width = 0;
@@ -949,7 +959,7 @@ class WristMenu {
     // Open, the arm's buttons extend; pressed again, everything goes back into the button.
     expanded = !expanded;
     if (cue) cue(expanded ? "tab" : "close");
-    if (!expanded) wanted.clear();
+    if (!expanded) { wanted.clear(); activePage.clear(); }
   }
   void pressItem(vr::IVRSystem *system, size_t i, vr::TrackedDeviceIndex_t by, const QString &how) {
     if (i >= items.size()) return;
@@ -965,7 +975,9 @@ class WristMenu {
     }
     if(runPage(item.page)){
       if(runAction)runAction(item.page.mid(4));
-      if(cue)cue("tap");
+      // A run action that opens a page uses the page button's tab; while its page owns the
+      // rail, pressing it again closes it, with the page button's closing cue.
+      if(cue)cue(activePage == item.page ? "close" : item.sound);
       return;
     }
     if(kQuickActions.contains(item.page)){
@@ -981,6 +993,7 @@ class WristMenu {
       return;
     }
     wanted = wanted == item.page ? QString() : item.page;
+    activePage.clear();
     if (cue) cue(wanted.isEmpty() ? "close" : "tab");
   }
   void startGrab(vr::IVRSystem *system, Grab what, vr::TrackedDeviceIndex_t by, bool laser, const vr::TrackedDevicePose_t *poses,
@@ -1357,7 +1370,9 @@ class WristMenu {
   int drawn = -1;
   std::vector<Item> items;
   // `module`: on the panel (or going down); `wanted`: asked for. `ready`: its page is drawn.
-  QString module, wanted;
+  // `activePage`: a `run:` button that owns the open page (Audio), so it lights up instead of
+  // the page button whose page key it shares (`tweaks`).
+  QString module, wanted, activePage;
   bool ready = false, resizePage = false, laserOn = false;
   // The arm and head where they were last seen, and whether SteamVR's keyboard hides them now.
   vr::HmdMatrix34_t lastWrist{}, lastHead{};

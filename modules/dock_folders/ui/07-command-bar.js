@@ -143,10 +143,72 @@
   }
   // Command Bar items can be switched off one by one in Settings.
   function stripItem(name) { return snapshot?.config?.modules?.control_strip?.items?.[name] !== false; }
+  // The Command Bar's Display Brightness card. It reads the same allowlisted SteamVR
+  // setting as Settings and the Bracer; the value is fetched when its card opens, not
+  // on every bar poll.
+  let brightnessStatus = null, brightnessLoading = false, brightnessBusy = false;
+  async function refreshBrightness() {
+    if (brightnessLoading) return;
+    brightnessLoading = true;
+    if (!brightnessStatus) brightnessStatus = {level:null, locked:true, reason:'Reading SteamVR settings…'};
+    updateStrip();
+    let reply = await call('settings_status');
+    if (!reply.ok && /unknown.*action/i.test(reply.error || '')) reply = await call('tweaks_status');
+    brightnessLoading = false;
+    brightnessStatus = reply.ok ? displayBrightnessRead(reply.value)
+      : {...brightnessStatus, locked:true, reason:reply.error || 'Settings unavailable'};
+    updateStrip();
+  }
+  async function setBrightness(level) {
+    if (brightnessBusy || !Number.isFinite(level)) return;
+    const previous = brightnessStatus?.level ?? null;
+    brightnessBusy = true;
+    brightnessStatus = {...(brightnessStatus || {}), level:Math.round(level), locked:false};
+    updateStrip();
+    const reply = await call('set_vr_setting', {name:'display_brightness', value:Math.round(level) / 100});
+    brightnessBusy = false;
+    if (!reply.ok) {
+      brightnessStatus = {...(brightnessStatus || {}), level:previous, locked:true};
+      setError(reply.error || 'Display brightness could not be changed');
+      updateStrip();
+      return;
+    }
+    error = '';
+    tweaksStatus = reply.value;
+    brightnessStatus = displayBrightnessRead(reply.value);
+    updateStrip();
+    if (generalSettingsShown()) render();
+  }
+  function brightnessRow() {
+    const state = brightnessStatus || {}, loading = brightnessLoading || state.loading === true;
+    const level = Number.isFinite(state.level) ? state.level : 100;
+    const locked = loading || brightnessBusy || state.locked !== false;
+    const row = node('div', null, 'fw-strip-row');
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Display brightness');
+    const mark = stripButton('brightness', 'Close display brightness', true, () => {
+      stripCard = ''; updateStrip();
+    });
+    const range = node('input'); range.type = 'range'; range.min = 40; range.max = 125; range.step = 1;
+    range.value = level; range.disabled = locked; range.setAttribute('aria-label', 'Display brightness');
+    range.title = state.reason || '';
+    const value = node('span', loading ? '…' : Number.isFinite(state.level) ? state.level + '%' : '—', 'fw-volume-value');
+    if (state.reason) row.title = state.reason;
+    range.addEventListener('pointerdown', holdRender);
+    range.addEventListener('input', () => {
+      const next = Number(range.value);
+      value.textContent = next + '%';
+      state.level = next;
+    });
+    range.addEventListener('change', () => {
+      releaseRender();
+      setBrightness(Number(range.value));
+    });
+    return append(row, mark, range, value);
+  }
   // The Command Bar's cards (the tabs on its top edge) and buttons, each in the user's order
   // (control_strip card_order, button_order), with any the saved order lacks in their default places.
   const STRIP_CARDS = ['clock', 'battery'];
-  const STRIP_BUTTONS = ['wifi', 'bluetooth', 'airplane', 'audio', 'room_view', 'playspace', 'streaming', 'record', 'notifications'];
+  const STRIP_BUTTONS = ['wifi', 'bluetooth', 'airplane', 'audio', 'brightness', 'room_view', 'playspace', 'streaming', 'record', 'notifications'];
   function stripOrder(kind) {
     const known = kind === 'cards' ? STRIP_CARDS : STRIP_BUTTONS;
     const saved = snapshot?.config?.modules?.control_strip?.[kind === 'cards' ? 'card_order' : 'button_order'];
@@ -482,6 +544,16 @@
         speakerButton = speaker;
         return speaker;
       },
+      brightness:() => {
+        const state = brightnessStatus || {};
+        const level = Number.isFinite(state.level) ? ' · ' + state.level + '%' : '';
+        const btn = stripButton('brightness', 'Display brightness' + level, stripCard === 'brightness', () => {
+          toggleCard('brightness');
+          if (stripCard === 'brightness') refreshBrightness(); else updateStrip();
+        });
+        btn.setAttribute('aria-expanded', String(stripCard === 'brightness'));
+        return btn;
+      },
       room_view:() => (preview || tray.room_view?.present) ? stripButton('room_view',
         preview ? 'Room View' : tray.room_view.active ? 'Room View on' : 'Room View off', tray.room_view?.active,
         () => stripAction('room_view', 'strip_action', {name:'room_view'}), '', false, tray.room_view?.icon) : null,
@@ -529,6 +601,7 @@
     if (audio && stripCard === 'volume') strip.appendChild(volumeRow(audio));
     if (hasAudio && stripCard === 'volume' && status.audio_mirror?.available) strip.appendChild(mirrorRow(status.audio_mirror));
     if (hasAudio && stripCard === 'volume' && status.microphone?.available) strip.appendChild(micRow(status.microphone));
+    if (stripCard === 'brightness' && stripItem('brightness')) strip.appendChild(brightnessRow());
     if (stripCard === 'notes' && stripItem('notifications') && status.notifications) strip.appendChild(notesPanel(status));
     if (stripCard === 'stream' && stripItem('streaming') && (status.tray?.streaming?.present || status.stream?.hosts?.length))
       strip.appendChild(streamPanel(status));

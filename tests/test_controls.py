@@ -521,5 +521,89 @@ class BracerRunTests(unittest.TestCase):
         self.assertEqual(ran, ['screenshot', 'command:open-steam'])
 
 
+class BracerAudioTests(unittest.TestCase):
+    """The Audio quick action opens the Audio view, and closes it when pressed again."""
+    def test_audio_button_opens_and_closes_its_page(self):
+        from framework.server import FrameWork
+        actions = []
+        async def panel_action(arg):
+            actions.append(arg)
+        placement = {'wrist': {'rail': ['tweaks', 'run:audio_slider']},
+                     'wristSecondary': {'rail': ['tweaks', 'run:audio_slider']}}
+        overlay = SimpleNamespace(load_placement=lambda: placement, panel_action=panel_action,
+                                  bracer={'open': False, 'module': ''},
+                                  bracer_secondary={'open': False, 'module': ''})
+        fake = SimpleNamespace(overlay=overlay)
+        call = lambda arm=None: asyncio.run(FrameWork.controls_rpc(
+            fake, 'controls_bracer_run', {'action': 'audio_slider', **({'bracer': arm} if arm else {})}))
+        self.assertEqual(call(), {'result': 'opened'})
+        self.assertEqual(actions[-1], {'action': 'wristTest', 'page': 'tweaks', 'active': 'run:audio_slider'})
+        # The page is open on the Bracer: the same button closes it rather than reopening it.
+        overlay.bracer = {'open': True, 'module': 'tweaks'}
+        self.assertEqual(call(), {'result': 'closed'})
+        self.assertEqual(actions[-1], {'action': 'wristTest', 'page': ''})
+        # Closed again: the next press opens Audio afresh.
+        overlay.bracer = {'open': False, 'module': ''}
+        self.assertEqual(call(), {'result': 'opened'})
+        # Each arm keeps its own view: Audio on the secondary opens and closes in place.
+        overlay.bracer = {'open': False, 'module': ''}
+        overlay.bracer_secondary = {'open': True, 'module': 'tweaks'}
+        self.assertEqual(call('secondary'), {'result': 'opened'})
+        self.assertEqual(actions[-1], {'action': 'wristTest', 'page': 'tweaks', 'active': 'run:audio_slider',
+                                       'bracer': 'secondary'})
+        self.assertEqual(call('secondary'), {'result': 'closed'})
+        self.assertEqual(actions[-1], {'action': 'wristTest', 'page': '', 'bracer': 'secondary'})
+
+    def test_audio_button_does_not_need_the_brightness_page(self):
+        from framework.server import FrameWork
+        actions = []
+        async def panel_action(arg):
+            actions.append(arg)
+        overlay = SimpleNamespace(load_placement=lambda: {'wrist': {'rail': ['run:audio_slider']}},
+                                  panel_action=panel_action,
+                                  bracer={'open': False, 'module': ''},
+                                  bracer_secondary={'open': False, 'module': ''})
+        fake = SimpleNamespace(overlay=overlay)
+        self.assertEqual(asyncio.run(FrameWork.controls_rpc(fake, 'controls_bracer_run',
+                                                            {'action': 'audio_slider'})), {'result': 'opened'})
+        self.assertEqual(actions[-1], {'action': 'wristTest', 'page': 'tweaks', 'active': 'run:audio_slider'})
+
+    def test_audio_button_must_be_on_the_arm(self):
+        from framework.server import FrameWork
+        async def panel_action(arg):
+            pass
+        overlay = SimpleNamespace(load_placement=lambda: {'wrist': {'rail': []}},
+                                  panel_action=panel_action)
+        fake = SimpleNamespace(overlay=overlay)
+        with self.assertRaisesRegex(ValueError, 'Audio quick action'):
+            asyncio.run(FrameWork.controls_rpc(fake, 'controls_bracer_run', {'action': 'audio_slider'}))
+
+    def test_fresh_open_starts_on_brightness_unless_audio_was_chosen(self):
+        from framework.server import FrameWork
+        async def panel_action(arg):
+            pass
+        placement = {'wrist': {'rail': ['tweaks', 'run:audio_slider']},
+                     'wristSecondary': {'rail': ['tweaks', 'run:audio_slider']}}
+        overlay = SimpleNamespace(load_placement=lambda: placement, panel_action=panel_action,
+                                  bracer={'open': False, 'module': ''},
+                                  bracer_secondary={'open': False, 'module': ''})
+        fake = SimpleNamespace(overlay=overlay)
+        call = lambda action, arm=None: asyncio.run(FrameWork.controls_rpc(
+            fake, action, {'bracer': arm} if arm else {}))
+        self.assertEqual(call('controls_bracer_page_mode'), {'mode': 'brightness'})
+        self.assertEqual(call('controls_bracer_page_open'), {'mode': 'brightness'})
+        # Audio's choice is waiting for the page the helper opened, and is used once.
+        asyncio.run(FrameWork.controls_rpc(fake, 'controls_bracer_run', {'action': 'audio_slider'}))
+        self.assertEqual(call('controls_bracer_page_mode', 'secondary'), {'mode': 'brightness'})
+        self.assertEqual(call('controls_bracer_page_open'), {'mode': 'audio'})
+        self.assertEqual(call('controls_bracer_page_open'), {'mode': 'brightness'})
+        # The secondary arm's Audio choice stays on the secondary arm.
+        asyncio.run(FrameWork.controls_rpc(fake, 'controls_bracer_run',
+                                           {'action': 'audio_slider', 'bracer': 'secondary'}))
+        self.assertEqual(call('controls_bracer_page_open'), {'mode': 'brightness'})
+        self.assertEqual(call('controls_bracer_page_open', 'secondary'), {'mode': 'audio'})
+        self.assertEqual(call('controls_bracer_page_mode', 'secondary'), {'mode': 'audio'})
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -277,11 +277,30 @@
       pcReason:saved?pcOffline+' Showing its last values.':!pc?pcOffline:!streaming&&!desktop?notStreaming:'',
       streamReason:frameSaved||!frame?frameReason:!streaming&&!desktop?notStreaming:''};
   }
+  // The Frame's SteamVR settings, as Settings shows them. The bar and the Bracer use
+  // displayBrightnessRead too, so a saved or held value shows the same way in each place.
+  function displayBrightnessRead(status) {
+    const live = status?.frame_vr?.values || null;
+    const saved = !live ? status?.frame_vr_saved?.values || null : null;
+    const raw = live?.display_brightness ?? saved?.display_brightness;
+    const level = typeof raw === 'number' ? Math.max(40, Math.min(125, Math.round(raw * 100))) : null;
+    return {level, locked: !live, reason: live ? '' : (status?.frame_vr?.reason ||
+      (saved ? 'Showing the last brightness value.' : 'SteamVR is not running on the Frame.'))};
+  }
   // Settings → General's streaming and eye tracking rows.
   function renderVrSettings() {
     if(!tweaksStatus){if(!tweaksLoading)refreshTweaks();statusBanner('off','Reading SteamVR settings…');return;}
     const {streaming,saved,frameSaved,pc,frame,pcReason,frameReason,streamReason,pcLocked,streamLocked,frameLocked,
       desktop,away}=vrContext();
+    group('Display',()=>{
+      const brightness=Math.max(40,Math.min(125,Math.round((frame?.display_brightness??1)*100)));
+      const locked=!frame||frameLocked;
+      setting('Display Brightness',
+        slideControl('Display brightness',40,125,1,brightness,value=>value+'%',
+          value=>tweakAction('set_vr_setting',{name:'display_brightness',value:Math.round(value)/100}),locked),
+        'SteamVR display brightness (analogGain).',
+        {locked,why:locked?frameReason:''});
+    },frameSaved&&!desktop?'Last known settings':'');
     group('Streaming',()=>{
       // Why rows are locked, once at the top rather than under every row.
       const reasons=[...new Set([pcLocked||!pc?pcReason:'',streamLocked||!frame?streamReason:''].filter(Boolean))];

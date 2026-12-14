@@ -1,3 +1,131 @@
+  // The Bracer's Display Brightness and Audio pages. They share the retired `tweaks`
+  // page key on the wrist; the open button chooses the view, and the service remembers
+  // that choice for that arm while the panel is open.
+  function wristArm() { return window.FrameWorkBracer === 'secondary' ? 'secondary' : 'primary'; }
+  async function refreshWristBrightness() {
+    if (wristBrightnessLoading) return;
+    wristBrightnessLoading = true;
+    let reply = await call('settings_status');
+    if (!reply.ok && /unknown.*action/i.test(reply.error || '')) reply = await call('tweaks_status');
+    wristBrightnessLoading = false;
+    wristBrightnessStatus = reply.ok ? displayBrightnessRead(reply.value)
+      : {level:null, locked:true, reason:reply.error || 'Settings unavailable'};
+    if (page === 'tweaks' && visible && wristPageMode !== 'audio') renderSoon();
+  }
+  async function setWristBrightness(level) {
+    if (wristBrightnessBusy || !Number.isFinite(level)) return;
+    const previous = wristBrightnessStatus?.level ?? null;
+    wristBrightnessBusy = true;
+    wristBrightnessStatus = {...(wristBrightnessStatus || {}), level:Math.round(level), locked:false};
+    if (page === 'tweaks' && wristPageMode !== 'audio') render();
+    const reply = await call('set_vr_setting', {name:'display_brightness', value:Math.round(level) / 100});
+    wristBrightnessBusy = false;
+    if (!reply.ok) {
+      wristBrightnessStatus = {...(wristBrightnessStatus || {}), level:previous, locked:true};
+      setError(reply.error || 'Display brightness could not be changed');
+      return;
+    }
+    error = '';
+    tweaksStatus = reply.value;
+    wristBrightnessStatus = displayBrightnessRead(reply.value);
+    if (page === 'tweaks' && wristPageMode !== 'audio') render();
+  }
+  async function refreshWristAudio() {
+    if (wristAudioLoading) return;
+    wristAudioLoading = true;
+    const reply = await call('strip_status', {fresh:true});
+    wristAudioLoading = false;
+    if (!reply.ok) {
+      wristAudioError = reply.error || 'Audio controls are unavailable';
+    } else {
+      wristAudioError = '';
+      stripStatus = reply.value;
+    }
+    if (page === 'tweaks' && visible && wristPageMode === 'audio') renderSoon();
+  }
+  function renderWristDisplay() {
+    group('Display', () => {
+      if (!wristBrightnessStatus) {
+        block(node('p', 'Reading SteamVR settings…', 'fw-muted'));
+        return;
+      }
+      const state = wristBrightnessStatus;
+      const level = Number.isFinite(state.level) ? state.level : 100;
+      setting('Display Brightness',
+        slideControl('Display brightness', 40, 125, 1, level, value => value + '%',
+          value => setWristBrightness(value), wristBrightnessBusy || state.locked),
+        'SteamVR display brightness (analogGain).',
+        {locked:wristBrightnessBusy || state.locked,
+          why:state.locked ? (state.reason || 'SteamVR is not running on the Frame.') : ''});
+    });
+    block(node('p', 'This changes the Frame’s SteamVR display brightness.', 'fw-muted'));
+  }
+  function renderWristAudio() {
+    group('Audio', () => {
+      if (!stripStatus) {
+        block(node('p', wristAudioError || 'Reading audio controls…', wristAudioError ? 'fw-error' : 'fw-muted'));
+        return;
+      }
+      const audio = stripStatus.audio;
+      const mic = stripStatus.microphone;
+      if (!audio && !mic?.available) {
+        block(node('p', 'Audio controls are turned off in Settings → Command Bar.', 'fw-muted'));
+        return;
+      }
+      if (audio) block(volumeRow(audio));
+      if (mic?.available) block(micRow(mic));
+    });
+    block(node('p', 'This changes the Frame’s headset and microphone volume.', 'fw-muted'));
+  }
+  function renderWristControls() {
+    if (!wristPageMode) {
+      block(node('p', 'Reading the Bracer page…', 'fw-muted'));
+      return;
+    }
+    if (wristPageMode === 'audio') {
+      if (!stripStatus && !wristAudioLoading) refreshWristAudio();
+      renderWristAudio();
+    } else {
+      if (!wristBrightnessStatus && !wristBrightnessLoading) refreshWristBrightness();
+      renderWristDisplay();
+    }
+  }
+  async function openWristPageMode() {
+    const reply = await call('controls_bracer_page_open', {bracer:wristArm()});
+    wristPageMode = reply.ok && (reply.value || {}).mode === 'audio' ? 'audio' : 'brightness';
+    if (page === 'tweaks' && visible) renderSoon();
+  }
+  async function refreshWristPageMode() {
+    if (wristModeLoading) return;
+    wristModeLoading = true;
+    const reply = await call('controls_bracer_page_mode', {bracer:wristArm()});
+    wristModeLoading = false;
+    if (!reply.ok) return;
+    const mode = (reply.value || {}).mode === 'audio' ? 'audio' : 'brightness';
+    if (mode !== wristPageMode) {
+      wristPageMode = mode;
+      if (page === 'tweaks' && visible) renderSoon();
+    }
+  }
+  function pollWristPageMode() {
+    clearTimeout(wristModeTimer);
+    wristModeTimer = 0;
+    if (page !== 'tweaks' || !visible) return;
+    refreshWristPageMode();
+    wristModeTimer = setTimeout(pollWristPageMode, 700);
+  }
+  function startWristPageMode() {
+    clearTimeout(wristModeTimer);
+    wristModeTimer = 0;
+    openWristPageMode().then(() => {
+      if (page === 'tweaks' && visible) pollWristPageMode();
+    });
+  }
+  function stopWristPageMode() {
+    clearTimeout(wristModeTimer);
+    wristModeTimer = 0;
+  }
+
   // The PC app's two views of the Frame: the panel, or the Bracer on its own.
   // Frame Controls' parts: the settings pane shows that part's settings; the preview shows the
   // panel, or for the Bracers and the Visor their own view (`page` 'bracer', 'visor').

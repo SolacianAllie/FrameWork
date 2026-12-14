@@ -120,12 +120,25 @@
     } else refreshStrip(true);
     if (page === 'devices') refreshDevices();
     if (page === 'manage') refreshTweaks();
+    if (page === 'tweaks') refreshWristAudio();
   }
-  function openPage(target, setup = false) {
-    if (target === 'tweaks') target = 'manage';  // Tweaks' settings are in Settings → General now
-    if (!['home','cooling','diagnostics','devices','controls','screens','customization','capture','manage','accessibility'].includes(target)) return;
+  function openPage(target, setup = false, opening = false) {
+    // `tweaks` is the Bracer's Display Brightness page on the wrist. On the desk it still opens
+    // Settings → General, where those settings moved.
+    const wasWristPage = target === 'tweaks' && !opening && page === 'tweaks' && visible;
+    if (target === 'tweaks' && !wristView) target = 'manage';
+    if (!['home','cooling','diagnostics','devices','controls','screens','customization','capture','manage','accessibility','tweaks'].includes(target)) return;
     desktopPanelSetup = setup;
+    if (target === 'tweaks' && !wasWristPage) { wristPageMode = null; wristBrightnessStatus = null; }
     leavePage(); page = target; setModuleClosed(false); error = ''; exitConfirm = false; wristResetConfirm = false; render();
+    if (target === 'tweaks') {
+      // A fresh opening asks the service which view the button chose; a re-show of the same
+      // page polls for an Audio press while it is already open.
+      if (!wasWristPage) startWristPageMode(); else pollWristPageMode();
+      refreshWristAudio();
+    } else {
+      stopWristPageMode();
+    }
     if (target === 'manage') refreshTweaks();
     // The PC app answers its own capture service (pc_monitors_*); the headset asks through the Frame.
     if (target === 'screens' && !desktopControls) refreshMonitorService();

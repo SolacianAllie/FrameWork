@@ -220,7 +220,7 @@ While you stream, the PC's own tabs show up in Apps as **PC Library**, **PC Desk
 
 ![Command Bar settings and the Bar in the VR Preview](images/bar.png)
 
-The **Command Bar** sits above the Panel with the clock, battery, Wi-Fi, Bluetooth, airplane mode, audio, Room View, playspace, PC streaming, recording and Steam notifications. What each control can do depends on your devices and whether you're streaming - marking notifications read or stopping a stream changes things in Steam too.
+The **Command Bar** sits above the Panel with the clock, battery, Wi-Fi, Bluetooth, airplane mode, audio, display brightness, Room View, playspace, PC streaming, recording and Steam notifications. What each control can do depends on your devices and whether you're streaming - marking notifications read or stopping a stream changes things in Steam too.
 
 Open **Settings → Systems → Bar** in the headset or **Systems → Bar** in the PC App:
 
@@ -252,7 +252,8 @@ A Bracer has eight **rails** running along your arm, from elbow to wrist: Top (t
 
 - **FrameWork Button** at the top of the Layout turns the launcher on or off. With it off, the buttons just stay out.
 - **Add a button:** select an empty slot (or right-click it → **Add a Button Here**). Choose a **Module**, a **Quick Action**, or one of **Your Own** commands. Hover over a choice to see what it does.
-- **Quick Actions** include Edit / Lock Bracer, Reset Bracer, Toggle Panel, Passthrough, Passthrough Style, Mute Mic, VRChat Mute, Play / Pause, Next and Previous Track, Screenshot, Record, Recenter, SteamVR Dashboard, Performance Graph, Brightness, and Visor controls. There's also a **Keyboard** button with SteamVR's desktop keyboard and a few desktop keys.
+- **Quick Actions** include Edit / Lock Bracer, Reset Bracer, Toggle Panel, Passthrough, Passthrough Style, Mute Mic, VRChat Mute, Play / Pause, Next and Previous Track, Screenshot, Record, Recenter, SteamVR Dashboard, Performance Graph, Audio, and Visor controls. There's also a **Keyboard** button with SteamVR's desktop keyboard and a few desktop keys.
+- **Display Brightness** opens a compact card with a continuous slider for SteamVR's display brightness. **Audio** opens the same card with headset and microphone volume and mute controls; press **Audio** again to close it. Opening **Display Brightness** always starts on the brightness slider.
 - **New Command** adds your own: give it a name and the command to run, like an app to start. It's saved with the Controls module's commands, so the aux button can use it too.
 - **Move a button:** select it, then select an empty slot - or just drag it there.
 - **Button options:** selecting a button opens its options under its rail - its rotation, and the trash can to remove it. Right-click works too.
@@ -397,7 +398,7 @@ Recordings made with v1.1.2 won't open. To fix one, run `python3 ~/.local/share/
 
 **In the headset**, Settings has four tabs:
 
-- **General** - **Interface Sounds**; **Streaming** (Multi-Link, foveated area and sharpening, sharpening before encoding); **Eye Tracking** (on or off, dominant eye, sharing with PC apps); **OSC** (sharing tracking and face tracking with OSC apps on the PC); **SteamVR Compatibility** (**Disable floor reflections** avoids a Linux SteamVR crash when the dashboard or laser appears - it fully applies after SteamVR restarts); **Desktop Capture** (**Capture Protection** stops SteamVR's status window from taking focus, which can hang the PC Desktop capture, plus a fix when it's stuck); **Storage** (the Frame's root folder); and **Backup** (**Back Up Configuration** and **Restore Latest Backup**). Some streaming settings only apply while you're streaming, or from the next stream.
+- **General** - **Interface Sounds**; **Display Brightness** (a continuous 40–125% slider for SteamVR's display brightness); **Streaming** (Multi-Link, foveated area and sharpening, sharpening before encoding); **Eye Tracking** (on or off, dominant eye, sharing with PC apps); **OSC** (sharing tracking and face tracking with OSC apps on the PC); **SteamVR Compatibility** (**Disable floor reflections** avoids a Linux SteamVR crash when the dashboard or laser appears - it fully applies after SteamVR restarts); **Desktop Capture** (**Capture Protection** stops SteamVR's status window from taking focus, which can hang the PC Desktop capture, plus a fix when it's stuck); **Storage** (the Frame's root folder); and **Backup** (**Back Up Configuration** and **Restore Latest Backup**). Some streaming settings only apply while you're streaming, or from the next stream.
 - **Systems** - the Panel, Bar, Bracers, Visor, Keyboard and Monitors, each on its own tab. When a system is turned off, its settings hide until you turn it back on.
 - **Updates** - see [Updates](#updates).
 - **About** - the installed version, **Exit FrameWork**, the license, third-party notices and where to find the source.

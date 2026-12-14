@@ -60,9 +60,9 @@ class BracerRetractTests(unittest.TestCase):
         # Only the Bracer button retracts the arm, unless the wearer chose otherwise.
         start = SOURCE.index('void test(const QJsonObject &request)')
         body = SOURCE[start:SOURCE.index('\n  }\n', start)]
-        self.assertIn('if (page.isEmpty()) wanted.clear();', body)
+        self.assertIn('if (page.isEmpty()) { wanted.clear(); activePage.clear(); }', body)
         self.assertNotIn('expanded = false; wanted.clear(); }', body)
-        self.assertIn('void closeModule() { wanted.clear(); }', SOURCE)
+        self.assertIn('void closeModule() { wanted.clear(); activePage.clear(); }', SOURCE)
 
     def test_retracting_by_itself_is_opt_in(self):
         self.assertIn('bool retractAway = false;', SOURCE)

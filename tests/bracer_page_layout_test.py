@@ -57,12 +57,19 @@ def inspect(arm,index,module,mode,epoch):
     page=views[index].page()
     def receive(raw):
         report=json.loads(raw);reports.append({'arm':arm,'module':module,'mode':mode,**report})
-        if abs(report['bodyWidth']-report['viewportWidth'])>1 or abs(report['bodyHeight']-report['viewportHeight'])>1:
+        if module=='tweaks':
+            # Display Brightness and Audio deliberately use a compact, content-sized card.
+            if not report.get('compact'):errors.append('Display Brightness is not compact: '+json.dumps(reports[-1]))
+            if report['bodyWidth']>report['viewportWidth']+1 or report['bodyHeight']>report['viewportHeight']+1:
+                errors.append('Compact page is larger than its bracer viewport: '+json.dumps(reports[-1]))
+        elif report.get('compact'):
+            errors.append('Only Display Brightness and Audio are compact: '+json.dumps(reports[-1]))
+        elif abs(report['bodyWidth']-report['viewportWidth'])>1 or abs(report['bodyHeight']-report['viewportHeight'])>1:
             errors.append('Module does not fill its own bracer viewport: '+json.dumps(reports[-1]))
         if report['fraction']!='1':errors.append('Main-panel width fraction leaked into '+arm)
         if not any(r['epoch']==epoch for r in layout_reports):errors.append('Missing resize acknowledgement for '+arm+' '+module)
         QTimer.singleShot(0,next_case)
-    page.runJavaScript("JSON.stringify({bodyWidth:document.querySelector('.fw-body')?.getBoundingClientRect().width,bodyHeight:document.querySelector('.fw-body')?.getBoundingClientRect().height,viewportWidth:innerWidth,viewportHeight:innerHeight,fraction:document.documentElement.style.getPropertyValue('--fw-panel-frac')})",receive)
+    page.runJavaScript("JSON.stringify({bodyWidth:document.querySelector('.fw-body')?.getBoundingClientRect().width,bodyHeight:document.querySelector('.fw-body')?.getBoundingClientRect().height,viewportWidth:innerWidth,viewportHeight:innerHeight,fraction:document.documentElement.style.getPropertyValue('--fw-panel-frac'),compact:document.getElementById('framework-main')?.classList.contains('fw-bracer-compact')})",receive)
 
 def next_case():
     global position
@@ -86,4 +93,4 @@ app.exec()
 if len(reports)!=len(cases):errors.append(f'Only {len(reports)} of {len(cases)} module layouts completed')
 Path('/tmp/framework-bracer-page-layout-results.json').write_text(json.dumps({'reports':reports,'errors':errors},indent=2))
 if errors:raise SystemExit('\n'.join(errors))
-print(f'{len(reports)} native module layouts fill their own arm viewport with resize acknowledgements')
+print(f'{len(reports)} native module layouts fit their arm viewport with resize acknowledgements (Display Brightness is compact)')

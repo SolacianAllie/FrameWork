@@ -152,7 +152,8 @@
   // The Command Bar's items: their names and icons (as the bar draws them).
   const STRIP_ITEM_NAMES = {clock:['Clock', 'clock'], battery:['Battery', 'battery_card'], wifi:['Wi-Fi', 'wifi'],
     bluetooth:['Bluetooth', 'bluetooth'], airplane:['Airplane Mode', 'airplane'], audio:['Audio', 'speaker'],
-    room_view:['Room View', 'room_view'], playspace:['Playspace', 'playspace'], streaming:['PC Streaming', 'stream_pc'],
+    brightness:['Display Brightness', 'brightness'], room_view:['Room View', 'room_view'],
+    playspace:['Playspace', 'playspace'], streaming:['PC Streaming', 'stream_pc'],
     record:['Record', 'record'], notifications:['Notifications', 'bell']};
   function renderBarDocking(native) {
     group('Docking', () => {
@@ -615,8 +616,8 @@
         text(right, ph / 2, percent >= 0 ? percent + '%' : none, ph * 0.36, {'text-anchor':'end', fill:'var(--fw-accent)'});
         battery(right - ph * 1.65, ph * 0.34, ph * 0.5, ph * 0.32, percent);
       }
-      const glyphs = {wifi:'wifi', bluetooth:'bluetooth', airplane:'airplane', audio:'speaker', room_view:'room_view',
-        playspace:'playspace', record:'record', notifications:'bell'};
+      const glyphs = {wifi:'wifi', bluetooth:'bluetooth', airplane:'airplane', audio:'speaker', brightness:'brightness',
+        room_view:'room_view', playspace:'playspace', record:'record', notifications:'bell'};
       const kinds = stripOrder('buttons').filter(key => glyphs[key] && stripItem(key) && (key !== 'record' || recordingEnabled()))
         .map(key => glyphs[key]);
       const size = ph * 0.66, from = time ? ph * 0.4 + time.length * ph * 0.25 : ph * 0.3;

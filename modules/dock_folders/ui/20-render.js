@@ -49,6 +49,7 @@
       ((visorPanelView ? visorPanelSide : snapshot?.config?.modules?.dock_folders?.nav_side) === 'left' ? ' fw-nav-left' : '') +
       (page === 'bracer' ? ' fw-bracer-view' : page === 'visor' ? ' fw-visor-view' : page === 'arrangement' ? ' fw-arrangement-view' : '');
     if (panel.className !== panelClass) panel.className = panelClass;
+    panel.classList.toggle('fw-bracer-compact', !!wristView && page === 'tweaks');
     // The bar and the body stay in place across renders (only what changed in them is redrawn);
     // dialogs and the rest go.
     const keptStrip = withStrip && stripElement?.parentNode === panel ? stripElement : null;
@@ -172,7 +173,7 @@
     const header = node('div', null, 'fw-head');
     const title = node('span', page === 'home' ? 'Apps' : page === 'manage' ? 'Settings' : page === 'cooling' ? 'Cooling' :
       page === 'diagnostics' ? 'Diagnostics' : page === 'devices' ? 'Devices' :
-      page === 'accessibility' ? 'Accessibility' : page === 'controls' ? 'Controls' : page === 'screens' ? 'Monitors' : page === 'customization' ? (customizationEnabled() ? 'Customization' : 'Keyboard') : page === 'capture' ? 'Capture' : page === 'bracer' ? 'Bracers' : page === 'visor' ? 'Visor' :
+      page === 'accessibility' ? 'Accessibility' : page === 'controls' ? 'Controls' : page === 'screens' ? 'Monitors' : page === 'customization' ? (customizationEnabled() ? 'Customization' : 'Keyboard') : page === 'capture' ? 'Capture' : page === 'tweaks' ? (wristPageMode === 'audio' ? 'Audio' : 'Display Brightness') : page === 'bracer' ? 'Bracers' : page === 'visor' ? 'Visor' :
       page === 'add' ? 'Add' : page === 'edit' ? 'Customize app' :
         page === 'folder_edit' ? 'Folder settings' : '', 'fw-head-title');
     diagnosticsTimeElement = page === 'diagnostics' ? node('span', '', 'fw-head-time') : null;
@@ -221,6 +222,7 @@
     else if (page === 'screens') renderScreens();
     else if (page === 'customization') renderCustomization();
     else if (page === 'capture') renderCapture();
+    else if (page === 'tweaks') renderWristControls();
     else if (page === 'bracer') renderBracer();
     else if (page === 'visor') renderVisorMap();
     else if (page === 'add') renderAdd();

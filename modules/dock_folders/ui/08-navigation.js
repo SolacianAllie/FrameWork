@@ -144,6 +144,7 @@
     return true;
   }
   function hide() {
+    stopWristPageMode();
     onPointerCancel();
     bracerEntry = true;
     visible = false; layoutUnlocked = false; selected = null; edit = null; folderEditId = ''; folderEditName = '';

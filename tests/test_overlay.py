@@ -115,8 +115,9 @@ class NativeOverlayTests(unittest.IsolatedAsyncioTestCase):
             worker = OverlayWorker(App())
             # SteamVR closed: nothing to test on.
             with self.assertRaisesRegex(ValueError, 'while SteamVR runs'):
-                await worker.panel_action({'action': 'wristTest', 'page': 'cooling'})
-            for bad in ({'page': 'nowhere'}, {'page': 'cooling', 'buzz': 'yes'}, {}, {'open': 1}):
+                await worker.panel_action({'action': 'wristTest', 'page': 'cooling', 'active': 'cooling'})
+            for bad in ({'page': 'nowhere'}, {'page': 'cooling', 'buzz': 'yes'}, {'page': 'cooling', 'active': 'nowhere'},
+                        {}, {'open': 1}):
                 with self.assertRaisesRegex(ValueError, 'Choose a module'):
                     await worker.panel_action({'action': 'wristTest', **bad})
             sent = []
@@ -130,10 +131,10 @@ class NativeOverlayTests(unittest.IsolatedAsyncioTestCase):
             worker.ready.set_result(True)
             worker.send = send
             await worker.panel_action({'action': 'wristTest', 'buzz': True})
-            await worker.panel_action({'action': 'wristTest', 'page': 'cooling'})
+            await worker.panel_action({'action': 'wristTest', 'page': 'cooling', 'active': 'cooling'})
             await worker.panel_action({'action': 'wristTest', 'open': False})
             self.assertEqual([m['panel'] for m in sent], [{'action': 'wristTest', 'buzz': True},
-                                                         {'action': 'wristTest', 'buzz': False, 'page': 'cooling'},
+                                                         {'action': 'wristTest', 'buzz': False, 'page': 'cooling', 'active': 'cooling'},
                                                          {'action': 'wristTest', 'buzz': False, 'open': False}])
             self.assertIsNone(worker.panel_summary({})['bracer'])
             worker.bracer = {'on': True, 'tracked': True, 'shown': True, 'open': True, 'module': 'cooling'}

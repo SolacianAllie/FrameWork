@@ -830,6 +830,30 @@
   #framework-main .fw-legal li{margin:0 0 6px;line-height:1.4}
   #framework-main .fw-about{display:flex;align-items:center;gap:10px;padding:10px 12px}
   #framework-main .fw-about .fw-set-text{gap:0}
+  /* The Bracer's Display Brightness and Audio pages are one small, content-sized card:
+     the native panel is bigger than these two sparse pages need. The native panel's own
+     sizing stays as it is, so other Bracer pages are unchanged. */
+  body.fw-wrist-view #framework-main.fw-bracer-compact{align-items:center!important;justify-content:center!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-strip,
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-rail{display:none!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-body{flex:0 0 auto!important;width:min(440px,100%)!important;
+    height:auto!important;max-height:100%!important;margin:auto!important;border-radius:14px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-content{padding:10px 12px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-head{margin-bottom:5px!important;font-size:20px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-home-divider{margin:0 0 8px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-group{margin-bottom:8px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-group-title{margin-bottom:4px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-set{min-height:44px!important;padding:6px 10px!important;gap:8px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-set-label{font-size:15px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-set-hint{font-size:12px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-block{padding:8px 10px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-block>.fw-muted,
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-block>p{margin:4px 0 0!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-strip-row{padding:0 2px!important;gap:6px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-strip-row input[type=range],
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-slide input[type=range]{min-height:30px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-slide .fw-slide-value,
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-strip-row .fw-volume-value{font-size:13px!important}
   `;
   // ── ui/02-state.js ──
   const style = document.createElement('style');
@@ -931,6 +955,12 @@
   // draft, and Controls' actions for the Bracer's own buttons (asked for every 30 s at most).
   let bracerSlotOpen = null, bracerCommandForm = false, bracerCommandDraft = {name:'', line:''};
   let bracerControls = null, bracerControlsAt = 0;
+  // The Bracer's Display Brightness and Audio pages: the retired `tweaks` page on the
+  // wrist only. The page button opens Brightness; a `run:audio_slider` button opens
+  // Audio in the same page, so the Bracer panel stays the one the helper opened.
+  let wristBrightnessStatus = null, wristBrightnessLoading = false, wristBrightnessBusy = false;
+  let wristAudioError = '', wristAudioLoading = false;
+  let wristPageMode = null, wristModeLoading = false, wristModeTimer = 0;
   const bracerCameras={primary:{yaw:0,pitch:0,roll:0},secondary:{yaw:0,pitch:0,roll:0}};
   // The PC app's Frame Controls → Panel or Command Bar: the settings of that part only ("panel", "bar").
   let desktopPanelSetup = false;
@@ -2043,12 +2073,25 @@
     } else refreshStrip(true);
     if (page === 'devices') refreshDevices();
     if (page === 'manage') refreshTweaks();
+    if (page === 'tweaks') refreshWristAudio();
   }
-  function openPage(target, setup = false) {
-    if (target === 'tweaks') target = 'manage';  // Tweaks' settings are in Settings → General now
-    if (!['home','cooling','diagnostics','devices','controls','screens','customization','capture','manage','accessibility'].includes(target)) return;
+  function openPage(target, setup = false, opening = false) {
+    // `tweaks` is the Bracer's Display Brightness page on the wrist. On the desk it still opens
+    // Settings → General, where those settings moved.
+    const wasWristPage = target === 'tweaks' && !opening && page === 'tweaks' && visible;
+    if (target === 'tweaks' && !wristView) target = 'manage';
+    if (!['home','cooling','diagnostics','devices','controls','screens','customization','capture','manage','accessibility','tweaks'].includes(target)) return;
     desktopPanelSetup = setup;
+    if (target === 'tweaks' && !wasWristPage) { wristPageMode = null; wristBrightnessStatus = null; }
     leavePage(); page = target; setModuleClosed(false); error = ''; exitConfirm = false; wristResetConfirm = false; render();
+    if (target === 'tweaks') {
+      // A fresh opening asks the service which view the button chose; a re-show of the same
+      // page polls for an Audio press while it is already open.
+      if (!wasWristPage) startWristPageMode(); else pollWristPageMode();
+      refreshWristAudio();
+    } else {
+      stopWristPageMode();
+    }
     if (target === 'manage') refreshTweaks();
     // The PC app answers its own capture service (pc_monitors_*); the headset asks through the Frame.
     if (target === 'screens' && !desktopControls) refreshMonitorService();
@@ -2206,10 +2249,72 @@
   }
   // Command Bar items can be switched off one by one in Settings.
   function stripItem(name) { return snapshot?.config?.modules?.control_strip?.items?.[name] !== false; }
+  // The Command Bar's Display Brightness card. It reads the same allowlisted SteamVR
+  // setting as Settings and the Bracer; the value is fetched when its card opens, not
+  // on every bar poll.
+  let brightnessStatus = null, brightnessLoading = false, brightnessBusy = false;
+  async function refreshBrightness() {
+    if (brightnessLoading) return;
+    brightnessLoading = true;
+    if (!brightnessStatus) brightnessStatus = {level:null, locked:true, reason:'Reading SteamVR settings…'};
+    updateStrip();
+    let reply = await call('settings_status');
+    if (!reply.ok && /unknown.*action/i.test(reply.error || '')) reply = await call('tweaks_status');
+    brightnessLoading = false;
+    brightnessStatus = reply.ok ? displayBrightnessRead(reply.value)
+      : {...brightnessStatus, locked:true, reason:reply.error || 'Settings unavailable'};
+    updateStrip();
+  }
+  async function setBrightness(level) {
+    if (brightnessBusy || !Number.isFinite(level)) return;
+    const previous = brightnessStatus?.level ?? null;
+    brightnessBusy = true;
+    brightnessStatus = {...(brightnessStatus || {}), level:Math.round(level), locked:false};
+    updateStrip();
+    const reply = await call('set_vr_setting', {name:'display_brightness', value:Math.round(level) / 100});
+    brightnessBusy = false;
+    if (!reply.ok) {
+      brightnessStatus = {...(brightnessStatus || {}), level:previous, locked:true};
+      setError(reply.error || 'Display brightness could not be changed');
+      updateStrip();
+      return;
+    }
+    error = '';
+    tweaksStatus = reply.value;
+    brightnessStatus = displayBrightnessRead(reply.value);
+    updateStrip();
+    if (generalSettingsShown()) render();
+  }
+  function brightnessRow() {
+    const state = brightnessStatus || {}, loading = brightnessLoading || state.loading === true;
+    const level = Number.isFinite(state.level) ? state.level : 100;
+    const locked = loading || brightnessBusy || state.locked !== false;
+    const row = node('div', null, 'fw-strip-row');
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Display brightness');
+    const mark = stripButton('brightness', 'Close display brightness', true, () => {
+      stripCard = ''; updateStrip();
+    });
+    const range = node('input'); range.type = 'range'; range.min = 40; range.max = 125; range.step = 1;
+    range.value = level; range.disabled = locked; range.setAttribute('aria-label', 'Display brightness');
+    range.title = state.reason || '';
+    const value = node('span', loading ? '…' : Number.isFinite(state.level) ? state.level + '%' : '—', 'fw-volume-value');
+    if (state.reason) row.title = state.reason;
+    range.addEventListener('pointerdown', holdRender);
+    range.addEventListener('input', () => {
+      const next = Number(range.value);
+      value.textContent = next + '%';
+      state.level = next;
+    });
+    range.addEventListener('change', () => {
+      releaseRender();
+      setBrightness(Number(range.value));
+    });
+    return append(row, mark, range, value);
+  }
   // The Command Bar's cards (the tabs on its top edge) and buttons, each in the user's order
   // (control_strip card_order, button_order), with any the saved order lacks in their default places.
   const STRIP_CARDS = ['clock', 'battery'];
-  const STRIP_BUTTONS = ['wifi', 'bluetooth', 'airplane', 'audio', 'room_view', 'playspace', 'streaming', 'record', 'notifications'];
+  const STRIP_BUTTONS = ['wifi', 'bluetooth', 'airplane', 'audio', 'brightness', 'room_view', 'playspace', 'streaming', 'record', 'notifications'];
   function stripOrder(kind) {
     const known = kind === 'cards' ? STRIP_CARDS : STRIP_BUTTONS;
     const saved = snapshot?.config?.modules?.control_strip?.[kind === 'cards' ? 'card_order' : 'button_order'];
@@ -2545,6 +2650,16 @@
         speakerButton = speaker;
         return speaker;
       },
+      brightness:() => {
+        const state = brightnessStatus || {};
+        const level = Number.isFinite(state.level) ? ' · ' + state.level + '%' : '';
+        const btn = stripButton('brightness', 'Display brightness' + level, stripCard === 'brightness', () => {
+          toggleCard('brightness');
+          if (stripCard === 'brightness') refreshBrightness(); else updateStrip();
+        });
+        btn.setAttribute('aria-expanded', String(stripCard === 'brightness'));
+        return btn;
+      },
       room_view:() => (preview || tray.room_view?.present) ? stripButton('room_view',
         preview ? 'Room View' : tray.room_view.active ? 'Room View on' : 'Room View off', tray.room_view?.active,
         () => stripAction('room_view', 'strip_action', {name:'room_view'}), '', false, tray.room_view?.icon) : null,
@@ -2592,6 +2707,7 @@
     if (audio && stripCard === 'volume') strip.appendChild(volumeRow(audio));
     if (hasAudio && stripCard === 'volume' && status.audio_mirror?.available) strip.appendChild(mirrorRow(status.audio_mirror));
     if (hasAudio && stripCard === 'volume' && status.microphone?.available) strip.appendChild(micRow(status.microphone));
+    if (stripCard === 'brightness' && stripItem('brightness')) strip.appendChild(brightnessRow());
     if (stripCard === 'notes' && stripItem('notifications') && status.notifications) strip.appendChild(notesPanel(status));
     if (stripCard === 'stream' && stripItem('streaming') && (status.tray?.streaming?.present || status.stream?.hosts?.length))
       strip.appendChild(streamPanel(status));
@@ -2744,6 +2860,7 @@
     return true;
   }
   function hide() {
+    stopWristPageMode();
     onPointerCancel();
     bracerEntry = true;
     visible = false; layoutUnlocked = false; selected = null; edit = null; folderEditId = ''; folderEditName = '';
@@ -4564,11 +4681,30 @@
       pcReason:saved?pcOffline+' Showing its last values.':!pc?pcOffline:!streaming&&!desktop?notStreaming:'',
       streamReason:frameSaved||!frame?frameReason:!streaming&&!desktop?notStreaming:''};
   }
+  // The Frame's SteamVR settings, as Settings shows them. The bar and the Bracer use
+  // displayBrightnessRead too, so a saved or held value shows the same way in each place.
+  function displayBrightnessRead(status) {
+    const live = status?.frame_vr?.values || null;
+    const saved = !live ? status?.frame_vr_saved?.values || null : null;
+    const raw = live?.display_brightness ?? saved?.display_brightness;
+    const level = typeof raw === 'number' ? Math.max(40, Math.min(125, Math.round(raw * 100))) : null;
+    return {level, locked: !live, reason: live ? '' : (status?.frame_vr?.reason ||
+      (saved ? 'Showing the last brightness value.' : 'SteamVR is not running on the Frame.'))};
+  }
   // Settings → General's streaming and eye tracking rows.
   function renderVrSettings() {
     if(!tweaksStatus){if(!tweaksLoading)refreshTweaks();statusBanner('off','Reading SteamVR settings…');return;}
     const {streaming,saved,frameSaved,pc,frame,pcReason,frameReason,streamReason,pcLocked,streamLocked,frameLocked,
       desktop,away}=vrContext();
+    group('Display',()=>{
+      const brightness=Math.max(40,Math.min(125,Math.round((frame?.display_brightness??1)*100)));
+      const locked=!frame||frameLocked;
+      setting('Display Brightness',
+        slideControl('Display brightness',40,125,1,brightness,value=>value+'%',
+          value=>tweakAction('set_vr_setting',{name:'display_brightness',value:Math.round(value)/100}),locked),
+        'SteamVR display brightness (analogGain).',
+        {locked,why:locked?frameReason:''});
+    },frameSaved&&!desktop?'Last known settings':'');
     group('Streaming',()=>{
       // Why rows are locked, once at the top rather than under every row.
       const reasons=[...new Set([pcLocked||!pc?pcReason:'',streamLocked||!frame?streamReason:''].filter(Boolean))];
@@ -5729,7 +5865,8 @@
   // The Command Bar's items: their names and icons (as the bar draws them).
   const STRIP_ITEM_NAMES = {clock:['Clock', 'clock'], battery:['Battery', 'battery_card'], wifi:['Wi-Fi', 'wifi'],
     bluetooth:['Bluetooth', 'bluetooth'], airplane:['Airplane Mode', 'airplane'], audio:['Audio', 'speaker'],
-    room_view:['Room View', 'room_view'], playspace:['Playspace', 'playspace'], streaming:['PC Streaming', 'stream_pc'],
+    brightness:['Display Brightness', 'brightness'], room_view:['Room View', 'room_view'],
+    playspace:['Playspace', 'playspace'], streaming:['PC Streaming', 'stream_pc'],
     record:['Record', 'record'], notifications:['Notifications', 'bell']};
   function renderBarDocking(native) {
     group('Docking', () => {
@@ -6192,8 +6329,8 @@
         text(right, ph / 2, percent >= 0 ? percent + '%' : none, ph * 0.36, {'text-anchor':'end', fill:'var(--fw-accent)'});
         battery(right - ph * 1.65, ph * 0.34, ph * 0.5, ph * 0.32, percent);
       }
-      const glyphs = {wifi:'wifi', bluetooth:'bluetooth', airplane:'airplane', audio:'speaker', room_view:'room_view',
-        playspace:'playspace', record:'record', notifications:'bell'};
+      const glyphs = {wifi:'wifi', bluetooth:'bluetooth', airplane:'airplane', audio:'speaker', brightness:'brightness',
+        room_view:'room_view', playspace:'playspace', record:'record', notifications:'bell'};
       const kinds = stripOrder('buttons').filter(key => glyphs[key] && stripItem(key) && (key !== 'record' || recordingEnabled()))
         .map(key => glyphs[key]);
       const size = ph * 0.66, from = time ? ph * 0.4 + time.length * ph * 0.25 : ph * 0.3;
@@ -7629,7 +7766,8 @@
   const BRACER_QUICK={bracer_lock:'Toggle editing and position locking. Unlock to move the Bracer using its handle.',
     bracer_home:'Restore the saved Default Location, keeping button sizes and body fit.',panel_toggle:'Show or hide the main FrameWork panel.'};
   const BRACER_NAMES = {accessibility:'Keyboard',home:'Apps', cooling:'Cooling', diagnostics:'Diagnostics', devices:'Devices', controls:'Controls', screens:'Monitors',
-    customization:'Customization', capture:'Capture', manage:'Settings',bracer_lock:'Edit / Lock Bracer',bracer_home:'Reset Bracer',panel_toggle:'Toggle Panel'};
+    customization:'Customization', capture:'Capture', manage:'Settings',tweaks:'Display Brightness',
+    bracer_lock:'Edit / Lock Bracer',bracer_home:'Reset Bracer',panel_toggle:'Toggle Panel'};
   // Controls' actions a Bracer button can run (rail key `run:<id>`): a short name for the button,
   // its artwork and what it does. The user's own commands are `run:command:<id>`, named by Controls.
   const BRACER_RUN={
@@ -7645,7 +7783,7 @@
     recenter:['Recenter','recenter','Recenters the view on where you are facing.'],
     dashboard_open:['SteamVR Dashboard','vr_headset','Opens the SteamVR dashboard.'],
     perf_graph_toggle:['Performance Graph','graph','Shows or hides SteamVR’s performance graph.'],
-    brightness_cycle:['Brightness','brightness','Steps through the brightness levels set in Controls.'],
+    audio_slider:['Audio','speaker','Opens the headset and microphone volume sliders on the Bracer’s panel.'],
     visor_access:['Visor Access','visor','Turns interaction with the Visor on or off.'],
     visor_unlock:['Move Visor Modules','move','Unlocks or locks the Visor’s modules for moving.'],
     visor_diagnostics:['Visor Diagnostics','module:diagnostics','Shows or hides the Visor’s Diagnostics card.'],
@@ -7713,6 +7851,134 @@
     });
   }
   // ── ui/19-bracer-view.js ──
+  // The Bracer's Display Brightness and Audio pages. They share the retired `tweaks`
+  // page key on the wrist; the open button chooses the view, and the service remembers
+  // that choice for that arm while the panel is open.
+  function wristArm() { return window.FrameWorkBracer === 'secondary' ? 'secondary' : 'primary'; }
+  async function refreshWristBrightness() {
+    if (wristBrightnessLoading) return;
+    wristBrightnessLoading = true;
+    let reply = await call('settings_status');
+    if (!reply.ok && /unknown.*action/i.test(reply.error || '')) reply = await call('tweaks_status');
+    wristBrightnessLoading = false;
+    wristBrightnessStatus = reply.ok ? displayBrightnessRead(reply.value)
+      : {level:null, locked:true, reason:reply.error || 'Settings unavailable'};
+    if (page === 'tweaks' && visible && wristPageMode !== 'audio') renderSoon();
+  }
+  async function setWristBrightness(level) {
+    if (wristBrightnessBusy || !Number.isFinite(level)) return;
+    const previous = wristBrightnessStatus?.level ?? null;
+    wristBrightnessBusy = true;
+    wristBrightnessStatus = {...(wristBrightnessStatus || {}), level:Math.round(level), locked:false};
+    if (page === 'tweaks' && wristPageMode !== 'audio') render();
+    const reply = await call('set_vr_setting', {name:'display_brightness', value:Math.round(level) / 100});
+    wristBrightnessBusy = false;
+    if (!reply.ok) {
+      wristBrightnessStatus = {...(wristBrightnessStatus || {}), level:previous, locked:true};
+      setError(reply.error || 'Display brightness could not be changed');
+      return;
+    }
+    error = '';
+    tweaksStatus = reply.value;
+    wristBrightnessStatus = displayBrightnessRead(reply.value);
+    if (page === 'tweaks' && wristPageMode !== 'audio') render();
+  }
+  async function refreshWristAudio() {
+    if (wristAudioLoading) return;
+    wristAudioLoading = true;
+    const reply = await call('strip_status', {fresh:true});
+    wristAudioLoading = false;
+    if (!reply.ok) {
+      wristAudioError = reply.error || 'Audio controls are unavailable';
+    } else {
+      wristAudioError = '';
+      stripStatus = reply.value;
+    }
+    if (page === 'tweaks' && visible && wristPageMode === 'audio') renderSoon();
+  }
+  function renderWristDisplay() {
+    group('Display', () => {
+      if (!wristBrightnessStatus) {
+        block(node('p', 'Reading SteamVR settings…', 'fw-muted'));
+        return;
+      }
+      const state = wristBrightnessStatus;
+      const level = Number.isFinite(state.level) ? state.level : 100;
+      setting('Display Brightness',
+        slideControl('Display brightness', 40, 125, 1, level, value => value + '%',
+          value => setWristBrightness(value), wristBrightnessBusy || state.locked),
+        'SteamVR display brightness (analogGain).',
+        {locked:wristBrightnessBusy || state.locked,
+          why:state.locked ? (state.reason || 'SteamVR is not running on the Frame.') : ''});
+    });
+    block(node('p', 'This changes the Frame’s SteamVR display brightness.', 'fw-muted'));
+  }
+  function renderWristAudio() {
+    group('Audio', () => {
+      if (!stripStatus) {
+        block(node('p', wristAudioError || 'Reading audio controls…', wristAudioError ? 'fw-error' : 'fw-muted'));
+        return;
+      }
+      const audio = stripStatus.audio;
+      const mic = stripStatus.microphone;
+      if (!audio && !mic?.available) {
+        block(node('p', 'Audio controls are turned off in Settings → Command Bar.', 'fw-muted'));
+        return;
+      }
+      if (audio) block(volumeRow(audio));
+      if (mic?.available) block(micRow(mic));
+    });
+    block(node('p', 'This changes the Frame’s headset and microphone volume.', 'fw-muted'));
+  }
+  function renderWristControls() {
+    if (!wristPageMode) {
+      block(node('p', 'Reading the Bracer page…', 'fw-muted'));
+      return;
+    }
+    if (wristPageMode === 'audio') {
+      if (!stripStatus && !wristAudioLoading) refreshWristAudio();
+      renderWristAudio();
+    } else {
+      if (!wristBrightnessStatus && !wristBrightnessLoading) refreshWristBrightness();
+      renderWristDisplay();
+    }
+  }
+  async function openWristPageMode() {
+    const reply = await call('controls_bracer_page_open', {bracer:wristArm()});
+    wristPageMode = reply.ok && (reply.value || {}).mode === 'audio' ? 'audio' : 'brightness';
+    if (page === 'tweaks' && visible) renderSoon();
+  }
+  async function refreshWristPageMode() {
+    if (wristModeLoading) return;
+    wristModeLoading = true;
+    const reply = await call('controls_bracer_page_mode', {bracer:wristArm()});
+    wristModeLoading = false;
+    if (!reply.ok) return;
+    const mode = (reply.value || {}).mode === 'audio' ? 'audio' : 'brightness';
+    if (mode !== wristPageMode) {
+      wristPageMode = mode;
+      if (page === 'tweaks' && visible) renderSoon();
+    }
+  }
+  function pollWristPageMode() {
+    clearTimeout(wristModeTimer);
+    wristModeTimer = 0;
+    if (page !== 'tweaks' || !visible) return;
+    refreshWristPageMode();
+    wristModeTimer = setTimeout(pollWristPageMode, 700);
+  }
+  function startWristPageMode() {
+    clearTimeout(wristModeTimer);
+    wristModeTimer = 0;
+    openWristPageMode().then(() => {
+      if (page === 'tweaks' && visible) pollWristPageMode();
+    });
+  }
+  function stopWristPageMode() {
+    clearTimeout(wristModeTimer);
+    wristModeTimer = 0;
+  }
+
   // The PC app's two views of the Frame: the panel, or the Bracer on its own.
   // Frame Controls' parts: the settings pane shows that part's settings; the preview shows the
   // panel, or for the Bracers and the Visor their own view (`page` 'bracer', 'visor').
@@ -8043,6 +8309,7 @@
       ((visorPanelView ? visorPanelSide : snapshot?.config?.modules?.dock_folders?.nav_side) === 'left' ? ' fw-nav-left' : '') +
       (page === 'bracer' ? ' fw-bracer-view' : page === 'visor' ? ' fw-visor-view' : page === 'arrangement' ? ' fw-arrangement-view' : '');
     if (panel.className !== panelClass) panel.className = panelClass;
+    panel.classList.toggle('fw-bracer-compact', !!wristView && page === 'tweaks');
     // The bar and the body stay in place across renders (only what changed in them is redrawn);
     // dialogs and the rest go.
     const keptStrip = withStrip && stripElement?.parentNode === panel ? stripElement : null;
@@ -8166,7 +8433,7 @@
     const header = node('div', null, 'fw-head');
     const title = node('span', page === 'home' ? 'Apps' : page === 'manage' ? 'Settings' : page === 'cooling' ? 'Cooling' :
       page === 'diagnostics' ? 'Diagnostics' : page === 'devices' ? 'Devices' :
-      page === 'accessibility' ? 'Accessibility' : page === 'controls' ? 'Controls' : page === 'screens' ? 'Monitors' : page === 'customization' ? (customizationEnabled() ? 'Customization' : 'Keyboard') : page === 'capture' ? 'Capture' : page === 'bracer' ? 'Bracers' : page === 'visor' ? 'Visor' :
+      page === 'accessibility' ? 'Accessibility' : page === 'controls' ? 'Controls' : page === 'screens' ? 'Monitors' : page === 'customization' ? (customizationEnabled() ? 'Customization' : 'Keyboard') : page === 'capture' ? 'Capture' : page === 'tweaks' ? (wristPageMode === 'audio' ? 'Audio' : 'Display Brightness') : page === 'bracer' ? 'Bracers' : page === 'visor' ? 'Visor' :
       page === 'add' ? 'Add' : page === 'edit' ? 'Customize app' :
         page === 'folder_edit' ? 'Folder settings' : '', 'fw-head-title');
     diagnosticsTimeElement = page === 'diagnostics' ? node('span', '', 'fw-head-time') : null;
@@ -8215,6 +8482,7 @@
     else if (page === 'screens') renderScreens();
     else if (page === 'customization') renderCustomization();
     else if (page === 'capture') renderCapture();
+    else if (page === 'tweaks') renderWristControls();
     else if (page === 'bracer') renderBracer();
     else if (page === 'visor') renderVisorMap();
     else if (page === 'add') renderAdd();
@@ -8391,12 +8659,13 @@
     if (visible && online) refreshStrip(true);
     if (visible) render();
   }
-  // The wrist's arm buttons: for each module asked for, whether it is enabled and its rail icon
+  // The wrist's arm buttons: for each module asked for, whether it is enabled, its rail icon
   // as a standalone SVG in the theme's colours (its face left as FWSURFACE for the helper to
-  // colour per look).
+  // colour per look), and its press sound. Audio is a run: action that opens a page, so it
+  // uses the page buttons' tab; other run: actions keep the tap.
   const WRIST_GLYPHS = {
     ...Object.fromEntries(Object.keys(MODULE_ARTWORK).map(kind => [kind.slice('module:'.length), kind])),
-    bracer_lock:'lock', bracer_home:'reset', panel_toggle:'apps',
+    bracer_lock:'lock', bracer_home:'reset', panel_toggle:'apps', tweaks:'brightness',
   };
   const WRIST_ENABLED = {accessibility:()=>true,home:appsEnabled, cooling:coolingEnabled, diagnostics:diagnosticsEnabled,
     devices:devicesEnabled, controls:controlsEnabled,screens:screensEnabled, customization:customizationEnabled, capture:captureEnabled,
@@ -8417,7 +8686,8 @@
       let svg = new XMLSerializer().serializeToString(glyph(bracerGlyph(target)));
       svg = svg.replace(/var\(--fw-surface\)/g, 'FWSURFACE')
         .replace(/var\((--fw-accent-blue|--fw-accent|--fw-surface-raised)\)/g, (_, name) => colours[name]);
-      return {page:target, enabled:bracerInstant(target)||!WRIST_ENABLED[target]?true:WRIST_ENABLED[target](), svg};
+      return {page:target, enabled:bracerInstant(target)||!WRIST_ENABLED[target]?true:WRIST_ENABLED[target](), svg,
+        sound:target === 'run:audio_slider' ? 'tab' : 'tap'};
     }));
   }
   const api = {receive,receiveState,toggleMenu,openPage,setView,refreshTweaks,dispose,relayout,connection,barPayload,barEvent,
@@ -8434,7 +8704,12 @@
     cue:kind => playSound(['tab', 'close', 'tap'].includes(kind) ? kind : 'tap'),
     // The Bracer panel shows `target` (or hides, with no target), without telling the service
     // the menu opened: the dashboard panel's state is its own.
-    wristShow:target => { if (!target) { if (visible) hide(); return; } visible = true; openPage(target); },
+    wristShow:target => {
+      if (!target) { if (visible) hide(); return; }
+      const opening = !visible || page !== target;
+      visible = true;
+      openPage(target, false, opening);
+    },
     close:() => { if (visible) hide(); },
     // The Visor's Command Bar page shows the bar at the top (`place` 'top') or bottom slot: at the
     // bottom its cards open above it, so the bar stays at the edge it is held by.

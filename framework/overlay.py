@@ -107,7 +107,8 @@ WRIST_LIMITS = {'size': (0.025, 0.08), 'angle': (15.0, 80.0), 'side': (-0.30, 0.
 WRIST_QUICK_ACTIONS = ('bracer_lock', 'bracer_home', 'panel_toggle')
 WRIST_RETIRED_ACTIONS = ('bracer_move',)
 # Buttons for pages that moved: a saved one becomes the page's new home (unless that is on the arm already).
-WRIST_RENAMED = {'tweaks': 'manage'}
+# `tweaks` is the Bracer's Display Brightness page again; the old Brightness quick action opens it.
+WRIST_RENAMED = {'run:brightness_cycle': 'tweaks'}
 WRIST_PAGES = ('home', 'cooling', 'diagnostics', 'devices', 'controls', 'screens', 'customization', 'capture', 'tweaks', 'manage', 'accessibility', *WRIST_QUICK_ACTIONS)
 # A button that runs one of Controls' actions (the user's own commands too): `run:<action>`.
 # The helper sends its press back as `controls_bracer_run` (WristMenu::runAction).
@@ -954,14 +955,16 @@ class OverlayWorker:
             if bracer not in ('primary', 'secondary'):
                 raise ValueError('Choose the primary or secondary Bracer')
             buzz = arg.get('buzz', False)
+            active = arg.get('active', '')
             if ('page' in arg and arg['page'] != '' and not wrist_page(arg['page'])) or not isinstance(buzz, bool) or \
                     ('open' in arg and not isinstance(arg['open'], bool)) or \
+                    not isinstance(active, str) or (active and not wrist_page(active)) or \
                     not ('page' in arg or 'open' in arg or buzz):
                 raise ValueError('Choose a module to show on the Bracer')
             if not (self.process and self.process.returncode is None and self.ready and self.ready.done()):
                 raise ValueError('The Bracer can be tested while SteamVR runs on the Frame')
             request = {'action': 'wristTest', 'buzz': buzz, **({'bracer': bracer} if bracer == 'secondary' else {}),
-                       **{key: arg[key] for key in ('open', 'page') if key in arg}}
+                       **{key: arg[key] for key in ('open', 'page', 'active') if key in arg}}
         else:
             raise ValueError('Unknown panel action')
         if self.process and self.process.returncode is None and not self.bracer_features and (

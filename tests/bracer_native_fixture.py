@@ -138,6 +138,19 @@ int main(){
   left.pressItem(system,0,vr::k_unTrackedDeviceIndexInvalid,"test");assert(left.settings.locked);
   left.pressItem(system,1,vr::k_unTrackedDeviceIndexInvalid,"test");assert(std::abs(left.settings.side+.035)<1e-6);
   left.pressItem(system,2,vr::k_unTrackedDeviceIndexInvalid,"test");assert(toggles==1 && left.wanted.isEmpty());
+  left.settings=WristSettings{};left.settings.on=true;left.settings.rail=QStringList{"tweaks","run:audio_slider"};
+  QString cueKind;left.runAction=[&](const QString &){};left.cue=[&](const QString &kind){{cueKind=kind;}};
+  left.setRail(QJsonArray{QJsonObject{{"page","tweaks"},{"enabled",true}},QJsonObject{{"page","run:audio_slider"},{"enabled",true},{"sound","tab"}}});
+  left.pressItem(system,1,vr::k_unTrackedDeviceIndexInvalid,"test");assert(cueKind=="tab");
+  left.test(QJsonObject{{"page","tweaks"},{"active","run:audio_slider"}});
+  assert(left.wanted=="tweaks" && left.activePage=="run:audio_slider");
+  left.test(QJsonObject{{"page","tweaks"}});assert(left.wanted=="tweaks" && left.activePage.isEmpty());
+  left.test(QJsonObject{{"page","tweaks"},{"active","run:audio_slider"}});
+  left.pressItem(system,1,vr::k_unTrackedDeviceIndexInvalid,"test");assert(cueKind=="close");
+  left.pressItem(system,0,vr::k_unTrackedDeviceIndexInvalid,"test");
+  assert(left.wanted.isEmpty() && left.activePage.isEmpty());
+  left.test(QJsonObject{{"page","tweaks"},{"active","run:audio_slider"}});
+  left.test(QJsonObject{{"page",""}});assert(left.wanted.isEmpty() && left.activePage.isEmpty());
   left.settings.load(QJsonObject{{"rail",QJsonArray{"home","bracer_move","bracer_lock"}}});
   assert(!left.settings.rail.contains("bracer_move") && left.settings.rail.contains("bracer_lock"));
   // Both real press paths resolve omitted controller ids, keep drag ownership

@@ -63,6 +63,28 @@ ROOT = Path(__file__).resolve().parents[1]
 STEAM_CONFIG = Path.home() / '.local/share/Steam/config'
 
 
+def _bracer_arm(arg):
+    """The arm a Bracer request came from. Older helpers did not name one: primary then."""
+    arm = arg.get('bracer') if isinstance(arg, dict) else None
+    return arm if arm in ('primary', 'secondary') else 'primary'
+
+
+def _bracer_page_modes(owner):
+    modes = getattr(owner, '_bracer_page_modes', None)
+    if not isinstance(modes, dict):
+        modes = {'primary': 'brightness', 'secondary': 'brightness'}
+        owner._bracer_page_modes = modes
+    return modes
+
+
+def _bracer_audio_pending(owner):
+    pending = getattr(owner, '_bracer_audio_pending', None)
+    if not isinstance(pending, dict):
+        pending = {}
+        owner._bracer_audio_pending = pending
+    return pending
+
+
 def owned_movie(item):
     """An owned Points Shop movie in the startup catalog's shape. Until it is downloaded it
     previews from Steam's CDN; choosing it downloads it through Steam first."""
@@ -614,10 +636,65 @@ class FrameWork(*MIXINS):
             games = [g for g in conf['knocks']['blocked_apps'] if g != key] + ([key] if blocked else [])
             store(controls_settings.apply_changes(conf, [[['knocks', 'blocked_apps'], games]]))
             return await self.controls_status()
+        # The Bracer's Display Brightness page reports a fresh opening; an Audio quick action
+        # leaves a short-lived pending flag so that opening lands on Audio, while the page
+        # button (with no flag) opens Brightness. Re-shows poll the current view.
+        if action in ('controls_bracer_page_open', 'controls_bracer_page_mode'):
+            arm = _bracer_arm(arg)
+            modes = _bracer_page_modes(self)
+            at = _bracer_audio_pending(self).pop(arm, 0)
+            if at and time.monotonic() - at < 5:
+                mode = 'audio'
+            else:
+                # A fresh opening asks the page button's view; a re-show polling the page keeps it.
+                mode = 'brightness' if action == 'controls_bracer_page_open' else modes.get(arm, 'brightness')
+            modes[arm] = mode
+            return {'mode': mode}
         if action == 'controls_bracer_run':
             # A Bracer button set to a Controls action (rail key `run:<action>`), pressed in the
             # headset or from the PC's preview: runs it as the aux button would, Controls on or off.
             name = arg.get('action')
+            # Audio is a Bracer page action, not a Controls action: it opens the wrist page in
+            # its Audio view. The page button itself opens the Brightness view.
+            if name == 'audio_slider':
+                placement = self.overlay.load_placement() or {}
+                rails = {'primary': (placement.get('wrist') or {}).get('rail') or [],
+                         'secondary': (placement.get('wristSecondary') or {}).get('rail') or []}
+                audio_arms = [arm for arm in ('primary', 'secondary') if 'run:audio_slider' in rails[arm]]
+                if not audio_arms:
+                    raise ValueError('Add the Audio quick action to the Bracer first')
+                requested = arg.get('bracer') if arg.get('bracer') in ('primary', 'secondary') else None
+                if requested and requested not in audio_arms:
+                    raise ValueError('Add the Audio quick action to this Bracer first')
+                states = {arm: getattr(self.overlay, attr, None) or {}
+                          for arm, attr in (('primary', 'bracer'), ('secondary', 'bracer_secondary'))}
+                open_arms = [arm for arm in audio_arms
+                             if states[arm].get('open') and states[arm].get('module') == 'tweaks']
+                # The pressed arm is named by the helper. Older helpers did not name it: use the
+                # open Audio page, then the only arm carrying Audio, then the primary arm.
+                arm = requested if requested in audio_arms else None
+                if arm is None and len(open_arms) == 1:
+                    arm = open_arms[0]
+                if arm is None and len(audio_arms) == 1:
+                    arm = audio_arms[0]
+                if arm is None:
+                    arm = 'primary'
+                # The Audio button is a `run:` action, so the helper cannot toggle its page the
+                # way a page button does. Pressing it while Audio is already open closes that
+                # page; pressing it from Brightness (or from a closed Bracer) opens Audio.
+                modes, pending = _bracer_page_modes(self), _bracer_audio_pending(self)
+                if modes.get(arm) == 'audio' and states[arm].get('open') and states[arm].get('module') == 'tweaks':
+                    pending.pop(arm, None)
+                    modes[arm] = 'brightness'
+                    await self.overlay.panel_action({'action': 'wristTest', 'page': '',
+                                                     **({'bracer': arm} if arm == 'secondary' else {})})
+                    return {'result': 'closed'}
+                modes[arm] = 'audio'
+                pending[arm] = time.monotonic()
+                await self.overlay.panel_action({'action': 'wristTest', 'page': 'tweaks',
+                                                 'active': 'run:audio_slider',
+                                                 **({'bracer': arm} if arm == 'secondary' else {})})
+                return {'result': 'opened'}
             known = {item['id'] for item in controls_settings.catalog(self.controls_conf())}
             if name not in known or name in controls_settings.HOLD_ONLY | controls_settings.AUX_ONLY | {'none'}:
                 raise ValueError('That Bracer action no longer exists')

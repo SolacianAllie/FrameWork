@@ -486,10 +486,12 @@ def clean_tracked(raw, source):
     return out[:MAX_TRACKED]
 
 
-# The Frame's own SteamVR settings: eye tracking happens on the headset, and foveated
-# sharpening and its debug highlight run in the Frame's compositor.
+# The Frame's own SteamVR settings: eye tracking happens on the headset,
+# foveated sharpening and its debug highlight run in the Frame's compositor,
+# and display brightness is SteamVR's analog gain.
 # name: (section, key, kind, default, low, high)
 FRAME_SETTINGS = {
+    'display_brightness': ('steamvr', 'analogGain', 'float', 1.0, 0.4, 1.25),
     'foveated_sharpening': ('steamvr', 'sharpening', 'bool', True, None, None),
     'highlight_foveated': ('steamvr', 'highlightFoveatedArea', 'int', 0, 0, 2),
     'eye_tracking': ('steamvr', 'allowEyeTracking', 'bool', True, None, None),

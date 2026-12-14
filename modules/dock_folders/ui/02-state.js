@@ -97,6 +97,12 @@
   // draft, and Controls' actions for the Bracer's own buttons (asked for every 30 s at most).
   let bracerSlotOpen = null, bracerCommandForm = false, bracerCommandDraft = {name:'', line:''};
   let bracerControls = null, bracerControlsAt = 0;
+  // The Bracer's Display Brightness and Audio pages: the retired `tweaks` page on the
+  // wrist only. The page button opens Brightness; a `run:audio_slider` button opens
+  // Audio in the same page, so the Bracer panel stays the one the helper opened.
+  let wristBrightnessStatus = null, wristBrightnessLoading = false, wristBrightnessBusy = false;
+  let wristAudioError = '', wristAudioLoading = false;
+  let wristPageMode = null, wristModeLoading = false, wristModeTimer = 0;
   const bracerCameras={primary:{yaw:0,pitch:0,roll:0},secondary:{yaw:0,pitch:0,roll:0}};
   // The PC app's Frame Controls → Panel or Command Bar: the settings of that part only ("panel", "bar").
   let desktopPanelSetup = false;

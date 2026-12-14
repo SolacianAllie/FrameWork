@@ -807,4 +807,28 @@
   #framework-main .fw-legal li{margin:0 0 6px;line-height:1.4}
   #framework-main .fw-about{display:flex;align-items:center;gap:10px;padding:10px 12px}
   #framework-main .fw-about .fw-set-text{gap:0}
+  /* The Bracer's Display Brightness and Audio pages are one small, content-sized card:
+     the native panel is bigger than these two sparse pages need. The native panel's own
+     sizing stays as it is, so other Bracer pages are unchanged. */
+  body.fw-wrist-view #framework-main.fw-bracer-compact{align-items:center!important;justify-content:center!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-strip,
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-rail{display:none!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-body{flex:0 0 auto!important;width:min(440px,100%)!important;
+    height:auto!important;max-height:100%!important;margin:auto!important;border-radius:14px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-content{padding:10px 12px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-head{margin-bottom:5px!important;font-size:20px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-home-divider{margin:0 0 8px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-group{margin-bottom:8px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-group-title{margin-bottom:4px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-set{min-height:44px!important;padding:6px 10px!important;gap:8px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-set-label{font-size:15px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-set-hint{font-size:12px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-block{padding:8px 10px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-block>.fw-muted,
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-block>p{margin:4px 0 0!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-strip-row{padding:0 2px!important;gap:6px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-strip-row input[type=range],
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-slide input[type=range]{min-height:30px!important}
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-slide .fw-slide-value,
+  body.fw-wrist-view #framework-main.fw-bracer-compact .fw-strip-row .fw-volume-value{font-size:13px!important}
   `;

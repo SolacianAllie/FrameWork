@@ -665,7 +665,8 @@
   const BRACER_QUICK={bracer_lock:'Toggle editing and position locking. Unlock to move the Bracer using its handle.',
     bracer_home:'Restore the saved Default Location, keeping button sizes and body fit.',panel_toggle:'Show or hide the main FrameWork panel.'};
   const BRACER_NAMES = {accessibility:'Keyboard',home:'Apps', cooling:'Cooling', diagnostics:'Diagnostics', devices:'Devices', controls:'Controls', screens:'Monitors',
-    customization:'Customization', capture:'Capture', manage:'Settings',bracer_lock:'Edit / Lock Bracer',bracer_home:'Reset Bracer',panel_toggle:'Toggle Panel'};
+    customization:'Customization', capture:'Capture', manage:'Settings',tweaks:'Display Brightness',
+    bracer_lock:'Edit / Lock Bracer',bracer_home:'Reset Bracer',panel_toggle:'Toggle Panel'};
   // Controls' actions a Bracer button can run (rail key `run:<id>`): a short name for the button,
   // its artwork and what it does. The user's own commands are `run:command:<id>`, named by Controls.
   const BRACER_RUN={
@@ -681,7 +682,7 @@
     recenter:['Recenter','recenter','Recenters the view on where you are facing.'],
     dashboard_open:['SteamVR Dashboard','vr_headset','Opens the SteamVR dashboard.'],
     perf_graph_toggle:['Performance Graph','graph','Shows or hides SteamVR’s performance graph.'],
-    brightness_cycle:['Brightness','brightness','Steps through the brightness levels set in Controls.'],
+    audio_slider:['Audio','speaker','Opens the headset and microphone volume sliders on the Bracer’s panel.'],
     visor_access:['Visor Access','visor','Turns interaction with the Visor on or off.'],
     visor_unlock:['Move Visor Modules','move','Unlocks or locks the Visor’s modules for moving.'],
     visor_diagnostics:['Visor Diagnostics','module:diagnostics','Shows or hides the Visor’s Diagnostics card.'],

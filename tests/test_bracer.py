@@ -68,6 +68,14 @@ class BracerSettingsTests(unittest.TestCase):
             self.assertEqual(worker.load_placement()['wristSecondary']['handleFace'],-1)
         with tempfile.TemporaryDirectory() as folder:asyncio.run(exercise(folder))
 
+    def test_old_brightness_action_moves_to_the_display_brightness_page(self):
+        clean=valid_wrist({'rail':['home','run:brightness_cycle'],
+                           'placements':{'run:brightness_cycle':{'face':2,'along':.2,'across':0}},
+                           'buttonRotations':{'run:brightness_cycle':45}})
+        self.assertEqual(clean['rail'],['home','tweaks'])
+        self.assertEqual(clean['placements'],{'tweaks':{'face':2,'along':.2,'across':0}})
+        self.assertEqual(clean['buttonRotations'],{'tweaks':45.0})
+
     def test_keyboard_carry_settings_are_validated_per_arm(self):
         value={'keyboardKeep':True,'keyboardWidth':.5,'keyboardX':.1,'keyboardY':-.2,
                'keyboardZ':.1,'keyboardTilt':-45,'keyboardTurn':30,'keyboardRoll':170}

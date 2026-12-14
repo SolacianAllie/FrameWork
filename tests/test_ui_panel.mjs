@@ -270,7 +270,8 @@ test('global add, themed controls, long press edit, drag placement, and consolid
   assert.deepEqual(meter.children.map(el => el.style['--fw-battery-fill']),
     ['100%', '100%', '100%', '92%'], 'the last section shows the exact partial charge');
   const stripButtons = () => descendants(stripCard()).filter(el => el.className?.includes?.('fw-strip-btn'));
-  assert.deepEqual(stripButtons().map(el => el.children[0].tag), Array(7).fill('svg'), 'seven icon-only buttons (Record too)');
+  assert.deepEqual(stripButtons().map(el => el.children[0].tag), Array(8).fill('svg'), 'eight icon-only buttons (Record too)');
+  assert.ok(find(stripCard(), el => el.attributes?.get?.('aria-label') === 'Display brightness'), 'the brightness button');
   assert.ok(find(stripCard(), el => el.attributes?.get?.('aria-label') === 'Record what you see'), "Capture's record button");
   assert.ok(stripButtons().every(el => el.children[0].children[1].attributes.get('d') === 'M20 3H44L61 20V44L44 61H20L3 44V20Z'),
     'each sits in the octagon frame');

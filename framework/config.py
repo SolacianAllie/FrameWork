@@ -23,12 +23,13 @@ ID = re.compile(r'^[a-zA-Z0-9_-]{1,48}$')
 # Command Bar items that can be switched off one by one; a missing entry means shown.
 # The Command Bar clock's size in Settings.
 CLOCK_SIZES = ('small', 'medium', 'large')
-STRIP_ITEMS = ('clock', 'dock', 'wifi', 'bluetooth', 'airplane', 'audio', 'room_view', 'playspace', 'streaming',
-               'notifications', 'battery', 'record')
+STRIP_ITEMS = ('clock', 'dock', 'wifi', 'bluetooth', 'airplane', 'audio', 'brightness', 'room_view', 'playspace',
+               'streaming', 'notifications', 'battery', 'record')
 # The Command Bar's items in two arrangeable lists (Settings → Bar → Buttons): the cards on its top
 # edge (the clock's and battery's tabs, first at the left) and its buttons, left to right.
 STRIP_CARDS = ('clock', 'battery')
-STRIP_BUTTONS = ('wifi', 'bluetooth', 'airplane', 'audio', 'room_view', 'playspace', 'streaming', 'record', 'notifications')
+STRIP_BUTTONS = ('wifi', 'bluetooth', 'airplane', 'audio', 'brightness', 'room_view', 'playspace', 'streaming', 'record',
+                 'notifications')
 STRIP_ORDERS = {'card_order': STRIP_CARDS, 'button_order': STRIP_BUTTONS}
 
 

@@ -2191,7 +2191,7 @@ int main(int argc, char **argv) {
   // A Bracer button set to a Controls action: the service runs it (its reply is not waited for).
   wrist.runAction=[&](const QString &action){
     sendLine(QJsonObject{{"type","rpc"},{"request",QJsonObject{{"id",kBracerRunRpc},{"action","controls_bracer_run"},
-      {"arg",QJsonObject{{"action",action}}}}}});
+      {"arg",QJsonObject{{"action",action},{"bracer",wrist.id}}}}}});
   };
   // Moved by hand, or locked from the panel's handle: kept, and Settings shows the new values.
   wrist.changed = [&]() { savePlacement(); pushPanelState(); };

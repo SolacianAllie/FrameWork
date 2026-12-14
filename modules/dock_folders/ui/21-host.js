@@ -119,12 +119,13 @@
     if (visible && online) refreshStrip(true);
     if (visible) render();
   }
-  // The wrist's arm buttons: for each module asked for, whether it is enabled and its rail icon
+  // The wrist's arm buttons: for each module asked for, whether it is enabled, its rail icon
   // as a standalone SVG in the theme's colours (its face left as FWSURFACE for the helper to
-  // colour per look).
+  // colour per look), and its press sound. Audio is a run: action that opens a page, so it
+  // uses the page buttons' tab; other run: actions keep the tap.
   const WRIST_GLYPHS = {
     ...Object.fromEntries(Object.keys(MODULE_ARTWORK).map(kind => [kind.slice('module:'.length), kind])),
-    bracer_lock:'lock', bracer_home:'reset', panel_toggle:'apps',
+    bracer_lock:'lock', bracer_home:'reset', panel_toggle:'apps', tweaks:'brightness',
   };
   const WRIST_ENABLED = {accessibility:()=>true,home:appsEnabled, cooling:coolingEnabled, diagnostics:diagnosticsEnabled,
     devices:devicesEnabled, controls:controlsEnabled,screens:screensEnabled, customization:customizationEnabled, capture:captureEnabled,
@@ -145,7 +146,8 @@
       let svg = new XMLSerializer().serializeToString(glyph(bracerGlyph(target)));
       svg = svg.replace(/var\(--fw-surface\)/g, 'FWSURFACE')
         .replace(/var\((--fw-accent-blue|--fw-accent|--fw-surface-raised)\)/g, (_, name) => colours[name]);
-      return {page:target, enabled:bracerInstant(target)||!WRIST_ENABLED[target]?true:WRIST_ENABLED[target](), svg};
+      return {page:target, enabled:bracerInstant(target)||!WRIST_ENABLED[target]?true:WRIST_ENABLED[target](), svg,
+        sound:target === 'run:audio_slider' ? 'tab' : 'tap'};
     }));
   }
   const api = {receive,receiveState,toggleMenu,openPage,setView,refreshTweaks,dispose,relayout,connection,barPayload,barEvent,
@@ -162,7 +164,12 @@
     cue:kind => playSound(['tab', 'close', 'tap'].includes(kind) ? kind : 'tap'),
     // The Bracer panel shows `target` (or hides, with no target), without telling the service
     // the menu opened: the dashboard panel's state is its own.
-    wristShow:target => { if (!target) { if (visible) hide(); return; } visible = true; openPage(target); },
+    wristShow:target => {
+      if (!target) { if (visible) hide(); return; }
+      const opening = !visible || page !== target;
+      visible = true;
+      openPage(target, false, opening);
+    },
     close:() => { if (visible) hide(); },
     // The Visor's Command Bar page shows the bar at the top (`place` 'top') or bottom slot: at the
     // bottom its cards open above it, so the bar stays at the edge it is held by.
