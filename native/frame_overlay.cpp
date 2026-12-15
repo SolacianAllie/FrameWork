@@ -366,6 +366,7 @@ struct VisorBarPage {
   QByteArray hash;
   QElapsedTimer dirty, upload, input, wanted;
   QPoint at;
+  vr::VROverlayHandle_t uploaded = vr::k_ulOverlayHandleInvalid;
 };
 // The Visor's own Panel: another copy of the panel page (`?view=visorpanel`), rail first, its
 // rail on the side of the Visor's button. Closed to its rail, only the rail's part of the page is
@@ -380,6 +381,7 @@ struct VisorPanelPage {
   QElapsedTimer dirty, upload, input, wanted;
   QPoint at;
   vr::TrackedDeviceIndex_t device = vr::k_unTrackedDeviceIndexInvalid;
+  vr::VROverlayHandle_t uploaded = vr::k_ulOverlayHandleInvalid;
 };
 struct BracerPageState {
   std::unique_ptr<QWebEngineView> view;
@@ -392,6 +394,7 @@ struct BracerPageState {
   QElapsedTimer dirty,input,upload,show,used,scrollClock;
   QPointF scroll,scrollAt;
   QPoint laserAt;
+  vr::VROverlayHandle_t uploadedHandle = vr::k_ulOverlayHandleInvalid;
   std::function<void()> showModule,ensureView,grabNow,flushScroll,pollLaser,refreshRail;
   std::function<void(bool)> copy;
   std::unique_ptr<QTimer> timer;
@@ -437,20 +440,33 @@ int main(int argc, char **argv) {
   }
   panelPose.placeFromSaved();
   overlay->SetOverlaySortOrder(handle,4);
-  // A second surface that can show the Command Bar on its own. Without it the bar simply
-  // stays on the panel.
+  // A second surface that can show the Command Bar on its own. It is made when the bar is
+  // detached, and let go when it is docked again: a hidden overlay still takes a slot. Without
+  // it the bar simply stays on the panel.
   vr::VROverlayHandle_t stripHandle = vr::k_ulOverlayHandleInvalid;
-  if (overlay->CreateOverlay(testMode() ? "com.framework.bar.test" : "com.framework.bar",
-                             "FrameWork Command Bar", &stripHandle) == vr::VROverlayError_None) {
-    overlay->SetOverlayInputMethod(stripHandle, vr::VROverlayInputMethod_Mouse);
-    overlay->SetOverlaySortOrder(stripHandle,5);
-    overlay->SetOverlayFlag(stripHandle, vr::VROverlayFlags_VisibleInDashboard, true);
-    overlay->SetOverlayFlag(stripHandle, vr::VROverlayFlags_IsPremultiplied, true);
-  } else {
-    stripHandle = vr::k_ulOverlayHandleInvalid;
-  }
   PanelPose stripPose(overlay, stripHandle);
   stripPose.placement.up = 0.25f;
+  auto ensureStrip = [&]() {
+    if (stripHandle != vr::k_ulOverlayHandleInvalid) return true;
+    if (overlay->CreateOverlay(testMode() ? "com.framework.bar.test" : "com.framework.bar",
+                               "FrameWork Command Bar", &stripHandle) != vr::VROverlayError_None) {
+      stripHandle = vr::k_ulOverlayHandleInvalid;
+      return false;
+    }
+    overlay->SetOverlayInputMethod(stripHandle, vr::VROverlayInputMethod_Mouse);
+    overlay->SetOverlaySortOrder(stripHandle, 5);
+    overlay->SetOverlayFlag(stripHandle, vr::VROverlayFlags_VisibleInDashboard, true);
+    overlay->SetOverlayFlag(stripHandle, vr::VROverlayFlags_IsPremultiplied, true);
+    stripPose.setHandle(stripHandle);
+    return true;
+  };
+  auto releaseStrip = [&]() {
+    if (stripHandle == vr::k_ulOverlayHandleInvalid) return;
+    overlay->HideOverlay(stripHandle);
+    overlay->DestroyOverlay(stripHandle);
+    stripHandle = vr::k_ulOverlayHandleInvalid;
+    stripPose.setHandle(stripHandle);
+  };
   // The Bracer button (the icon sits beside the panel page).
   WristMenu wrist(overlay, QFileInfo(QString::fromLocal8Bit(argv[1])).absolutePath() + "/framework.svg");
   WristMenu secondaryWrist(overlay,QFileInfo(QString::fromLocal8Bit(argv[1])).absolutePath()+"/framework.svg","secondary");
@@ -532,12 +548,21 @@ int main(int argc, char **argv) {
   // The Visor's buttons, cards, ring and frame: each its own pair of images (made on its first
   // picture), so a repaint never flashes.
   std::map<vr::VROverlayHandle_t, int> visorSlots;
+  std::vector<int> freeVisorSlots;
+  for (int slot = VulkanUploader::kVisorSlots; slot < uploader.slotCount(); ++slot) freeVisorSlots.push_back(slot);
+  visor.destroyed = [&](vr::VROverlayHandle_t surface) {
+    const auto found = visorSlots.find(surface);
+    if (found == visorSlots.end()) return;
+    freeVisorSlots.push_back(found->second);
+    visorSlots.erase(found);
+  };
   visor.texture = [&](vr::VROverlayHandle_t surface, const QImage &image) {
     auto found = visorSlots.find(surface);
     if (found == visorSlots.end()) {
-      const int next = VulkanUploader::kVisorSlots + int(visorSlots.size());
-      if (next >= uploader.slotCount()) return false;
-      found = visorSlots.emplace(surface, next).first;
+      if (freeVisorSlots.empty()) return false;
+      const int slot = freeVisorSlots.back();
+      freeVisorSlots.pop_back();
+      found = visorSlots.emplace(surface, slot).first;
     }
     const QImage bgra = asTexture(image);
     return uploader.upload(overlay, surface, bgra.constBits(), bgra.width(), bgra.height(), found->second);
@@ -877,7 +902,9 @@ int main(int argc, char **argv) {
     stripPose.placement.right = float(bar.value("right").toDouble());
     stripPose.placement.up = float(bar.value("up").toDouble());
     stripPose.placement.ahead = float(bar.value("ahead").toDouble());
-    stripDetached = bar.value("detached").toBool(false) && stripHandle != vr::k_ulOverlayHandleInvalid;
+    const bool detached = bar.value("detached").toBool(false);
+    stripDetached = detached && ensureStrip();
+    if (!stripDetached && detached) releaseStrip();
     stripDock = std::clamp(bar.value("dock").toInt(-1), -1, 3);
     stripWidth = Placement::finiteIn(bar.value("width"), kMinWidth, kBarFull) ? float(bar.value("width").toDouble()) : 0.0f;
     // Earlier versions stopped a docked bar at 1.40 m: one saved at that limit was as wide as allowed.
@@ -926,7 +953,13 @@ int main(int argc, char **argv) {
   vr::VROverlayHandle_t previewHandle=vr::k_ulOverlayHandleInvalid;
   QString previewImageKey;bool previewShown=false;QImage previewImage;
   auto previewDrop=[&](const PanelPose::DockDrop &drop,bool bar) {
-    if(!drop.valid) {if(previewShown){overlay->HideOverlay(previewHandle);previewShown=false;}return;}
+    if(!drop.valid) {
+      if(previewShown){overlay->HideOverlay(previewHandle);previewShown=false;}
+      if(previewHandle!=vr::k_ulOverlayHandleInvalid){
+        overlay->DestroyOverlay(previewHandle);previewHandle=vr::k_ulOverlayHandleInvalid;previewImageKey.clear();
+      }
+      return;
+    }
     if(previewHandle==vr::k_ulOverlayHandleInvalid) {
       if(overlay->CreateOverlay(testMode()?"com.framework.dock-preview.test":"com.framework.dock-preview","Dock here",&previewHandle)!=vr::VROverlayError_None)return;
       overlay->SetOverlayInputMethod(previewHandle,vr::VROverlayInputMethod_None);
@@ -1285,7 +1318,9 @@ int main(int argc, char **argv) {
         awaitLayout = false;
         previousImageHash.clear(); sinceInput.restart();
       } else if (action == "strip") {
-        const bool on = object.value("on").toBool() && stripHandle != vr::k_ulOverlayHandleInvalid;
+        const bool want = object.value("on").toBool();
+        if (want && !ensureStrip()) return;
+        const bool on = want;
         if (on != stripDetached) {
           monitorSnap(QJsonObject{{"component","bar"},{"screen",QJsonValue(QJsonValue::Null)},{"bar",on?"free":"panel"}});
           barBinding.detach();lastStripDock=-1;
@@ -1293,7 +1328,7 @@ int main(int argc, char **argv) {
           if (on) {
             barRelease.begin(panelPose);stripWidth=0;
           }
-          if (!on) { stripPose.endGrab(); hideStrip(); }
+          if (!on) { stripPose.endGrab(); hideStrip(); releaseStrip(); }
           previousImageHash.clear(); sinceInput.restart();
           pushPanelState(); savePlacement();
         }
@@ -1301,7 +1336,7 @@ int main(int argc, char **argv) {
         // Settings: dock the bar above the window's left end (0), middle (1), right end (2) or
         // across its whole width (3), or leave it free (-1). Docking takes it off the panel first.
         const int place = std::clamp(object.value("place").toInt(-1), -1, 3);
-        if (stripHandle == vr::k_ulOverlayHandleInvalid) return;
+        if (!ensureStrip()) return;
         if (!stripDetached) { stripDetached = true;barRelease.begin(panelPose); }
         if(barMonitorOn || barSteamOn || panelPose.monitorRequested()) {
           const QString id=barMonitorOn?barMonitorTarget.value("id").toString():panelPose.monitorId();
@@ -1356,7 +1391,7 @@ int main(int argc, char **argv) {
       } else if (action == "reset") {
         panelPose.placement = Placement{};
         stripWidth = 0.0f;
-        if (stripDetached) { stripDetached = false; stripDock = -1; hideStrip(); previousImageHash.clear(); pushPanelState(); }
+        if (stripDetached) { stripDetached = false; stripDock = -1; hideStrip(); releaseStrip(); previousImageHash.clear(); pushPanelState(); }
         panelPose.placeFromSaved();
         savePlacement();
       }
@@ -1560,12 +1595,12 @@ int main(int argc, char **argv) {
           barMonitorOn=barRequested;barMonitorTarget=barTarget;barMonitorFollow.receive(barTarget,QDateTime::currentMSecsSinceEpoch());sinceBarMonitor.restart();
           if(bar=="free"){barBinding.detach();if(!stripNeedsPlace)stripPose.flatten();}
           if(barRequested || barSteamOn) {
-            stripDetached=stripHandle!=vr::k_ulOverlayHandleInvalid;
+            stripDetached=(barRequested||barSteamOn) && ensureStrip();
             const QString place=barSteamOn?bar.mid(6):bar;
             const int next=place=="left"?0:place=="center"?1:place=="right"?2:3;
             stripNeedsPlace=false;
             stripDock=next;
-          }else if(monitorWasOn && bar=="panel"){stripDetached=false;stripDock=-1;}
+          }else if(monitorWasOn && bar=="panel"){stripDetached=false;stripDock=-1;hideStrip();releaseStrip();}
         }
         const bool anyRequested=requested||barRequested||barSteamOn;
         if(anyRequested!=monitorWasOn){previousImageHash.clear();previousStripHash.clear();applyPixels();pushPanelState();}
@@ -2091,6 +2126,8 @@ int main(int argc, char **argv) {
   };
   copyWrist = [&](bool immediate) {
     if (!wristView || !wristLoaded || !wrist.panelWanted()) return;
+    const vr::VROverlayHandle_t surface = wrist.panelHandle();
+    if (surface == vr::k_ulOverlayHandleInvalid) return;
     sinceWristUsed.restart();
     const bool active = wristAwait || sinceWristInput.elapsed() < 250 || sinceWristDirty.elapsed() < 150;
     if (!immediate && !active && sinceWristUpload.elapsed() < 2000) return;
@@ -2104,14 +2141,15 @@ int main(int argc, char **argv) {
     const QImage image = asTexture(wristView->grab(QRect(0, 0, w, h)).toImage());
     if (image.width() != w || image.height() != h || image.bytesPerLine() != w * 4) return;
     const QByteArray hash = frameHash(image.constBits(), size_t(image.sizeInBytes())) + QByteArray::number(w);
-    if (hash == previousWristHash && !wristAwait) return;
-    if (!uploader.upload(overlay, wrist.panelHandle(), image.constBits(), w, h, wrist.id=="secondary"?4:2) &&
-        !rawUpload(wrist.panelHandle(), image)) return;
+    if (hash == previousWristHash && !wristAwait && surface == state.uploadedHandle) return;
+    if (!uploader.upload(overlay, surface, image.constBits(), w, h, wrist.id=="secondary"?4:2) &&
+        !rawUpload(surface, image)) return;
     previousWristHash = hash;
-    overlay->SetOverlayTexelAspect(wrist.panelHandle(),wrist.settings.panelWidth*h/(wrist.settings.panelHeight*w));
+    state.uploadedHandle = surface;
+    overlay->SetOverlayTexelAspect(surface,wrist.settings.panelWidth*h/(wrist.settings.panelHeight*w));
     // The laser's coordinates are the texture's pixels.
     const vr::HmdVector2_t scale = {{float(w), float(h)}};
-    overlay->SetOverlayMouseScale(wrist.panelHandle(), &scale);
+    overlay->SetOverlayMouseScale(surface, &scale);
     if (wristAwait) { wristAwait = false; wrist.panelReady(); }
   };
   grabWristNow = [&]() { copyWrist(true); };
@@ -2356,6 +2394,8 @@ int main(int argc, char **argv) {
   // it reported), otherwise every 2 s; the Visor is told the bar's size in metres.
   copyVisorBar=[&](bool immediate){
     if(!visorBar.view || !visorBar.loaded || visorBar.height<=0 || !visor.barMounted())return;
+    const vr::VROverlayHandle_t surface=visor.barHandle();
+    if(surface==vr::k_ulOverlayHandleInvalid)return;
     const bool active=visorBar.input.elapsed()<250 || visorBar.dirty.elapsed()<150;
     if(!immediate && !active && visorBar.upload.elapsed()<2000)return;
     if(visorBar.upload.elapsed()<45)return;
@@ -2366,12 +2406,12 @@ int main(int argc, char **argv) {
     const QImage image=asTexture(visorBar.view->grab(QRect(0,0,w,h)).toImage());
     if(image.width()!=w || image.height()!=h || image.bytesPerLine()!=w*4)return;
     const QByteArray hash=frameHash(image.constBits(),size_t(image.sizeInBytes()))+QByteArray::number(h);
-    if(hash==visorBar.hash)return;
-    if(!uploader.upload(overlay,visor.barHandle(),image.constBits(),w,h,5) && !rawUpload(visor.barHandle(),image))return;
-    visorBar.hash=hash;visorBar.texH=h;
+    if(hash==visorBar.hash && surface==visorBar.uploaded)return;
+    if(!uploader.upload(overlay,surface,image.constBits(),w,h,5) && !rawUpload(surface,image))return;
+    visorBar.hash=hash;visorBar.uploaded=surface;visorBar.texH=h;
     // The laser's coordinates are the texture's pixels.
     const vr::HmdVector2_t scale={{float(w),float(h)}};
-    overlay->SetOverlayMouseScale(visor.barHandle(),&scale);
+    overlay->SetOverlayMouseScale(surface,&scale);
     visor.setBarSize(w/kVisorBarDensity,h/kVisorBarDensity);
   };
   // SteamVR's laser on the Visor's bar (only offered while interaction is on): to its page.
@@ -2525,6 +2565,8 @@ int main(int argc, char **argv) {
   copyVisorPanel=[&](bool immediate){
     auto &vp=visorPanelPage;
     if(!vp.view || !vp.loaded || !vp.shown || !visor.panelOpen)return;
+    const vr::VROverlayHandle_t surface=visor.panelHandle();
+    if(surface==vr::k_ulOverlayHandleInvalid)return;
     const bool active=vp.input.elapsed()<250 || vp.dirty.elapsed()<150;
     if(!immediate && !active && vp.upload.elapsed()<2000)return;
     if(vp.upload.elapsed()<45)return;
@@ -2542,11 +2584,11 @@ int main(int argc, char **argv) {
     const int w=image.width(),h=image.height();
     if(w<1 || h<1 || image.bytesPerLine()!=w*4)return;
     const QByteArray hash=frameHash(image.constBits(),size_t(image.sizeInBytes()))+QByteArray::number(w)+'x'+QByteArray::number(h);
-    if(hash==vp.hash)return;
-    if(!uploader.upload(overlay,visor.panelHandle(),image.constBits(),w,h,6) && !rawUpload(visor.panelHandle(),image))return;
-    vp.hash=hash;vp.region=QRect(region.topLeft(),QSize(w,h));
+    if(hash==vp.hash && surface==vp.uploaded)return;
+    if(!uploader.upload(overlay,surface,image.constBits(),w,h,6) && !rawUpload(surface,image))return;
+    vp.hash=hash;vp.uploaded=surface;vp.region=QRect(region.topLeft(),QSize(w,h));
     const vr::HmdVector2_t scale={{float(w),float(h)}};
-    overlay->SetOverlayMouseScale(visor.panelHandle(),&scale);
+    overlay->SetOverlayMouseScale(surface,&scale);
     // As large in view as the dashboard panel is at a metre away.
     const float perMetre=panelPose.targetWidthMeters()>0?full.width()/panelPose.targetWidthMeters():kDensity;
     visor.setPanelSize(w/perMetre,h/perMetre);

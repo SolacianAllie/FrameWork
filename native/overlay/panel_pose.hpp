@@ -30,6 +30,7 @@ class PanelPose {
   PanelPose(vr::IVROverlay *overlay, vr::VROverlayHandle_t handle) : overlay(overlay), handle(handle) {
     sinceTrack.start(); sinceMotion.start();
   }
+  void setHandle(vr::VROverlayHandle_t h) { handle = h; }
   Placement placement;
   // The widest a dragged edge may take the surface (a Command Bar docked above the window: the
   // window's width).

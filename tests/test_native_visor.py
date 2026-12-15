@@ -45,6 +45,8 @@ static vr::EVROverlayError rel(void*, vr::VROverlayHandle_t h, vr::TrackedDevice
 static vr::EVROverlayError abs_(void*, vr::VROverlayHandle_t h, vr::ETrackingUniverseOrigin, const vr::HmdMatrix34_t *m) {
   absolute[keys[h]] = *m; return vr::VROverlayError_None; }
 static vr::EVROverlayError width(void*, vr::VROverlayHandle_t h, float w) { widths[keys[h]] = w; return vr::VROverlayError_None; }
+static vr::EVROverlayError destroy(void*, vr::VROverlayHandle_t h) {
+  visible[keys[h]] = false; keys.erase(h); return vr::VROverlayError_None; }
 static bool poll(void*, vr::VROverlayHandle_t, vr::VREvent_t*, uint32_t) { return false; }
 static vr::HmdMatrix34_t wand;          // a controller (device 1), and whether its trigger is down
 static bool trigger = false;
@@ -98,7 +100,7 @@ int main(int argc, char **argv) {
   table[CREATE] = reinterpret_cast<void*>(create); table[SHOW] = reinterpret_cast<void*>(show);
   table[HIDE] = reinterpret_cast<void*>(hide); table[REL] = reinterpret_cast<void*>(rel);
   table[ABS] = reinterpret_cast<void*>(abs_); table[POLL] = reinterpret_cast<void*>(poll);
-  table[WIDTH] = reinterpret_cast<void*>(width);
+  table[WIDTH] = reinterpret_cast<void*>(width); table[DESTROY] = reinterpret_cast<void*>(destroy);
   struct Fake { void **table; } fake{table};
   auto *overlay = reinterpret_cast<vr::IVROverlay*>(&fake);
   void *systemTable[256]; for (auto &p : systemTable) p = reinterpret_cast<void*>(noop);
@@ -113,10 +115,11 @@ int main(int argc, char **argv) {
   QStringList cues;
   visor.cue = [&](const QString &kind) { cues << kind; };
   std::vector<LaserGate::Surface> surfaces;
+  assert(keys.empty());  // a Visor that is off makes no overlay at all
 
   // Off: nothing shown, the chord does nothing.
   visor.update(system);
-  assert(!visible["com.framework.visor.clock"] && !visible["com.framework.visor.panel"]);
+  assert(keys.empty() && !visible["com.framework.visor.clock"] && !visible["com.framework.visor.panel"]);
   visor.chord(); assert(!visor.armed);
 
   // Placed once, relative to the headset. (No Command Bar picture yet: cards.)
@@ -124,6 +127,7 @@ int main(int argc, char **argv) {
   visor.setStatus(QJsonObject{{"battery", 57}, {"charging", false}, {"hour24", true}});
   visor.update(system); visor.update(system);
   assert(visible["com.framework.visor.clock"] && visible["com.framework.visor.battery"] && visible["com.framework.visor.panel"]);
+  assert(keys.size() == 4);  // the button, the Command Bar, the clock and the battery
   assert(!visible["com.framework.visor.edges"]);                              // switching on is no change of edges
   const V3 clock = at(relative["com.framework.visor.clock"]), button = at(relative["com.framework.visor.panel"]);
   assert(std::abs(clock.z + 1) < 1e-4f);                                      // a metre out
@@ -799,6 +803,7 @@ int main(int argc, char **argv) {
   visor.load(QJsonObject{{"enabled", false}});
   visor.update(system);
   assert(!visor.armed && !visible["com.framework.visor.panel"] && !visible["com.framework.visor.battery"]);
+  assert(keys.empty());  // switched off: every surface is let go
   std::puts("visor ok");
   return 0;
 }
@@ -818,7 +823,7 @@ class NativeVisorTest(unittest.TestCase):
         header = (HEADERS / 'openvr.h').read_text()
         fixture = FIXTURE
         for key, cls, name in (('CREATE', 'IVROverlay', 'CreateOverlay'), ('SHOW', 'IVROverlay', 'ShowOverlay'),
-                               ('HIDE', 'IVROverlay', 'HideOverlay'),
+                               ('HIDE', 'IVROverlay', 'HideOverlay'), ('DESTROY', 'IVROverlay', 'DestroyOverlay'),
                                ('REL', 'IVROverlay', 'SetOverlayTransformTrackedDeviceRelative'),
                                ('ABS', 'IVROverlay', 'SetOverlayTransformAbsolute'),
                                ('POLL', 'IVROverlay', 'PollNextOverlayEvent'),

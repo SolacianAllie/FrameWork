@@ -26,20 +26,8 @@ struct KeyboardPlaces {
 class KeyboardDock {
  public:
   explicit KeyboardDock(vr::IVROverlay *overlay) : overlay(overlay) {
-    grip = make("framework.keyboard.grip", "FrameWork Keyboard Resize", 31);
-    pointer = make("framework.keyboard.sizing", "FrameWork Keyboard Resize Input", 32);
-    if (grip) overlay->SetOverlayInputMethod(grip, vr::VROverlayInputMethod_None);
-    if (pointer) {
-      // A transparent plane with a fixed mouse scale in millimetres. Its intersection mask
-      // defines the target independently of the drawn grip and of texture alpha.
-      uint32_t clear = 0;
-      const vr::HmdVector2_t mouseScale{{kPlaneMm, kPlaneMm}};
-      inputReady = !overlay->SetOverlayRaw(pointer, &clear, 1, 1, 4) &&
-                   !overlay->SetOverlayWidthInMeters(pointer, kPlaneMm / 1000.f) &&
-                   !overlay->SetOverlayMouseScale(pointer, &mouseScale);
-      overlay->SetOverlayInputMethod(pointer, vr::VROverlayInputMethod_Mouse);
-      overlay->SetOverlayFlag(pointer, vr::VROverlayFlags_SendVRSmoothScrollEvents, true);
-    }
+    // The grip and its input plane are made when SteamVR's keyboard first shows a grip, and let
+    // go when it goes: a hidden overlay still takes one of SteamVR's overlay slots.
     clock.start();
   }
   std::function<void(float)> resizeTo;
@@ -70,9 +58,12 @@ class KeyboardDock {
     keyboard = keyboardNow;
     float width = 0;
     if (keyboard && cornerX > 0 && places.steamWidth > 0 && overlay->IsOverlayVisible(keyboard) && read(width)) {
-      placeGrip(width);
+      hidden.invalidate();
+      if (ensure()) placeGrip(width);
     } else {
       if (gripShown) { cancel(); showGrip(false); }
+      if (!hidden.isValid()) hidden.start();
+      else if (hidden.elapsed() > 5000) release();
     }
     pollGrip(system);
     if (scrolled && clock.elapsed() - lastInput > 450) finish();
@@ -87,6 +78,38 @@ class KeyboardDock {
     overlay->SetOverlayFlag(h, vr::VROverlayFlags_VisibleInDashboard, true);
     overlay->SetOverlaySortOrder(h, order);
     return h;
+  }
+  void drop(vr::VROverlayHandle_t &h) {
+    if (h == vr::k_ulOverlayHandleInvalid) return;
+    overlay->HideOverlay(h);
+    overlay->DestroyOverlay(h);
+    h = vr::k_ulOverlayHandleInvalid;
+  }
+  bool ensure() {
+    if (grip == vr::k_ulOverlayHandleInvalid) {
+      grip = make("framework.keyboard.grip", "FrameWork Keyboard Resize", 31);
+      if (grip != vr::k_ulOverlayHandleInvalid) overlay->SetOverlayInputMethod(grip, vr::VROverlayInputMethod_None);
+    }
+    if (pointer == vr::k_ulOverlayHandleInvalid) {
+      pointer = make("framework.keyboard.sizing", "FrameWork Keyboard Resize Input", 32);
+      if (pointer != vr::k_ulOverlayHandleInvalid) {
+        // A transparent plane with a fixed mouse scale in millimetres. Its intersection mask
+        // defines the target independently of the drawn grip and of texture alpha.
+        uint32_t clear = 0;
+        const vr::HmdVector2_t mouseScale{{kPlaneMm, kPlaneMm}};
+        inputReady = !overlay->SetOverlayRaw(pointer, &clear, 1, 1, 4) &&
+                     !overlay->SetOverlayWidthInMeters(pointer, kPlaneMm / 1000.f) &&
+                     !overlay->SetOverlayMouseScale(pointer, &mouseScale);
+        overlay->SetOverlayInputMethod(pointer, vr::VROverlayInputMethod_Mouse);
+        overlay->SetOverlayFlag(pointer, vr::VROverlayFlags_SendVRSmoothScrollEvents, true);
+      }
+    }
+    return grip != vr::k_ulOverlayHandleInvalid && pointer != vr::k_ulOverlayHandleInvalid && inputReady;
+  }
+  void release() {
+    if (gripShown) showGrip(false);
+    drop(grip); drop(pointer);
+    inputReady = false; gripDrawn = -1; hidden.invalidate();
   }
   V3 corner{}, axisX{}, axisY{}, axisZ{};
   float cornerX = 0, cornerY = 0, slopeX = 0, slopeY = 0;
@@ -267,6 +290,6 @@ class KeyboardDock {
   float gripWidth = 0;
   float startX = 0, startY = 0, startWidth = 0, dragX = 0, dragY = 0;
   vr::HmdMatrix34_t gripPose{}, pointerPose{};
-  QElapsedTimer clock;
+  QElapsedTimer clock, hidden;
   qint64 lastInput = 0;
 };

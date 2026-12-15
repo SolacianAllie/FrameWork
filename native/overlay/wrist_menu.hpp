@@ -11,14 +11,8 @@ class WristMenu {
     if(id=="secondary"){settings.on=false;settings.left=false;settings.frameworkButton=false;settings.rail={"home","manage"};settings.screensKnown=true;}
     QFile file(iconPath);
     if (file.open(QIODevice::ReadOnly)) icon = QString::fromUtf8(file.readAll());
-    handle = make(key("").c_str(), "FrameWork Bracer Button", 10);
-    panel = make(key(".panel").c_str(), "FrameWork Bracer Panel", 8);
-    if (panel != vr::k_ulOverlayHandleInvalid) overlay->SetOverlayFlag(panel, vr::VROverlayFlags_SendVRSmoothScrollEvents, true);
-    grip = make(key(".grip").c_str(), "FrameWork Bracer Panel Handle", 8);
-    lockButton = make(key(".lock").c_str(), "FrameWork Bracer Lock", 10);
-    hint = make(key(".hint").c_str(), "FrameWork Bracer Hint", 9);
-    tipMark = make(key(".tip").c_str(), "FrameWork Bracer Touch Point", 9);
-    if (tipMark != vr::k_ulOverlayHandleInvalid) drawTipMark(0);
+    // The surfaces are made when they are first wanted (see ensure...), and let go when the Bracer
+    // is off or closed, so a Bracer nobody is looking at costs no overlay slots.
     sinceDevices.start(); sincePress.start(); sinceMissLog.start(); clock.start(); touchSince.start(); sinceHover.start();
     sinceActive.start(); sinceViewed.start();
     uptime.start();
@@ -182,12 +176,9 @@ class WristMenu {
           item.hover=old.hover;item.pressedAt=old.pressedAt;
           if (old.svg == item.svg) item.drawn = old.drawn;
         }
-      if (item.handle == vr::k_ulOverlayHandleInvalid)
-        item.handle = make(key("."+item.page).c_str(),
-                           "FrameWork Bracer " + item.page.toStdString(), 9);
       next.push_back(item);
     }
-    for (Item &old : items) if (old.handle != vr::k_ulOverlayHandleInvalid) overlay->DestroyOverlay(old.handle);
+    for (Item &old : items) drop(old.handle);
     items = std::move(next);
     const auto index=[&](const QString &key){for(size_t i=0;i<items.size();++i)if(items[i].page==key)return int(i);return -1;};
     if(!carried.isEmpty()){const int i=index(carried);if(i>=0)grabItem=size_t(i);else{grab=Grab::None;dropSpot.reset();dropAllowed=false;}}
@@ -204,7 +195,20 @@ class WristMenu {
     if (!module.isEmpty()) resizePage = true;
   }
   void update() {
-    if (handle == vr::k_ulOverlayHandleInvalid) return;
+    if (!settings.on) { releaseAll(); return; }
+    if (settings.frameworkButton) ensureButton();
+    else { drop(handle); shown = false; buttonLaser = false; }
+    if (handle == vr::k_ulOverlayHandleInvalid && settings.frameworkButton) return;
+    if (!settings.locked) { ensureLock(); ensureHint(); ensureBodyGrip(); }
+    else {
+      // Locked, the Lock button, the hint and the body's handle are not wanted. They are made
+      // again when the Bracer is unlocked.
+      drop(lockButton); drop(hint); drop(bodyGrip);
+      lockShown = lockLaser = lockHover = lockPlaced = false;
+      hintShown = hintPlaced = false;
+      bodyShown = bodyLaser = bodyArmed = false; bodyDrawn = false;
+      lockDrawn = hintDrawn = -1;
+    }
     vr::IVRSystem *system = vr::VRSystem();
     if (!system) return;
     const float dt = float(std::clamp<qint64>(clock.restart(), 0, 100));
@@ -341,6 +345,7 @@ class WristMenu {
     // The rail follows the button out; it goes back in once the panel is down.
     step(railT, expanded || panelT > 0, dt);
     // A new module: the panel goes down first, then rises with the new page once it is drawn.
+    if (!wanted.isEmpty() || !module.isEmpty() || panelT > 0) ensurePanel();
     if (wanted != module) {
       endTouch();
       if (panelT <= 0) {
@@ -357,6 +362,7 @@ class WristMenu {
     // The arm's buttons, along the route down the arm.
     const Frame f = panelFrame();
     const bool railShow = poseOk && railT > 0.001f && settings.on;
+    if (railShow) ensureRail();
     railNear = false;
     for (size_t i = 0; i < items.size(); ++i) {
       Item &item = items[i];
@@ -453,6 +459,7 @@ class WristMenu {
       endTouch();
     }
     // Unlocked, a tab on top of the panel with the panels' usual handle: hold it to move the panel.
+    if (panelShow && (!settings.locked || grab == Grab::Panel)) ensureGrip();
     const bool gripShow = grip != vr::k_ulOverlayHandleInvalid && panelShow && panelT >= 1 &&
                           (!settings.locked || grab == Grab::Panel);
     if (gripShow) {
@@ -565,6 +572,18 @@ class WristMenu {
       if (show) overlay->ShowOverlay(handle); else overlay->HideOverlay(handle);
       shown = show;
     }
+    // Closed for a while: its surfaces go, freeing their overlay slots. Opening the Bracer makes
+    // them again.
+    if (wanted.isEmpty() && module.isEmpty() && panelT <= 0.001f &&
+        grab == Grab::None && holding == Hold::None) {
+      if (!panelHidden.isValid()) panelHidden.start();
+      else if (panelHidden.elapsed() > 10000) releasePanel();
+    } else panelHidden.invalidate();
+    if (!expanded && railT <= 0.001f && panelT <= 0.001f &&
+        grab == Grab::None && holding == Hold::None) {
+      if (!railHidden.isValid()) railHidden.start();
+      else if (railHidden.elapsed() > 10000) releaseRail();
+    } else railHidden.invalidate();
     if (report) {
       // `module`: the one asked for (shown on the panel once the wrist turns up: `panel`).
       const QJsonObject now{{"on", settings.on}, {"tracked", poseOk}, {"shown", shown}, {"open", expanded},
@@ -680,14 +699,51 @@ class WristMenu {
   int landingLook=-1;
   std::optional<bracer::Spot> dropSpot;
   bool dropAllowed=false;
+  QElapsedTimer shellHidden, panelHidden, railHidden;
+  void releaseShells(){
+    for(auto &h:shell)drop(h);
+    for(auto &state:shellPlacement){state.shown=false;state.placed=false;}
+    drop(bodyGrip);drop(landing);
+    bodyShown=false;bodyLaser=false;bodyDrawn=false;landingLook=-1;
+    shellDirty=true;shellHidden.invalidate();
+  }
+  void releasePanel(){
+    drop(panel);drop(grip);drop(tipMark);
+    panelShown=laserOn=panelPlaced=false;
+    gripShown=gripLaser=gripArmed=gripHover=gripPlaced=false;
+    tipMarkShown=false;gripDrawn=tipMarkDrawn=-1;panelHidden.invalidate();
+  }
+  void releaseRail(){
+    for(Item &item:items){
+      drop(item.handle);
+      item.shown=false;item.laser=false;item.armed=false;
+      item.placed=false;item.hover=false;item.drawn=-1;
+    }
+    railHidden.invalidate();
+  }
   void updateCuff(bool valid,const vr::HmdMatrix34_t &wrist,const vr::HmdMatrix34_t &head,bool havePoint,V3 point,
                   const vr::TrackedDevicePose_t *poses,vr::IVRSystem *system){
     if(!settings.on || !valid){
       for(int side=0;side<8;++side)showShell(side,false);
       if(landing)overlay->HideOverlay(landing);
       if(bodyGrip)overlay->HideOverlay(bodyGrip);
-      bodyShown=false;return;
+      bodyShown=false;
+      if(!settings.on) releaseShells();
+      else if(!shellHidden.isValid()) shellHidden.start();
+      else if(shellHidden.elapsed()>10000) releaseShells();
+      return;
     }
+    const bool wantShell=expanded || !settings.locked || panelT>0;
+    if(!wantShell){
+      for(int side=0;side<8;++side)showShell(side,false);
+      if(landing)overlay->HideOverlay(landing);
+      if(bodyGrip)overlay->HideOverlay(bodyGrip);
+      bodyShown=false;
+      if(!shellHidden.isValid()) shellHidden.start();
+      else if(shellHidden.elapsed()>10000) releaseShells();
+      return;
+    }
+    shellHidden.invalidate();
     const auto shape=settings.shape();
     const float w=float(2*bracer::radiusAt(shape,shape.length)*std::tan(bracer::pi/8)*shape.scale);
     const float h=std::hypot(settings.bracerLength,settings.bracerFlare)*settings.bracerScale;
@@ -712,10 +768,10 @@ class WristMenu {
         overlay->SetOverlayTransformTrackedDeviceRelative(shell[side],hand,&pose);state.pose=pose;state.device=hand;
       }
       if(!state.placed || state.width!=w){overlay->SetOverlayWidthInMeters(shell[side],w);state.width=w;}
-      state.placed=true;showShell(side,expanded || !settings.locked || panelT>0);
+      state.placed=true;showShell(side,true);
     }
-    if(!bodyGrip){bodyGrip=make(key(".body-grip").c_str(),"Move Bracer body",10);shellDirty=true;}
-    bodyShown=bodyGrip && !settings.locked;
+    if(!settings.locked){ensureBodyGrip();bodyShown=bodyGrip!=vr::k_ulOverlayHandleInvalid;}
+    else bodyShown=false;
     if(bodyShown){
       const Frame f=handleFrame();
       const auto pose=fromAxes(f.across,f.up,f.face,f.origin);
@@ -735,7 +791,7 @@ class WristMenu {
       if(landing && landingLook!=look){landingLook=look;QImage image(128,128,QImage::Format_RGBA8888_Premultiplied);image.fill(Qt::transparent);QPainter p(&image);const QColor color=look?QColor("#5aeba4"):QColor("#ff7878");QColor fill=color;fill.setAlpha(35);p.setBrush(fill);p.setPen(QPen(color,7));p.drawRoundedRect(5,5,118,118,20,20);p.end();upload(landing,image,.03f);}
       const Frame f=spotFrame(*dropSpot);const auto pose=fromAxes(f.across,f.up,f.face,f.origin+f.face*.003f);
       overlay->SetOverlayTransformTrackedDeviceRelative(landing,hand,&pose);overlay->SetOverlayWidthInMeters(landing,(grab==Grab::Button?settings.size:settings.railSize)*settings.bracerScale);overlay->ShowOverlay(landing);
-    }else if(landing)overlay->HideOverlay(landing);
+    }else if(landing){overlay->HideOverlay(landing);drop(landing);landingLook=-1;}
   }
   // The panel standing on the arm's buttons, `h` metres of it showing.
   // Where the panel's foot is measured from: beside the middle of the arm's buttons.
@@ -867,6 +923,85 @@ class WristMenu {
     overlay->SetOverlayFlag(h, vr::VROverlayFlags_VisibleInDashboard, true);
     overlay->SetOverlaySortOrder(h, order);
     return h;
+  }
+  // A surface is made when it is first wanted, and let go when it is not: a hidden overlay still
+  // takes one of SteamVR's overlay slots.
+  void drop(vr::VROverlayHandle_t &h) {
+    if (h == vr::k_ulOverlayHandleInvalid) return;
+    overlay->HideOverlay(h);
+    overlay->DestroyOverlay(h);
+    h = vr::k_ulOverlayHandleInvalid;
+  }
+  void ensureButton() {
+    if (handle == vr::k_ulOverlayHandleInvalid) handle = make(key("").c_str(), "FrameWork Bracer Button", 10);
+  }
+  void ensurePanel() {
+    if (panel == vr::k_ulOverlayHandleInvalid) {
+      panel = make(key(".panel").c_str(), "FrameWork Bracer Panel", 8);
+      if (panel != vr::k_ulOverlayHandleInvalid)
+        overlay->SetOverlayFlag(panel, vr::VROverlayFlags_SendVRSmoothScrollEvents, true);
+    }
+    if (panel != vr::k_ulOverlayHandleInvalid) ensureTip();
+  }
+  void ensureGrip() {
+    if (grip == vr::k_ulOverlayHandleInvalid) grip = make(key(".grip").c_str(), "FrameWork Bracer Panel Handle", 8);
+  }
+  void ensureLock() {
+    if (lockButton == vr::k_ulOverlayHandleInvalid) lockButton = make(key(".lock").c_str(), "FrameWork Bracer Lock", 10);
+  }
+  void ensureHint() {
+    if (hint == vr::k_ulOverlayHandleInvalid) hint = make(key(".hint").c_str(), "FrameWork Bracer Hint", 9);
+  }
+  void ensureTip() {
+    if (tipMark == vr::k_ulOverlayHandleInvalid) {
+      tipMark = make(key(".tip").c_str(), "FrameWork Bracer Touch Point", 9);
+      tipMarkDrawn = -1;
+      if (tipMark != vr::k_ulOverlayHandleInvalid) drawTipMark(0);
+    }
+  }
+  void ensureBodyGrip() {
+    if (bodyGrip != vr::k_ulOverlayHandleInvalid) return;
+    bodyGrip = make(key(".body-grip").c_str(), "Move Bracer body", 10);
+    shellDirty = true;
+  }
+  void ensureRail() {
+    for (Item &item : items) {
+      if (item.handle != vr::k_ulOverlayHandleInvalid) continue;
+      item.handle = make(key("." + item.page).c_str(), "FrameWork Bracer " + item.page.toStdString(), 9);
+      item.shown = false; item.laser = false; item.armed = false;
+      item.placed = false; item.drawn = -1;
+    }
+  }
+  void releaseAll() {
+    if (!module.isEmpty()) {
+      module.clear(); ready = false;
+      if (openPage) openPage("", settings.panelWidth, settings.panelHeight);
+    }
+    wanted.clear(); activePage.clear(); expanded = false; railT = 0; panelT = 0;
+    grab = Grab::None; holding = Hold::None; dropSpot.reset(); dropAllowed = false; grabByLaser = false;
+    drop(handle); drop(panel); drop(grip); drop(lockButton); drop(hint); drop(tipMark);
+    drop(bodyGrip); drop(landing);
+    for (auto &h : shell) drop(h);
+    for (Item &item : items) drop(item.handle);
+    for (ShellPlacement &state : shellPlacement) { state.shown = false; state.placed = false; }
+    for (Item &item : items) {
+      item.shown = false; item.laser = false; item.armed = false;
+      item.placed = false; item.hover = false; item.drawn = -1;
+    }
+    for (ShellPlacement &state : shellPlacement) { state.shown = false; state.placed = false; }
+    shown = buttonLaser = false; panelShown = laserOn = panelPlaced = false;
+    gripShown = gripLaser = gripArmed = gripHover = gripPlaced = false;
+    lockShown = lockLaser = lockHover = lockPlaced = false;
+    hintShown = hintPlaced = false; tipMarkShown = false;
+    bodyShown = bodyLaser = bodyArmed = false; bodyDrawn = false;
+    landingLook = -1; drawn = -1; gripDrawn = lockDrawn = hintDrawn = tipMarkDrawn = -1;
+    shellDirty = true;
+    panelHidden.invalidate(); railHidden.invalidate(); shellHidden.invalidate();
+    if (report) {
+      const QJsonObject now{{"on", false}, {"tracked", false}, {"shown", false}, {"open", false},
+                            {"module", ""}, {"panel", false}};
+      if (now != reported) { reported = now; report(now); }
+    }
   }
   static void log(const QString &text) { sendLine(QJsonObject{{"type", "log"}, {"text", text}}); }
   // The pressing controller's tip, in its own space, from SteamVR's model of the controller.
