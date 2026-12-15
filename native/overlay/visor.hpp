@@ -204,7 +204,7 @@ class Visor {
     // takes a slot). They are made again when they are wanted.
     if (!enabled) releaseAll();
     else {
-      if (!panel.on) release(button, buttonShown);
+      if (!panel.on) { release(button, buttonShown); release(panelView, panelShown); }
       if (!bar.on) release(barSurface, barShown);
       for (Card &c : cards) if (!c.item->on) release(c.handle, c.shown);
     }
