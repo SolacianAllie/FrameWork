@@ -457,6 +457,8 @@ int main(int argc, char **argv) {
     overlay->SetOverlaySortOrder(stripHandle, 5);
     overlay->SetOverlayFlag(stripHandle, vr::VROverlayFlags_VisibleInDashboard, true);
     overlay->SetOverlayFlag(stripHandle, vr::VROverlayFlags_IsPremultiplied, true);
+    // A new surface starts with a 1x1 mouse scale: let the next layout send its real size too.
+    gStripMap = {};
     stripPose.setHandle(stripHandle);
     return true;
   };
