@@ -30,7 +30,12 @@ class PanelPose {
   PanelPose(vr::IVROverlay *overlay, vr::VROverlayHandle_t handle) : overlay(overlay), handle(handle) {
     sinceTrack.start(); sinceMotion.start();
   }
-  void setHandle(vr::VROverlayHandle_t h) { handle = h; }
+  // A new surface has nothing set on it yet: forget what the old one was told, so the next
+  // placement sends its size, curvature and pose instead of assuming they are already there.
+  void setHandle(vr::VROverlayHandle_t h) {
+    if (h == handle) return;
+    handle = h; anchored = false; attachedNow = false; appliedCurvature = -1.0f; fresh = true;
+  }
   Placement placement;
   // The widest a dragged edge may take the surface (a Command Bar docked above the window: the
   // window's width).
@@ -113,7 +118,7 @@ class PanelPose {
     captureGaze(); setAttached(false);
     width = w; height = h; placement.width = w; placement.height = h;
     overlay->SetOverlayWidthInMeters(handle, width);
-    anchored = true;
+    anchored = true; fresh = false;
     if (!setTransform(m)) std::fprintf(stderr, "Command Bar surface refused its position\n");
   }
   // Sends the current pose again. SteamVR can drop a pose given to a surface that has not
@@ -157,15 +162,16 @@ class PanelPose {
   }
   // Holds a surface at a computed pose (a Command Bar docked above the window).
   void hold(const vr::HmdMatrix34_t &pose, float w, float h, float curvature) {
-    const bool sized = std::abs(w - width) > 0.0002f || std::abs(h - height) > 0.0002f;
+    const bool sized = fresh || std::abs(w - width) > 0.0002f || std::abs(h - height) > 0.0002f;
     width = w; height = h; placement.width = w; placement.height = h;
     if (sized) overlay->SetOverlayWidthInMeters(handle, width);
-    if (std::abs(curvature - appliedCurvature) > 0.001f) { overlay->SetOverlayCurvature(handle, curvature); appliedCurvature = curvature; }
-    bool same = anchored;
+    if (fresh || std::abs(curvature - appliedCurvature) > 0.001f) { overlay->SetOverlayCurvature(handle, curvature); appliedCurvature = curvature; }
+    bool same = !fresh && anchored;
     for (int row = 0; row < 3 && same; ++row) for (int col = 0; col < 4; ++col)
       if (std::abs(pose.m[row][col] - current.m[row][col]) > 0.0004f) { same = false; break; }
     anchored = true;
     if (!same) setTransform(pose);
+    fresh = false;
   }
   void flatten() { if (appliedCurvature != 0.0f) { overlay->SetOverlayCurvature(handle, 0.0f); appliedCurvature = 0.0f; } }
   V3 centre() const { return column(current, 3); }
@@ -1086,6 +1092,7 @@ class PanelPose {
   // (true from opening until it docks to a window).
   bool awayNow = false, allowBar = true;
   float appliedCurvature = -1.0f, cropTop = 0.0f;
+  bool fresh = true;  // the current handle has not been given a size, curve or pose yet
   bool onCanvas = false;
   SteamRect last;
   V3 anchorOrigin, anchorForward{0, 0, -1}, anchorRight{1, 0, 0};

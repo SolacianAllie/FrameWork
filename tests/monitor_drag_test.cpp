@@ -13,8 +13,10 @@ Stub systemStub{systemMethods},overlayStub{overlayMethods};
 float controllerX=0;
 bool trigger=true,steamVisible=false;float triggerAnalog=0;
 void unexpected(){std::abort();}
-vr::EVROverlayError width(void *,vr::VROverlayHandle_t,float){return vr::VROverlayError_None;}
-vr::EVROverlayError transform(void *,vr::VROverlayHandle_t,vr::ETrackingUniverseOrigin,const vr::HmdMatrix34_t *){return vr::VROverlayError_None;}
+int widthCalls=0,curveCalls=0,transformCalls=0;
+vr::EVROverlayError width(void *,vr::VROverlayHandle_t,float){++widthCalls;return vr::VROverlayError_None;}
+vr::EVROverlayError curve(void *,vr::VROverlayHandle_t,float){++curveCalls;return vr::VROverlayError_None;}
+vr::EVROverlayError transform(void *,vr::VROverlayHandle_t,vr::ETrackingUniverseOrigin,const vr::HmdMatrix34_t *){++transformCalls;return vr::VROverlayError_None;}
 vr::ETrackedDeviceClass deviceClass(void *,vr::TrackedDeviceIndex_t d){return d==1?vr::TrackedDeviceClass_Controller:vr::TrackedDeviceClass_HMD;}
 bool controller(void *,vr::TrackedDeviceIndex_t,vr::VRControllerState_t *state,uint32_t){
   *state={};if(trigger)state->ulButtonPressed=vr::ButtonMaskFromId(vr::k_EButton_SteamVR_Trigger);state->rAxis[1].x=triggerAnalog;return true;
@@ -64,7 +66,7 @@ int main(){
   systemMethods[SYSTEM_MODEL]=reinterpret_cast<void *>(model);
   systemMethods[SYSTEM_AXIS]=reinterpret_cast<void *>(axisType);
   overlayMethods[OVERLAY_WIDTH]=reinterpret_cast<void *>(width);
-  overlayMethods[OVERLAY_CURVE]=reinterpret_cast<void *>(width);
+  overlayMethods[OVERLAY_CURVE]=reinterpret_cast<void *>(curve);
   overlayMethods[OVERLAY_TRANSFORM]=reinterpret_cast<void *>(transform);
   overlayMethods[OVERLAY_FIND]=reinterpret_cast<void *>(find);
   overlayMethods[OVERLAY_VISIBLE]=reinterpret_cast<void *>(visible);
@@ -74,6 +76,17 @@ int main(){
   overlayMethods[OVERLAY_HIT]=reinterpret_cast<void *>(intersection);
   overlayMethods[OVERLAY_FLAG]=reinterpret_cast<void *>(flag);
   auto *overlay=reinterpret_cast<vr::IVROverlay *>(&overlayStub);
+  {
+    // A surface made again (a detached Command Bar) must be given its size, curve and pose
+    // even when they are unchanged from the surface it replaces.
+    const auto at=fromAxes({1,0,0},{0,1,0},{0,0,1},{0.5f,1.5f,-1.5f});
+    PanelPose bar(overlay,7);
+    bar.hold(at,0.8f,0.1f,0.25f);
+    widthCalls=curveCalls=transformCalls=0;
+    bar.setHandle(8);
+    bar.hold(at,0.8f,0.1f,0.25f);
+    assert(widthCalls==1 && curveCalls==1 && transformCalls==1);
+  }
   const QJsonArray matrix{QJsonArray{1,0,0,0},QJsonArray{0,1,0,1.4},QJsonArray{0,0,1,-1.5}};
   QJsonObject target{{"id","monitor-0"},{"pose",matrix},{"visible",true},{"width_m",2},{"height_m",1.125},{"curvature",0},{"external_controls",true}};
   for(int side:{-1,1}){
